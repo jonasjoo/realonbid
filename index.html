@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>리얼공매 · 지분·소액토지 공매 검색기</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f9f6; --card:#ffffff; --line:#dcebe3; --ink:#1f2d28; --sub:#5f7169; --mute:#8a9a93;
+  --green:#2f9e6e; --green-soft:#d9f1e5; --green-deep:#1f7a53;
+  --blue:#2f6fd0; --blue-soft:#e1ecfb;
+  --violet:#6c5ce7; --violet-soft:#ebe8fd;
+  --teal:#0f9488; --teal-soft:#d8f3ef;
+  --pink:#d6336c; --pink-soft:#fde4ec;
+  --red:#d62f3c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.5}
+a{color:var(--blue);text-decoration:none}
+header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:1px solid var(--line)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:22px 0 16px;flex-wrap:wrap}
+.brand h1{margin:0;font-size:24px;letter-spacing:-.5px}
+.brand h1 span{color:var(--green)}
+.brand p{margin:2px 0 0;color:var(--sub);font-size:14px}
+.updated{font-size:13px;color:var(--sub);text-align:right}
+.updated b{color:var(--green-deep)}
+.tabs{display:flex;gap:6px;padding-bottom:0}
+.tab{border:1px solid var(--line);border-bottom:none;background:#ffffffa8;padding:9px 16px;border-radius:12px 12px 0 0;cursor:pointer;font:inherit;font-weight:600;color:var(--sub)}
+.tab.on{background:var(--card);color:var(--green-deep)}
+.tab .n{font-weight:700;margin-left:4px;color:var(--green)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:0 14px 14px 14px;padding:14px;margin-top:-1px}
+.filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.f label{display:block;font-size:12px;color:var(--sub);margin-bottom:3px}
+.f input,.f select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fbfdfc;color:var(--ink)}
+.f input:focus,.f select:focus{outline:2px solid var(--green-soft);border-color:var(--green)}
+.checks{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;color:var(--sub)}
+.checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.checks input{accent-color:var(--green);width:16px;height:16px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--green)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--green-deep)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:16px 0 10px;flex-wrap:wrap}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px;color:var(--sub)}
+.stat b{color:var(--ink);font-size:15px;margin-left:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;padding-bottom:30px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:9px;transition:box-shadow .15s}
+.card:hover{box-shadow:0 4px 18px rgba(47,158,110,.12)}
+.chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:20px}
+.c-share{background:var(--violet-soft);color:var(--violet)}
+.c-land{background:var(--teal-soft);color:var(--teal)}
+.c-new{background:var(--pink-soft);color:var(--pink)}
+.c-pvct{background:var(--blue-soft);color:var(--blue)}
+.c-use{background:#eef3f1;color:var(--sub);font-weight:600}
+.c-urgent{background:#fde2e4;color:var(--red)}
+.c-reach{background:#fff;color:var(--blue);border:1.5px solid var(--blue)}
+.reachline{font-size:13px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
+.reachline b{color:var(--blue)}
+.rounds tr.tgt td{color:var(--blue);font-weight:700}
+.name{font-weight:700;font-size:15px;line-height:1.4;word-break:keep-all}
+.addr{font-size:13px;color:var(--sub)}
+.prices{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;background:#f7fbf9;border-radius:10px;padding:9px 11px}
+.prices .k{font-size:11.5px;color:var(--mute)}
+.prices .v{font-weight:700;font-size:15px}
+.prices .low{color:var(--blue)}
+.ratio{font-size:20px;font-weight:800;text-align:right;line-height:1}
+.ratio small{display:block;font-size:11px;color:var(--mute);font-weight:600;margin-top:2px}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px;color:var(--sub)}
+.meta b{color:var(--ink);font-weight:600}
+.actions{display:flex;gap:6px;margin-top:auto}
+.actions .btn{flex:1;text-align:center;padding:7px 8px;font-size:13px}
+.rounds{display:none;font-size:12.5px;border-top:1px dashed var(--line);padding-top:8px}
+.rounds.open{display:block}
+.rounds table{width:100%;border-collapse:collapse}
+.rounds th,.rounds td{padding:3px 4px;text-align:left}
+.rounds th{color:var(--mute);font-weight:600}
+.rounds tr.cur td{color:var(--green-deep);font-weight:700}
+.empty{text-align:center;color:var(--mute);padding:60px 0}
+.notice{background:#fff7f8;border:1px solid #f6d3d8;color:#8a2a35;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:14px}
+.sample{background:var(--blue-soft);border:1px solid #c7dbf6;color:#1d4e9a;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:12px}
+footer{border-top:1px solid var(--line);background:#fff;padding:18px 0;font-size:13px;color:var(--sub)}
+footer .wrap{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+footer b{color:var(--green-deep)}
+@media (max-width:560px){
+  .grid{grid-template-columns:1fr}
+  .tab{padding:8px 11px;font-size:14px}
+  .brand h1{font-size:21px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <h1><span>리얼</span>공매</h1>
+        <p>온비드 지분물건 · 소액토지 자동 검색기</p>
+      </div>
+      <div class="updated" id="updated">데이터 불러오는 중…</div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-tab="all">전체<span class="n" id="n-all">-</span></button>
+      <button class="tab" data-tab="share">지분물건<span class="n" id="n-share">-</span></button>
+      <button class="tab" data-tab="land">소액토지<span class="n" id="n-land">-</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="panel">
+    <div class="filters">
+      <div class="f"><label>시·도</label><select id="sido"><option value="">전체</option></select></div>
+      <div class="f"><label>시·군·구</label><select id="sgg"><option value="">전체</option></select></div>
+      <div class="f"><label>용도</label><select id="use"><option value="">전체</option></select></div>
+      <div class="f"><label>최저가 상한 (만원, 기간 내 회차)</label><input id="maxPrice" type="number" min="0" step="100" placeholder="예: 3000"></div>
+      <div class="f"><label>감정가 대비 최저가 (% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
+      <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">상관없음</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="5">5회 이상</option></select></div>
+      <div class="f"><label>입찰 마감</label><select id="deadline"><option value="">전체</option><option value="3">3일 이내</option><option value="7">7일 이내</option><option value="14">14일 이내</option><option value="21">21일 이내</option></select></div>
+      <div class="f"><label>정렬</label><select id="sort">
+        <option value="end">마감 임박순</option>
+        <option value="low">최저가 낮은순</option>
+        <option value="ratio">최저가율 낮은순</option>
+        <option value="fails">유찰 많은순</option>
+        <option value="pyeong">평당 최저가 낮은순</option>
+        <option value="reach">기준가 진입 빠른순</option>
+        <option value="new">신규 등록순</option>
+      </select></div>
+      <div class="f" style="grid-column:span 2"><label>키워드 (물건명·주소·기관)</label><input id="q" type="search" placeholder="예: 대지, 임야, 맹지, 도로, 아파트"></div>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="onlyNow"> 지금 회차가 기준 이하인 것만</label>
+      <label><input type="checkbox" id="onlyNew"> 신규(3일 이내)만</label>
+      <label><input type="checkbox" id="hidePvct"> 수의계약 물건 빼기</label>
+      <label><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
+      <button class="btn" id="reset" style="margin-left:auto">조건 초기화</button>
+    </div>
+    <div id="msg"></div>
+  </section>
+
+  <div class="bar">
+    <div class="stats" id="stats"></div>
+    <button class="btn primary" id="csv">엑셀(CSV) 내보내기</button>
+  </div>
+  <div class="grid" id="list"></div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div><b>리얼원 경매 컨설팅</b> · 주현중 010-3100-8216</div>
+    <div>자료: 한국자산관리공사 온비드 OpenAPI (공공데이터포털) · 입찰 전 반드시 온비드 원문 확인</div>
+  </div>
+</footer>
+
+<script>
+window.PRELOAD = null; /* 미리보기용 자리. 실제 배포에서는 data/items.json 을 읽습니다 */
+
+const $ = s => document.querySelector(s);
+const state = { tab: 'all', data: null };
+const FILTER_IDS = ['sido','sgg','use','maxPrice','maxRatio','minFails','deadline','sort','q','onlyNow','onlyNew','hidePvct','hideBatch'];
+
+const won = n => {
+  if (n == null) return '-';
+  if (n >= 1e8) { const e = Math.floor(n/1e8), m = Math.round((n%1e8)/1e4); return e + '억' + (m ? ' ' + m.toLocaleString() + '만' : ''); }
+  if (n >= 1e4) return Math.round(n/1e4).toLocaleString() + '만';
+  return n.toLocaleString();
+};
+const pyeong = sqm => sqm ? (sqm * 0.3025) : null;
+const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDigits:2})}㎡ (${pyeong(sqm).toFixed(1)}평)` : '-';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parseD = s => s ? new Date(s.replace(' ', 'T') + ':00+09:00') : null;
+const daysLeft = s => { const d = parseD(s); return d ? (d - Date.now()) / 864e5 : null; };
+const ratioColor = r => r == null ? 'var(--mute)' : r <= 50 ? 'var(--red)' : r <= 70 ? 'var(--violet)' : r <= 90 ? 'var(--blue)' : 'var(--green-deep)';
+const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.firstSeen + 'T00:00:00+09:00'); return (Date.now() - d) / 864e5 <= 3; };
+const nowS = () => { const d = new Date(Date.now() + 9*3600e3); return d.toISOString().slice(0,16).replace('T',' '); };
+const windowRounds = it => { const n = nowS(), lim = (state.data.rangeEnd || '9999') + ' 23:59'; return (it.rounds || []).filter(r => r.end && r.end >= n && r.start && r.start <= lim); };
+const reachDate = it => it.reach ? it.reach.start : it.start;
+const ppp = it => { const a = it.landSqm || it.bldSqm; return (it.lowest && a) ? it.lowest / pyeong(a) : null; };
+
+async function load() {
+  try {
+    let data = window.PRELOAD;
+    if (!data) {
+      const r = await fetch('data/items.json?t=' + Date.now());
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      data = await r.json();
+    }
+    state.data = data;
+    $('#updated').innerHTML = `최근 수집 <b>${esc(data.updatedAt)}</b><br>최저가 <b>${won(data.priceMax)}원 이하</b> · 입찰 <b>${esc((data.updatedAt||'').slice(5,10))} ~ ${esc((data.rangeEnd||'').slice(5))}</b>`;
+    if (data.sample) $('#msg').innerHTML = '<div class="sample">지금 보이는 목록은 화면 확인용 <b>샘플 데이터</b>입니다. 인증키를 넣고 수집이 돌면 실제 온비드 물건으로 바뀝니다.</div>';
+    buildOptions();
+    restore();
+    render();
+  } catch (e) {
+    $('#updated').textContent = '데이터 없음';
+    $('#msg').innerHTML = `<div class="notice">아직 수집된 데이터가 없습니다 (${esc(e.message)}). GitHub → Actions 에서 "온비드 수집"을 한 번 실행해 주세요.</div>`;
+  }
+}
+
+function tabItems() {
+  const items = state.data.items;
+  if (state.tab === 'share') return items.filter(i => i.share);
+  if (state.tab === 'land') return items.filter(i => i.smallLand);
+  return items;
+}
+
+function fillSelect(el, values, keep) {
+  const cur = keep ?? el.value;
+  el.innerHTML = '<option value="">전체</option>' + values.map(v => `<option>${esc(v)}</option>`).join('');
+  if (values.includes(cur)) el.value = cur;
+}
+
+function buildOptions() {
+  const items = state.data.items;
+  const uniq = arr => [...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
+  fillSelect($('#sido'), uniq(items.map(i => i.sido)));
+  updateSgg();
+  fillSelect($('#use'), uniq(items.map(i => i.useS || i.useM)));
+  $('#n-all').textContent = items.length;
+  $('#n-share').textContent = items.filter(i => i.share).length;
+  $('#n-land').textContent = items.filter(i => i.smallLand).length;
+}
+function updateSgg(keep) {
+  const sd = $('#sido').value;
+  const list = [...new Set(state.data.items.filter(i => !sd || i.sido === sd).map(i => i.sgg).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
+  fillSelect($('#sgg'), list, keep);
+}
+
+function filtered() {
+  const sd = $('#sido').value, sg = $('#sgg').value, use = $('#use').value;
+  const maxP = parseFloat($('#maxPrice').value) * 1e4 || null;
+  const maxR = parseFloat($('#maxRatio').value) || null;
+  const minF = +$('#minFails').value || 0;
+  const dl = +$('#deadline').value || null;
+  const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const onlyNew = $('#onlyNew').checked, hidePvct = $('#hidePvct').checked, hideBatch = $('#hideBatch').checked;
+  let out = tabItems().filter(it => {
+    if (sd && it.sido !== sd) return false;
+    if (sg && it.sgg !== sg) return false;
+    if (use && (it.useS || it.useM) !== use) return false;
+    if (maxP && !windowRounds(it).some(r => r.lowest != null && r.lowest <= maxP)) return false;
+    if ($('#onlyNow').checked && it.reach) return false;
+    if (maxR && !(it.ratio != null && it.ratio <= maxR)) return false;
+    if (minF && it.fails < minF) return false;
+    if (dl) { const d = daysLeft(it.end); if (d == null || d < 0 || d > dl) return false; }
+    if (onlyNew && !isNew(it)) return false;
+    if (hidePvct && it.pvct) return false;
+    if (hideBatch && it.batch) return false;
+    if (q.length) {
+      const hay = [it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt].join(' ').toLowerCase();
+      if (!q.every(w => hay.includes(w))) return false;
+    }
+    return true;
+  });
+  const s = $('#sort').value, big = Number.MAX_SAFE_INTEGER;
+  const cmp = {
+    end: (a,b) => (a.end||'9999').localeCompare(b.end||'9999'),
+    low: (a,b) => (a.lowest??big) - (b.lowest??big),
+    ratio: (a,b) => (a.ratio??999) - (b.ratio??999),
+    fails: (a,b) => b.fails - a.fails,
+    pyeong: (a,b) => (ppp(a)??big) - (ppp(b)??big),
+    new: (a,b) => (b.firstSeen||'').localeCompare(a.firstSeen||''),
+    reach: (a,b) => (reachDate(a)||'9999').localeCompare(reachDate(b)||'9999'),
+  }[s];
+  return out.sort(cmp);
+}
+
+function card(it) {
+  const dl = daysLeft(it.end);
+  const chips = [];
+  if (it.share) chips.push('<span class="chip c-share">지분</span>');
+  if (it.smallLand) chips.push('<span class="chip c-land">소액토지</span>');
+  if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
+  if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
+  if (it.reach) chips.push(`<span class="chip c-reach">${esc(it.reach.nsq)}회차부터 ${won(state.data.priceMax)} 이하</span>`);
+  if (it.pvct) chips.push('<span class="chip c-pvct">수의계약 가능</span>');
+  if (it.useS || it.useM) chips.push(`<span class="chip c-use">${esc(it.useS || it.useM)}</span>`);
+  const p = ppp(it);
+  const reachLine = it.reach ? `<div class="reachline"><b>${esc(it.reach.nsq)}회차 (${esc((it.reach.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(it.reach.lowest)}</b>으로 내려옵니다 · 지금 ${esc(it.nsq)}회차는 ${won(it.lowest)}</div>` : '';
+  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (it.reach && r.nsq === it.reach.nsq && r.start === it.reach.start ? 'tgt' : '')}"><td>${esc(r.nsq ?? '')}회</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
+  return `<article class="card">
+    <div class="chips">${chips.join('')}</div>
+    <div class="name">${esc(it.name)}</div>
+    <div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))} · ${esc(it.org)}</div>
+    <div class="prices">
+      <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>
+      <div><div class="k">최저입찰가 (${esc(it.nsq ?? '-')}회차)</div><div class="v low">${it.lowest != null ? won(it.lowest) : esc(it.lowestText || '-')}</div></div>
+      <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
+    </div>
+    ${reachLine}
+    <div class="meta">
+      <div>토지 <b>${fmtArea(it.landSqm)}</b></div>
+      <div>건물 <b>${fmtArea(it.bldSqm)}</b></div>
+      <div>유찰 <b>${it.fails}회</b></div>
+      <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b></div>
+      <div style="grid-column:span 2">입찰 <b>${esc(it.start || '미정')} ~ ${esc(it.end || '미정')}</b></div>
+      <div>${esc(it.prpt)}</div><div>물건관리번호 ${esc(it.id)}</div>
+    </div>
+    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table></div>
+    <div class="actions">
+      <button class="btn" data-toggle="${esc(it.id)}">회차별 가격</button>
+      ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드에서 보기</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드 (번호 검색)</a>`}
+    </div>
+  </article>`;
+}
+
+function render() {
+  if (!state.data) return;
+  const list = filtered();
+  state.view = list;
+  const withRatio = list.filter(i => i.ratio != null);
+  const avgR = withRatio.length ? (withRatio.reduce((s,i)=>s+i.ratio,0) / withRatio.length).toFixed(1) : '-';
+  const soon = list.filter(i => { const d = daysLeft(i.end); return d != null && d >= 0 && d <= 7; }).length;
+  $('#stats').innerHTML = `
+    <div class="stat">검색 결과<b>${list.length}건</b></div>
+    <div class="stat">평균 최저가율<b>${avgR}%</b></div>
+    <div class="stat">7일 내 마감<b>${soon}건</b></div>
+    <div class="stat">신규<b>${list.filter(isNew).length}건</b></div>
+    <div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>`;
+  $('#list').innerHTML = list.length ? list.slice(0, 300).map(card).join('') + (list.length > 300 ? `<div class="empty" style="grid-column:1/-1">결과가 많아 300건까지만 보여줍니다. 조건을 좁히거나 CSV로 내려받으세요.</div>` : '')
+    : '<div class="empty" style="grid-column:1/-1">조건에 맞는 물건이 없습니다.</div>';
+  save();
+}
+
+function save() {
+  try {
+    const v = { tab: state.tab };
+    FILTER_IDS.forEach(id => { const el = $('#' + id); v[id] = el.type === 'checkbox' ? el.checked : el.value; });
+    localStorage.setItem('realgongmae-filters', JSON.stringify(v));
+  } catch (e) {}
+}
+function restore() {
+  try {
+    const v = JSON.parse(localStorage.getItem('realgongmae-filters') || 'null');
+    if (!v) return;
+    setTab(v.tab || 'all', true);
+    if (v.sido) { $('#sido').value = v.sido; updateSgg(v.sgg); }
+    FILTER_IDS.filter(id => id !== 'sido' && id !== 'sgg').forEach(id => {
+      const el = $('#' + id); if (!(id in v)) return;
+      if (el.type === 'checkbox') el.checked = !!v[id]; else el.value = v[id];
+    });
+  } catch (e) {}
+}
+function setTab(t, silent) {
+  state.tab = t;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (!silent) render();
+}
+
+function exportCsv() {
+  const rows = state.view || [];
+  const head = ['구분','물건명','시도','시군구','읍면동','용도','토지㎡','토지평','건물㎡','감정가','최저입찰가','최저가율%','평당최저가','유찰','회차','입찰시작','입찰마감','기준가진입회차','진입회차시작','진입회차최저가','재산유형','기관','수의계약','물건관리번호','온비드링크'];
+  const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+  const lines = rows.map(i => [
+    [i.share && '지분', i.smallLand && '소액토지'].filter(Boolean).join('/'),
+    i.name, i.sido, i.sgg, i.emd, i.useS || i.useM,
+    i.landSqm ?? '', i.landSqm ? pyeong(i.landSqm).toFixed(1) : '', i.bldSqm ?? '',
+    i.appraisal ?? '', i.lowest ?? (i.lowestText || ''), i.ratio ?? '', ppp(i) ? Math.round(ppp(i)) : '',
+    i.fails, i.nsq ?? '', i.start ?? '', i.end ?? '',
+    i.reach ? i.reach.nsq : '(현재)', i.reach ? i.reach.start : '', i.reach ? i.reach.lowest : '',
+    i.prpt, i.org, i.pvct ? 'Y' : 'N', i.id, i.link ?? ''
+  ].map(q).join(','));
+  const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `리얼공매_${state.tab}_${(state.data.updatedAt || '').slice(0,10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
+$('#sido').addEventListener('change', () => { updateSgg(''); render(); });
+FILTER_IDS.filter(id => id !== 'sido').forEach(id => {
+  const el = $('#' + id);
+  el.addEventListener(el.tagName === 'INPUT' && el.type !== 'checkbox' ? 'input' : 'change', render);
+});
+$('#reset').addEventListener('click', () => {
+  FILTER_IDS.forEach(id => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = false; else el.value = id === 'sort' ? 'end' : id === 'minFails' ? '0' : ''; });
+  updateSgg(''); render();
+});
+$('#list').addEventListener('click', e => {
+  const b = e.target.closest('[data-toggle]'); if (!b) return;
+  const box = document.getElementById('r-' + b.dataset.toggle);
+  box.classList.toggle('open');
+  b.textContent = box.classList.contains('open') ? '회차표 닫기' : '회차별 가격';
+});
+$('#csv').addEventListener('click', exportCsv);
+load();
+</script>
+</body>
+</html>
