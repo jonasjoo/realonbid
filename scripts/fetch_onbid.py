@@ -16,6 +16,7 @@
 
 표준 라이브러리만 사용하므로 따로 설치할 것이 없습니다.
 """
+import http.client
 import json
 import os
 import re
@@ -29,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 BASE_URL = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2"
 # 재산유형: 압류재산, 기타일반재산, 공유재산, 국유재산, 수탁재산
 PRPT_CODES = "0007,0005,0002,0010,0008"
-PAGE_SIZE = 2000
+PAGE_SIZE = 1000
 KST = timezone(timedelta(hours=9))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,7 +60,7 @@ def call_api(key, params, retries=5):
             return parse_response(raw)
         except ApiError:
             raise
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError, OSError, json.JSONDecodeError) as e:
             last = e
             print(f"  접속 재시도 {attempt + 1}/{retries}: {e}")
             time.sleep(10 * (attempt + 1))
