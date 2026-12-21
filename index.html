@@ -36,6 +36,16 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .f label{display:block;font-size:12px;color:var(--sub);margin-bottom:3px}
 .f input,.f select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fbfdfc;color:var(--ink)}
 .f input:focus,.f select:focus{outline:2px solid var(--green-soft);border-color:var(--green)}
+.uses{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:7px}
+.ugroup{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ugroup .gl{font-size:12.5px;font-weight:700;color:var(--sub);min-width:64px;cursor:pointer;user-select:none}
+.ugroup .gl:hover{color:var(--green-deep)}
+.uchip{border:1px solid var(--line);background:#fbfdfc;border-radius:20px;padding:4px 11px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+.uchip small{color:var(--mute);margin-left:3px;font-size:11.5px}
+.uchip:hover{border-color:var(--green)}
+.uchip.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+.uchip.on small{color:#e3f7ec}
+.uchip.zero{opacity:.45}
 .checks{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;color:var(--sub)}
 .checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .checks input{accent-color:var(--green);width:16px;height:16px}
@@ -116,7 +126,6 @@ footer b{color:var(--green-deep)}
     <div class="filters">
       <div class="f"><label>시·도</label><select id="sido"><option value="">전체</option></select></div>
       <div class="f"><label>시·군·구</label><select id="sgg"><option value="">전체</option></select></div>
-      <div class="f"><label>용도</label><select id="use"><option value="">전체</option></select></div>
       <div class="f"><label>최저가 상한 (만원, 기간 내 회차)</label><input id="maxPrice" type="number" min="0" step="100" placeholder="예: 3000"></div>
       <div class="f"><label>감정가 대비 최저가 (% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
       <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">상관없음</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="5">5회 이상</option></select></div>
@@ -134,6 +143,7 @@ footer b{color:var(--green-deep)}
       </select></div>
       <div class="f" style="grid-column:span 2"><label>키워드 (물건명·주소·기관)</label><input id="q" type="search" placeholder="예: 대지, 임야, 맹지, 도로, 아파트"></div>
     </div>
+    <div class="uses" id="uses"></div>
     <div class="checks">
       <label><input type="checkbox" id="onlyNow"> 지금 회차가 기준 이하인 것만</label>
       <label><input type="checkbox" id="onlyNew"> 신규(3일 이내)만</label>
@@ -162,8 +172,15 @@ footer b{color:var(--green-deep)}
 window.PRELOAD = null; /* 미리보기용 자리. 실제 배포에서는 data/items.json 을 읽습니다 */
 
 const $ = s => document.querySelector(s);
-const state = { tab: 'all', data: null };
-const FILTER_IDS = ['sido','sgg','use','maxPrice','maxRatio','minFails','deadline','sort','q','onlyNow','onlyNew','hidePvct','hideBatch'];
+const state = { tab: 'all', data: null, uses: new Set() };
+const USE_GROUPS = [
+  { name: '토지', key: '토지', order: ['대지','전','답','임야','도로','하천','구거','잡종지','과수원','공장용지','주차장','목장용지','유지'] },
+  { name: '주거용', key: '주거용건물', order: ['아파트','다세대주택','연립주택','단독주택','다가구주택','도시형생활주택','오피스텔','기타주거용건물'] },
+  { name: '상가·기타', key: null, order: ['근린생활시설','업무시설','사무실','판매시설','오피스텔','창고시설'] },
+];
+const useOf = it => it.useS || it.useM || '기타';
+const groupOf = it => it.useM === '토지' ? '토지' : it.useM === '주거용건물' ? '주거용' : '상가·기타';
+const FILTER_IDS = ['sido','sgg','maxPrice','maxRatio','minFails','deadline','sort','q','onlyNow','onlyNew','hidePvct','hideBatch'];
 
 const won = n => {
   if (n == null) return '-';
@@ -221,7 +238,7 @@ function buildOptions() {
   const uniq = arr => [...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
   fillSelect($('#sido'), uniq(items.map(i => i.sido)));
   updateSgg();
-  fillSelect($('#use'), uniq(items.map(i => i.useS || i.useM)));
+  buildUses();
   $('#n-all').textContent = items.length;
   $('#n-share').textContent = items.filter(i => i.share).length;
   $('#n-land').textContent = items.filter(i => i.smallLand).length;
@@ -233,7 +250,7 @@ function updateSgg(keep) {
 }
 
 function filtered() {
-  const sd = $('#sido').value, sg = $('#sgg').value, use = $('#use').value;
+  const sd = $('#sido').value, sg = $('#sgg').value;
   const maxP = parseFloat($('#maxPrice').value) * 1e4 || null;
   const maxR = parseFloat($('#maxRatio').value) || null;
   const minF = +$('#minFails').value || 0;
@@ -243,7 +260,7 @@ function filtered() {
   let out = tabItems().filter(it => {
     if (sd && it.sido !== sd) return false;
     if (sg && it.sgg !== sg) return false;
-    if (use && (it.useS || it.useM) !== use) return false;
+    if (state.uses.size && !state.uses.has(useOf(it))) return false;
     if (maxP && !windowRounds(it).some(r => r.lowest != null && r.lowest <= maxP)) return false;
     if ($('#onlyNow').checked && it.reach) return false;
     if (maxR && !(it.ratio != null && it.ratio <= maxR)) return false;
@@ -316,8 +333,39 @@ function card(it) {
   </article>`;
 }
 
+function buildUses() {
+  const items = state.data.items;
+  const groups = USE_GROUPS.map(g => ({ ...g, list: [] }));
+  const seen = new Set();
+  items.forEach(it => {
+    const u = useOf(it), gname = groupOf(it), key = gname + '|' + u;
+    if (seen.has(key)) return; seen.add(key);
+    groups.find(g => g.name === gname).list.push(u);
+  });
+  groups.forEach(g => g.list.sort((a,b) => {
+    const ia = g.order.indexOf(a), ib = g.order.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b,'ko');
+  }));
+  $('#uses').innerHTML = groups.filter(g => g.list.length).map(g =>
+    `<div class="ugroup"><span class="gl" data-group="${esc(g.name)}" title="이 묶음 전체 선택/해제">${esc(g.name)} ▸</span>` +
+    g.list.map(u => `<button class="uchip" data-use="${esc(u)}">${esc(u)}<small></small></button>`).join('') + '</div>'
+  ).join('') + `<div class="ugroup"><span class="gl"></span><button class="uchip" id="useAll">용도 전체 보기</button></div>`;
+}
+function updateUseChips() {
+  const counts = {};
+  tabItems().forEach(it => { const u = useOf(it); counts[u] = (counts[u] || 0) + 1; });
+  document.querySelectorAll('.uchip[data-use]').forEach(b => {
+    const u = b.dataset.use, n = counts[u] || 0;
+    b.classList.toggle('on', state.uses.has(u));
+    b.classList.toggle('zero', !n);
+    b.querySelector('small').textContent = n;
+  });
+  const all = $('#useAll'); if (all) all.classList.toggle('on', state.uses.size === 0);
+}
+
 function render() {
   if (!state.data) return;
+  updateUseChips();
   const list = filtered();
   state.view = list;
   const withRatio = list.filter(i => i.ratio != null);
@@ -336,7 +384,7 @@ function render() {
 
 function save() {
   try {
-    const v = { tab: state.tab };
+    const v = { tab: state.tab, uses: [...state.uses] };
     FILTER_IDS.forEach(id => { const el = $('#' + id); v[id] = el.type === 'checkbox' ? el.checked : el.value; });
     localStorage.setItem('realgongmae-filters', JSON.stringify(v));
   } catch (e) {}
@@ -346,6 +394,7 @@ function restore() {
     const v = JSON.parse(localStorage.getItem('realgongmae-filters') || 'null');
     if (!v) return;
     setTab(v.tab || 'all', true);
+    state.uses = new Set(v.uses || []);
     if (v.sido) { $('#sido').value = v.sido; updateSgg(v.sgg); }
     FILTER_IDS.filter(id => id !== 'sido' && id !== 'sgg').forEach(id => {
       const el = $('#' + id); if (!(id in v)) return;
@@ -388,13 +437,24 @@ FILTER_IDS.filter(id => id !== 'sido').forEach(id => {
 });
 $('#reset').addEventListener('click', () => {
   FILTER_IDS.forEach(id => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = false; else el.value = id === 'sort' ? 'end' : id === 'minFails' ? '0' : ''; });
-  updateSgg(''); render();
+  state.uses.clear(); updateSgg(''); render();
 });
 $('#list').addEventListener('click', e => {
   const b = e.target.closest('[data-toggle]'); if (!b) return;
   const box = document.getElementById('r-' + b.dataset.toggle);
   box.classList.toggle('open');
   b.textContent = box.classList.contains('open') ? '회차표 닫기' : '회차별 가격';
+});
+$('#uses').addEventListener('click', e => {
+  const chip = e.target.closest('.uchip'), gl = e.target.closest('.gl[data-group]');
+  if (chip && chip.id === 'useAll') { state.uses.clear(); render(); return; }
+  if (chip) { const u = chip.dataset.use; state.uses.has(u) ? state.uses.delete(u) : state.uses.add(u); render(); return; }
+  if (gl) {
+    const list = [...gl.parentElement.querySelectorAll('.uchip[data-use]')].map(b => b.dataset.use);
+    const allOn = list.every(u => state.uses.has(u));
+    list.forEach(u => allOn ? state.uses.delete(u) : state.uses.add(u));
+    render();
+  }
 });
 $('#csv').addEventListener('click', exportCsv);
 load();

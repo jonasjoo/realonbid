@@ -122,6 +122,8 @@ def fetch_all(key, extra):
             params.update(extra)
             items, total = call_api(key, params)
             calls += 1
+            for it in items:
+                it["_pvct"] = pvct  # 어떤 조건으로 받았는지 기록 (응답 값이 비어 오는 경우 대비)
             out.extend(items)
             print(f"  수의계약={pvct} {page}쪽: {len(items)}건 / 전체 {total}건")
             if not items or page * PAGE_SIZE >= total:
@@ -266,7 +268,9 @@ def build_items(raw_items, price_max, days_ahead, now):
                 "nsq": cur["nsq"],
                 "prpt": base.get("prptDivNm") or "",
                 "org": base.get("orgNm") or base.get("rqstOrgNm") or "",
-                "pvct": str(base.get("pvctTrgtYn", "")).upper() == "Y",
+                "pvct": any(
+                    r.get("_pvct") == "Y" or str(r.get("pvctTrgtYn", "")).upper() == "Y" for r in rows
+                ),
                 "batch": str(base.get("batcBidYn", "")).upper() == "Y",
                 "status": base.get("pbctStatNm") or "",
                 "thumb": base.get("thnlImgUrlAdr") or None,
