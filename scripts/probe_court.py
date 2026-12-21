@@ -1,5 +1,5 @@
 """법원경매정보 접속 시험 (임시)"""
-import json, re, time, random, urllib.request, http.cookiejar
+import json, re, urllib.error, time, random, urllib.request, http.cookiejar
 from datetime import datetime, timedelta, timezone
 KST = timezone(timedelta(hours=9))
 BASE = "https://www.courtauction.go.kr"
@@ -8,14 +8,20 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 cj = http.cookiejar.CookieJar()
 op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
 def get(path):
-    r = op.open(urllib.request.Request(BASE + path, headers={"User-Agent": UA, "Accept-Language": "ko-KR"}), timeout=30)
-    return r.read().decode("utf-8", "replace")
+    try:
+        r = op.open(urllib.request.Request(BASE + path, headers={"User-Agent": UA, "Accept-Language": "ko-KR"}), timeout=30)
+        print("GET", path[:60], r.status); return r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        t = e.read().decode("utf-8","replace"); print("GET", path[:60], e.code, t[:300].replace("\n"," ")); return t
 def post(path, body, sub=None):
     h = {"User-Agent": UA, "Accept": "application/json, text/javascript, */*; q=0.01", "Accept-Language": "ko-KR,ko;q=0.9",
          "Origin": BASE, "Referer": BASE + PAGE, "X-Requested-With": "XMLHttpRequest", "Content-Type": "application/json; charset=UTF-8"}
     if sub: h.update({"submissionid": sub, "sc-userid": "SYSTEM"})
-    r = op.open(urllib.request.Request(BASE + path, data=json.dumps(body).encode(), headers=h, method="POST"), timeout=30)
-    return json.loads(r.read().decode("utf-8", "replace"))
+    try:
+        r = op.open(urllib.request.Request(BASE + path, data=json.dumps(body).encode(), headers=h, method="POST"), timeout=30)
+        return json.loads(r.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        print("POST", e.code, e.read().decode("utf-8","replace")[:300]); return {}
 def body(large="", pmax="", page=1, size=100):
     now = datetime.now(KST)
     keys = ["rletDspslSpcCondCd","rprsAdongSdCd","rprsAdongSggCd","rprsAdongEmdCd","rdnmSdCd","rdnmSggCd","rdnmNo","mvprpDspslPlcAdongSdCd","mvprpDspslPlcAdongSggCd","mvprpDspslPlcAdongEmdCd","rdDspslPlcAdongSdCd","rdDspslPlcAdongSggCd","rdDspslPlcAdongEmdCd","cortOfcCd","jdbnCd","execrOfcDvsCd","mclDspslGdsLstUsgCd","sclDspslGdsLstUsgCd","cortAuctnMbrsId","aeeEvlAmtMin","aeeEvlAmtMax","lwsDspslPrcRateMin","lwsDspslPrcRateMax","flbdNcntMin","flbdNcntMax","objctArDtsMin","objctArDtsMax","mvprpArtclKndCd","mvprpArtclNm","mvprpAtchmPlcTypCd","lafjOrderBy","csNo","dspslDxdyYmd","fstDspslHm","scndDspslHm","thrdDspslHm","fothDspslHm","dspslPlcNm","lwsDspslPrcMin","grbxTypCd","gdsVendNm","fuelKndCd","carMdyrMax","carMdyrMin","carMdlNm","sideDvsCd"]
@@ -25,7 +31,7 @@ def body(large="", pmax="", page=1, size=100):
                  "bidBgngYmd": now.strftime("%Y%m%d"), "bidEndYmd": (now + timedelta(days=45)).strftime("%Y%m%d"), "lwsDspslPrcMax": pmax})
     return {"dma_pageInfo": {"pageNo": page, "pageSize": size, "bfPageNo": "", "startRowNo": "", "totalCnt": "", "totalYn": "Y", "groupTotalCount": ""},
             "dma_srchGdsDtlSrchInfo": info}
-html = get(PAGE); print("첫 화면:", len(html), "bytes, 쿠키:", [c.name for c in cj])
+get("/"); html = get(PAGE); print("첫 화면:", len(html), "bytes, 쿠키:", [c.name for c in cj])
 # 특수조건 코드 찾기 (화면 정의 xml)
 try:
     x = get("/pgj/ui/pgj100/PGJ151F00.xml")
