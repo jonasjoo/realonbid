@@ -184,7 +184,7 @@ footer b{color:var(--green-deep)}
 <footer>
   <div class="wrap">
     <div><b>리얼원 경매 컨설팅</b> · 주현중 010-3100-8216</div>
-    <div>자료: 한국자산관리공사 온비드 OpenAPI (공공데이터포털) · 입찰 전 반드시 온비드 원문 확인</div>
+    <div>자료: 한국자산관리공사 온비드 OpenAPI (공공데이터포털) · 입찰 전 반드시 온비드 원문 확인 · <a href="https://www.eum.go.kr/web/am/amMain.jsp" target="_blank" rel="noopener">토지이음 바로가기 ↗</a></div>
   </div>
 </footer>
 
@@ -368,8 +368,7 @@ function card(it) {
     <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table></div>
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표</button>
-      <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰 보기">지도</a>
-      <button class="btn sm" data-eum="${esc(addrOf(it))}" title="주소를 복사하고 토지이음을 엽니다">토지이용</button>
+      <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰·지적편집도 보기">지도</a>
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
     </div>
   </article>`;
@@ -506,14 +505,6 @@ $('#list').addEventListener('click', e => {
     img.referrerPolicy = 'no-referrer';
     img.src = thumb.replace(/([?&])downloadImageKind=THNL_NM&?/, '$1').replace(/[?&]$/, '');
     lb.classList.add('open');
-    return;
-  }
-  const u = e.target.closest('[data-eum]');
-  if (u) {
-    const a = u.dataset.eum;
-    try { navigator.clipboard.writeText(a); } catch (err) {}
-    toast('주소 복사됨 — 토지이음 검색창에 붙여넣기 하세요');
-    window.open('https://www.eum.go.kr/web/am/amMain.jsp', '_blank', 'noopener');
     return;
   }
   const c = e.target.closest('[data-copy]');
