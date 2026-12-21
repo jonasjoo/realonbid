@@ -324,7 +324,7 @@ function card(it) {
       <div>건물 <b>${fmtArea(it.bldSqm)}</b></div>
       <div>유찰 <b>${it.fails}회</b></div>
       <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b></div>
-      <div style="grid-column:span 2">입찰 <b>${esc(it.start || '미정')} ~ ${esc(it.end || '미정')}</b></div>
+      <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${esc((it.start||'미정').slice(0,10))} ~ ${esc((it.end||'미정').slice(0,10))}` : `입찰 <b>${esc(it.start || '미정')} ~ ${esc(it.end || '미정')}</b>`}</div>
       <div>${esc(it.prpt)}</div><div>물건관리번호 ${esc(it.id)}</div>
     </div>
     <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table></div>
