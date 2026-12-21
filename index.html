@@ -147,7 +147,7 @@ footer b{color:var(--green-deep)}
     <div class="uses" id="uses"></div>
     <div class="checks">
       <label><input type="checkbox" id="onlyNow"> 지금 회차가 기준 이하인 것만</label>
-      <label><input type="checkbox" id="onlyNew"> 신규(3일 이내)만</label>
+      <label><input type="checkbox" id="onlyNew"> 신규(7일 이내)만</label>
       <label><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
       <button class="btn" id="reset" style="margin-left:auto">조건 초기화</button>
     </div>
@@ -194,7 +194,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const parseD = s => s ? new Date(s.replace(' ', 'T') + ':00+09:00') : null;
 const daysLeft = s => { const d = parseD(s); return d ? (d - Date.now()) / 864e5 : null; };
 const ratioColor = r => r == null ? 'var(--mute)' : r <= 50 ? 'var(--red)' : r <= 70 ? 'var(--violet)' : r <= 90 ? 'var(--blue)' : 'var(--green-deep)';
-const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.firstSeen + 'T00:00:00+09:00'); return (Date.now() - d) / 864e5 <= 3; };
+const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.firstSeen + 'T00:00:00+09:00'); return (Date.now() - d) / 864e5 <= 7; };
 const nowS = () => { const d = new Date(Date.now() + 9*3600e3); return d.toISOString().slice(0,16).replace('T',' '); };
 const windowRounds = it => { const n = nowS(), lim = (state.data.rangeEnd || '9999') + ' 23:59'; return (it.rounds || []).filter(r => r.end && r.end >= n && r.start && r.start <= lim); };
 const reachDate = it => it.reach ? it.reach.start : it.start;
