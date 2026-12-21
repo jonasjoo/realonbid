@@ -60,9 +60,14 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;padding-bottom:30px}
 .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:9px;transition:box-shadow .15s}
 .card.fav{border-color:#9ccfb6;box-shadow:0 0 0 1px #9ccfb6 inset}
-.head{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:start;padding-right:28px}
+.head{display:grid;grid-template-columns:80px 1fr;gap:12px;align-items:start;padding-right:28px}
 .head.nothumb{grid-template-columns:1fr}
-.thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#eef4f1;display:block}
+.thumb{width:80px;height:80px;border-radius:10px;object-fit:cover;background:#eef4f1;display:block;cursor:zoom-in}
+@media (max-width:600px){ .head{grid-template-columns:64px 1fr;gap:10px} .thumb{width:64px;height:64px} }
+.lb{position:fixed;inset:0;background:rgba(20,30,26,.82);display:none;align-items:center;justify-content:center;z-index:20;cursor:zoom-out;padding:20px}
+.lb.open{display:flex}
+.lb img{max-width:min(92vw,900px);max-height:86vh;border-radius:12px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.lb .x{position:absolute;top:14px;right:18px;color:#fff;font-size:28px;line-height:1}
 .star{position:absolute;top:10px;right:10px;border:none;background:none;font-size:21px;line-height:1;cursor:pointer;color:#c5d3cc;padding:2px}
 .star.on{color:#f2c200}
 .star:hover{color:#e0b400}
@@ -338,7 +343,7 @@ function card(it) {
   return `<article class="card ${fav ? 'fav' : ''}">
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
     <div class="head ${it.thumb ? '' : 'nothumb'}">
-      ${it.thumb ? `<img class="thumb" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">` : ''}
+      ${it.thumb ? `<img class="thumb" data-zoom="1" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">` : ''}
       <div>
         <div class="chips" style="margin-bottom:5px">${chips.join('')}</div>
         <div class="name">${esc(it.name)}</div>
@@ -491,6 +496,18 @@ $('#list').addEventListener('click', e => {
     f.classList.toggle('on', on); f.textContent = on ? '★' : '☆'; f.closest('.card').classList.toggle('fav', on);
     return;
   }
+  const z = e.target.closest('[data-zoom]');
+  if (z) {
+    let lb = document.querySelector('.lb');
+    if (!lb) { lb = document.createElement('div'); lb.className = 'lb'; lb.innerHTML = '<span class="x">✕</span><img alt="">'; document.body.appendChild(lb); lb.addEventListener('click', () => lb.classList.remove('open')); }
+    const img = lb.querySelector('img'), thumb = z.src;
+    // 원본 크기 사진을 먼저 시도하고, 안 되면 썸네일을 크게 보여줌
+    img.onerror = () => { img.onerror = null; img.src = thumb; };
+    img.referrerPolicy = 'no-referrer';
+    img.src = thumb.replace(/([?&])downloadImageKind=THNL_NM&?/, '$1').replace(/[?&]$/, '');
+    lb.classList.add('open');
+    return;
+  }
   const u = e.target.closest('[data-eum]');
   if (u) {
     const a = u.dataset.eum;
@@ -522,6 +539,7 @@ $('#uses').addEventListener('click', e => {
   }
 });
 $('#csv').addEventListener('click', exportCsv);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const lb = document.querySelector('.lb'); if (lb) lb.classList.remove('open'); } });
 load();
 </script>
 </body>
