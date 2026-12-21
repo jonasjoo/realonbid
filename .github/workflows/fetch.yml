@@ -2,8 +2,9 @@ name: 온비드 수집
 
 on:
   schedule:
-    # 한국시간 매일 오전 7시쯤 하루 한 번 (GitHub 은 UTC 기준)
+    # 한국시간 매일 오전 7시, 오후 7시쯤 하루 두 번 (GitHub 은 UTC 기준)
     - cron: "7 22 * * *"
+    - cron: "7 10 * * *"
   workflow_dispatch: {}
 
 permissions:
