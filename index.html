@@ -122,8 +122,10 @@ footer b{color:var(--green-deep)}
       <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">상관없음</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="5">5회 이상</option></select></div>
       <div class="f"><label>입찰 마감</label><select id="deadline"><option value="">전체</option><option value="3">3일 이내</option><option value="7">7일 이내</option><option value="14">14일 이내</option><option value="21">21일 이내</option></select></div>
       <div class="f"><label>정렬</label><select id="sort">
-        <option value="end">마감 임박순</option>
+        <option value="end">입찰 마감 빠른순</option>
+        <option value="start">입찰 시작 빠른순</option>
         <option value="low">최저가 낮은순</option>
+        <option value="high">최저가 높은순</option>
         <option value="ratio">최저가율 낮은순</option>
         <option value="fails">유찰 많은순</option>
         <option value="pyeong">평당 최저가 낮은순</option>
@@ -257,11 +259,17 @@ function filtered() {
     return true;
   });
   const s = $('#sort').value, big = Number.MAX_SAFE_INTEGER;
+  const byLow = (a,b) => (a.lowest??big) - (b.lowest??big);
+  const byEnd = (a,b) => (a.end||'9999').localeCompare(b.end||'9999');
+  const byStart = (a,b) => (a.start||'9999').localeCompare(b.start||'9999');
+  const then = (f, g) => (a,b) => f(a,b) || g(a,b);
   const cmp = {
-    end: (a,b) => (a.end||'9999').localeCompare(b.end||'9999'),
-    low: (a,b) => (a.lowest??big) - (b.lowest??big),
+    end: then(byEnd, byLow),
+    start: then(byStart, byLow),
+    low: then(byLow, byEnd),
+    high: then((a,b) => (b.lowest??-1) - (a.lowest??-1), byEnd),
     ratio: (a,b) => (a.ratio??999) - (b.ratio??999),
-    fails: (a,b) => b.fails - a.fails,
+    fails: then((a,b) => b.fails - a.fails, byLow),
     pyeong: (a,b) => (ppp(a)??big) - (ppp(b)??big),
     new: (a,b) => (b.firstSeen||'').localeCompare(a.firstSeen||''),
     reach: (a,b) => (reachDate(a)||'9999').localeCompare(reachDate(b)||'9999'),
