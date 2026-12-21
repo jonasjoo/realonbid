@@ -84,6 +84,9 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .meta b{color:var(--ink);font-weight:600}
 .actions{display:flex;gap:6px;margin-top:auto}
 .actions .btn{flex:1;text-align:center;padding:7px 8px;font-size:13px}
+.mng{white-space:nowrap;font-size:12px;color:var(--mute)}
+.mng .copy{cursor:pointer;color:var(--sub);font-weight:600;border-bottom:1px dashed var(--line)}
+.mng .copy:hover{color:var(--green-deep)}
 .rounds{display:none;font-size:12.5px;border-top:1px dashed var(--line);padding-top:8px}
 .rounds.open{display:block}
 .rounds table{width:100%;border-collapse:collapse}
@@ -310,7 +313,7 @@ function card(it) {
   return `<article class="card">
     <div class="chips">${chips.join('')}</div>
     <div class="name">${esc(it.name)}</div>
-    <div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))} · ${esc(it.org)}</div>
+    <div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>
     <div class="prices">
       <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>
       <div><div class="k">최저입찰가 (${esc(it.nsq ?? '-')}회차)</div><div class="v low">${it.lowest != null ? won(it.lowest) : esc(it.lowestText || '-')}</div></div>
@@ -323,7 +326,8 @@ function card(it) {
       <div>유찰 <b>${it.fails}회</b></div>
       <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b></div>
       <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${esc((it.start||'미정').slice(0,10))} ~ ${esc((it.end||'미정').slice(0,10))}` : `입찰 <b>${esc(it.start || '미정')} ~ ${esc(it.end || '미정')}</b>`}</div>
-      <div>${esc(it.prpt)}</div><div>물건관리번호 ${esc(it.id)}</div>
+      <div style="grid-column:span 2">${esc(it.prpt)} · ${esc(it.org)}</div>
+      <div class="mng" style="grid-column:span 2">물건관리번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span></div>
     </div>
     <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table></div>
     <div class="actions">
@@ -440,6 +444,12 @@ $('#reset').addEventListener('click', () => {
   state.uses.clear(); updateSgg(''); render();
 });
 $('#list').addEventListener('click', e => {
+  const c = e.target.closest('[data-copy]');
+  if (c) {
+    const v = c.dataset.copy, done = () => { const t = c.textContent; c.textContent = '복사됨 ✓'; setTimeout(() => c.textContent = t, 1200); };
+    try { navigator.clipboard.writeText(v).then(done, () => { prompt('물건관리번호', v); }); } catch (err) { prompt('물건관리번호', v); }
+    return;
+  }
   const b = e.target.closest('[data-toggle]'); if (!b) return;
   const box = document.getElementById('r-' + b.dataset.toggle);
   box.classList.toggle('open');
