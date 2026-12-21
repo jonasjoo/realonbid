@@ -130,7 +130,6 @@ footer b{color:var(--green-deep)}
       <div class="f"><label>최저가율(% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
       <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">상관없음</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="4">4회 이상</option><option value="5">5회 이상</option></select></div>
       <div class="f"><label>입찰 마감</label><select id="deadline"><option value="">전체</option><option value="3">3일 이내</option><option value="7">7일 이내</option><option value="14">14일 이내</option><option value="21">21일 이내</option></select></div>
-      <div class="f"><label>수의계약</label><select id="pvctMode"><option value="">전체 보기</option><option value="hide">수의계약 빼기</option><option value="only">수의계약만</option></select></div>
       <div class="f"><label>정렬</label><select id="sort">
         <option value="end">입찰 마감 빠른순</option>
         <option value="start">입찰 시작 빠른순</option>
@@ -149,6 +148,7 @@ footer b{color:var(--green-deep)}
       <label><input type="checkbox" id="onlyNow"> 지금 회차가 기준 이하인 것만</label>
       <label><input type="checkbox" id="onlyNew"> 신규(7일 이내)만</label>
       <label><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
+      <label><input type="checkbox" id="hidePvct"> 수의계약 빼기</label>
       <button class="btn" id="reset" style="margin-left:auto">조건 초기화</button>
     </div>
     <div id="msg"></div>
@@ -180,7 +180,7 @@ const USE_GROUPS = [
 ];
 const useOf = it => it.useS || it.useM || '기타';
 const groupOf = it => it.useM === '토지' ? '토지' : it.useM === '주거용건물' ? '주거용' : '상가·기타';
-const FILTER_IDS = ['sido','sgg','maxPrice','maxRatio','minFails','deadline','sort','q','onlyNow','onlyNew','pvctMode','hideBatch'];
+const FILTER_IDS = ['sido','sgg','maxPrice','maxRatio','minFails','deadline','sort','q','onlyNow','onlyNew','hideBatch','hidePvct'];
 
 const won = n => {
   if (n == null) return '-';
@@ -267,12 +267,10 @@ function filtered() {
     if (minF && it.fails < minF) return false;
     if (dl) { const d = daysLeft(it.end); if (d == null || d < 0 || d > dl) return false; }
     if (onlyNew && !isNew(it)) return false;
-    const pm = $('#pvctMode').value;
-    if (pm === 'hide' && it.pvct) return false;
-    if (pm === 'only' && !it.pvct) return false;
+    if ($('#hidePvct').checked && it.pvct) return false;
     if (hideBatch && it.batch) return false;
     if (q.length) {
-      const hay = [it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt].join(' ').toLowerCase();
+      const hay = [it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt, it.pvct ? '수의계약' : '', it.share ? '지분' : ''].join(' ').toLowerCase();
       if (!q.every(w => hay.includes(w))) return false;
     }
     return true;
