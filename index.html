@@ -81,6 +81,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .c-share{background:var(--violet-soft);color:var(--violet)}
 .c-land{background:var(--teal-soft);color:var(--teal)}
 .c-new{background:var(--pink-soft);color:var(--pink)}
+.c-trust{background:#e6eaf7;color:#3f51a8}
 .c-pvct{background:var(--blue-soft);color:var(--blue)}
 .c-use{background:#eef3f1;color:var(--sub);font-weight:600}
 .c-urgent{background:#fde2e4;color:var(--red)}
@@ -332,6 +333,7 @@ function card(it) {
   const chips = [];
   if (it.share) chips.push('<span class="chip c-share">지분</span>');
   if (it.smallLand) chips.push('<span class="chip c-land">소액토지</span>');
+  if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
   if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
   if (it.reach) chips.push(`<span class="chip c-reach">${esc(nsqLabel(it.reach.nsq, it.reach.start))}부터 ${won(state.data.priceMax)} 이하</span>`);
