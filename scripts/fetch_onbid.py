@@ -201,7 +201,7 @@ def build_items(raw_items, price_max, days_ahead, now):
             low = to_int(r.get("lowstBidPrcIndctCont"))
             rounds.append(
                 {
-                    "nsq": r.get("pbctNsq"),
+                    "nsq": str(to_int(r.get("pbctNsq"))) if to_int(r.get("pbctNsq")) is not None else None,
                     "start": parse_dt(r.get("cltrBidBgngDt")),
                     "end": parse_dt(r.get("cltrBidEndDt")),
                     "lowest": low,
@@ -309,10 +309,13 @@ def main():
     items = build_items(raw, price_max, days_ahead, now)
 
     # 처음 본 날짜 기록 -> 화면에서 '신규' 표시
+    first_run = not os.path.exists(SEEN_PATH)
     seen = load_json(SEEN_PATH, {})
     today = now.strftime("%Y-%m-%d")
+    # 첫 수집 때는 전부 '신규'가 되지 않도록 예전 날짜로 기록
+    first_day = (now - timedelta(days=30)).strftime("%Y-%m-%d") if first_run else today
     for it in items:
-        seen.setdefault(it["id"], today)
+        seen.setdefault(it["id"], first_day)
         it["firstSeen"] = seen[it["id"]]
     # 90일 넘게 안 보인 기록은 정리
     live = {it["id"] for it in items}
