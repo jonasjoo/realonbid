@@ -200,6 +200,7 @@ const ratioColor = r => r == null ? 'var(--mute)' : r <= 50 ? 'var(--red)' : r <
 const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.firstSeen + 'T00:00:00+09:00'); return (Date.now() - d) / 864e5 <= 7; };
 const nowS = () => { const d = new Date(Date.now() + 9*3600e3); return d.toISOString().slice(0,16).replace('T',' '); };
 const windowRounds = it => { const n = nowS(), lim = (state.data.rangeEnd || '9999') + ' 23:59'; return (it.rounds || []).filter(r => r.end && r.end >= n && r.start && r.start <= lim); };
+const nsqLabel = (nsq, start) => nsq == null || nsq === '' ? '-' : (start ? start.slice(2,4) + '년 ' : '') + nsq + '회';
 const reachDate = it => it.reach ? it.reach.start : it.start;
 const ppp = it => { const a = it.landSqm || it.bldSqm; return (it.lowest && a) ? it.lowest / pyeong(a) : null; };
 
@@ -292,7 +293,7 @@ function filtered() {
     fails: then((a,b) => b.fails - a.fails, byLow),
     pyeong: (a,b) => (ppp(a)??big) - (ppp(b)??big),
     new: (a,b) => (b.firstSeen||'').localeCompare(a.firstSeen||''),
-    reach: (a,b) => (reachDate(a)||'9999').localeCompare(reachDate(b)||'9999'),
+    reach: (a,b) => (!!b.reach - !!a.reach) || (reachDate(a)||'9999').localeCompare(reachDate(b)||'9999') || byLow(a,b),
   }[s];
   return out.sort(cmp);
 }
@@ -304,19 +305,19 @@ function card(it) {
   if (it.smallLand) chips.push('<span class="chip c-land">소액토지</span>');
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
   if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
-  if (it.reach) chips.push(`<span class="chip c-reach">${esc(it.reach.nsq)}회차부터 ${won(state.data.priceMax)} 이하</span>`);
+  if (it.reach) chips.push(`<span class="chip c-reach">${esc(nsqLabel(it.reach.nsq, it.reach.start))}부터 ${won(state.data.priceMax)} 이하</span>`);
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약 가능</span>');
   if (it.useS || it.useM) chips.push(`<span class="chip c-use">${esc(it.useS || it.useM)}</span>`);
   const p = ppp(it);
-  const reachLine = it.reach ? `<div class="reachline"><b>${esc(it.reach.nsq)}회차 (${esc((it.reach.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(it.reach.lowest)}</b>으로 내려옵니다 · 지금 ${esc(it.nsq)}회차는 ${won(it.lowest)}</div>` : '';
-  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (it.reach && r.nsq === it.reach.nsq && r.start === it.reach.start ? 'tgt' : '')}"><td>${esc(r.nsq ?? '')}회</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
+  const reachLine = it.reach ? `<div class="reachline"><b>${esc(nsqLabel(it.reach.nsq, it.reach.start))} (${esc((it.reach.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(it.reach.lowest)}</b>으로 내려옵니다 · 지금 회차는 ${won(it.lowest)}</div>` : '';
+  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (it.reach && r.nsq === it.reach.nsq && r.start === it.reach.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
   return `<article class="card">
     <div class="chips">${chips.join('')}</div>
     <div class="name">${esc(it.name)}</div>
     <div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>
     <div class="prices">
       <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>
-      <div><div class="k">최저입찰가 (${esc(it.nsq ?? '-')}회차)</div><div class="v low">${it.lowest != null ? won(it.lowest) : esc(it.lowestText || '-')}</div></div>
+      <div><div class="k">최저입찰가 (이번 회차)</div><div class="v low">${it.lowest != null ? won(it.lowest) : esc(it.lowestText || '-')}</div></div>
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
@@ -329,7 +330,7 @@ function card(it) {
       <div style="grid-column:span 2">${esc(it.prpt)} · ${esc(it.org)}</div>
       <div class="mng" style="grid-column:span 2">물건관리번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span></div>
     </div>
-    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table></div>
+    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table></div>
     <div class="actions">
       <button class="btn" data-toggle="${esc(it.id)}">회차별 가격</button>
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드에서 보기</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드 (번호 검색)</a>`}
@@ -421,8 +422,8 @@ function exportCsv() {
     i.name, i.sido, i.sgg, i.emd, i.useS || i.useM,
     i.landSqm ?? '', i.landSqm ? pyeong(i.landSqm).toFixed(1) : '', i.bldSqm ?? '',
     i.appraisal ?? '', i.lowest ?? (i.lowestText || ''), i.ratio ?? '', ppp(i) ? Math.round(ppp(i)) : '',
-    i.fails, i.nsq ?? '', i.start ?? '', i.end ?? '',
-    i.reach ? i.reach.nsq : '(현재)', i.reach ? i.reach.start : '', i.reach ? i.reach.lowest : '',
+    i.fails, nsqLabel(i.nsq, i.start), i.start ?? '', i.end ?? '',
+    i.reach ? nsqLabel(i.reach.nsq, i.reach.start) : '(현재)', i.reach ? i.reach.start : '', i.reach ? i.reach.lowest : '',
     i.prpt, i.org, i.pvct ? 'Y' : 'N', i.id, i.link ?? ''
   ].map(q).join(','));
   const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
