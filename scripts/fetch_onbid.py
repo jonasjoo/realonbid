@@ -267,7 +267,11 @@ def build_items(raw_items, price_max, days_ahead, now):
                 "lowest": lowest,
                 "lowestText": cur["lowestText"],
                 "ratio": ratio,
-                "fails": to_int(base.get("usbdNft")) or 0,
+                # 온비드 유찰횟수가 늦게 갱신되는 경우가 있어, 이미 끝난 회차 수와 비교해 큰 값을 씀
+                "fails": max(
+                    to_int(base.get("usbdNft")) or 0,
+                    sum(1 for rd in rounds[:cur_idx] if rd["end"] and rd["end"] < now_s),
+                ),
                 "start": cur["start"],
                 "end": cur["end"],
                 "nsq": cur["nsq"],
