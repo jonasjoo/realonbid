@@ -223,13 +223,18 @@ def build_items(raw_items, price_max, days_ahead, now):
         def in_window(rd):
             return rd["end"] and rd["end"] >= now_s and rd["start"] and rd["start"] <= limit_s
 
-        if not in_window(cur):
-            continue
-        # 가격: 기간 안 회차 중 처음으로 상한 이하가 되는 회차 (비공개 가격은 제외)
-        target = next(
-            (rd for rd in rounds[cur_idx:] if in_window(rd) and rd["lowest"] is not None and rd["lowest"] <= price_max),
-            None,
-        )
+        pvct = any(r.get("_pvct") == "Y" or str(r.get("pvctTrgtYn", "")).upper() == "Y" for r in rows)
+        # 수의계약 물건은 입찰기간이 없거나(미정) 기간과 상관없이 살 수 있어 날짜 조건을 적용하지 않음
+        if pvct:
+            target = cur if (cur["lowest"] is not None and cur["lowest"] <= price_max) else None
+        else:
+            if not in_window(cur):
+                continue
+            # 가격: 기간 안 회차 중 처음으로 상한 이하가 되는 회차 (비공개 가격은 제외)
+            target = next(
+                (rd for rd in rounds[cur_idx:] if in_window(rd) and rd["lowest"] is not None and rd["lowest"] <= price_max),
+                None,
+            )
         if target is None:
             continue
         lowest = cur["lowest"]
@@ -268,9 +273,7 @@ def build_items(raw_items, price_max, days_ahead, now):
                 "nsq": cur["nsq"],
                 "prpt": base.get("prptDivNm") or "",
                 "org": base.get("orgNm") or base.get("rqstOrgNm") or "",
-                "pvct": any(
-                    r.get("_pvct") == "Y" or str(r.get("pvctTrgtYn", "")).upper() == "Y" for r in rows
-                ),
+                "pvct": pvct,
                 "batch": str(base.get("batcBidYn", "")).upper() == "Y",
                 "status": base.get("pbctStatNm") or "",
                 "thumb": base.get("thnlImgUrlAdr") or None,

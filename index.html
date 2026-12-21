@@ -33,7 +33,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .tab .n{font-weight:700;margin-left:4px;color:var(--green)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:0 14px 14px 14px;padding:14px;margin-top:-1px}
 .filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.f label{display:block;font-size:12px;color:var(--sub);margin-bottom:3px}
+.f label{display:block;font-size:12px;color:var(--sub);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .f input,.f select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fbfdfc;color:var(--ink)}
 .f input:focus,.f select:focus{outline:2px solid var(--green-soft);border-color:var(--green)}
 .uses{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:7px}
@@ -126,8 +126,8 @@ footer b{color:var(--green-deep)}
     <div class="filters">
       <div class="f"><label>시·도</label><select id="sido"><option value="">전체</option></select></div>
       <div class="f"><label>시·군·구</label><select id="sgg"><option value="">전체</option></select></div>
-      <div class="f"><label>최저가 상한 (만원, 기간 내 회차)</label><input id="maxPrice" type="number" min="0" step="100" placeholder="예: 3000"></div>
-      <div class="f"><label>감정가 대비 최저가 (% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
+      <div class="f"><label>최저가 상한(만원)</label><input id="maxPrice" type="number" min="0" step="100" placeholder="예: 3000"></div>
+      <div class="f"><label>최저가율(% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
       <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">상관없음</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="5">5회 이상</option></select></div>
       <div class="f"><label>입찰 마감</label><select id="deadline"><option value="">전체</option><option value="3">3일 이내</option><option value="7">7일 이내</option><option value="14">14일 이내</option><option value="21">21일 이내</option></select></div>
       <div class="f"><label>정렬</label><select id="sort">
@@ -148,6 +148,7 @@ footer b{color:var(--green-deep)}
       <label><input type="checkbox" id="onlyNow"> 지금 회차가 기준 이하인 것만</label>
       <label><input type="checkbox" id="onlyNew"> 신규(3일 이내)만</label>
       <label><input type="checkbox" id="hidePvct"> 수의계약 물건 빼기</label>
+      <label><input type="checkbox" id="onlyPvct"> 수의계약 물건만</label>
       <label><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
       <button class="btn" id="reset" style="margin-left:auto">조건 초기화</button>
     </div>
@@ -180,7 +181,7 @@ const USE_GROUPS = [
 ];
 const useOf = it => it.useS || it.useM || '기타';
 const groupOf = it => it.useM === '토지' ? '토지' : it.useM === '주거용건물' ? '주거용' : '상가·기타';
-const FILTER_IDS = ['sido','sgg','maxPrice','maxRatio','minFails','deadline','sort','q','onlyNow','onlyNew','hidePvct','hideBatch'];
+const FILTER_IDS = ['sido','sgg','maxPrice','maxRatio','minFails','deadline','sort','q','onlyNow','onlyNew','hidePvct','onlyPvct','hideBatch'];
 
 const won = n => {
   if (n == null) return '-';
@@ -268,6 +269,7 @@ function filtered() {
     if (dl) { const d = daysLeft(it.end); if (d == null || d < 0 || d > dl) return false; }
     if (onlyNew && !isNew(it)) return false;
     if (hidePvct && it.pvct) return false;
+    if ($('#onlyPvct').checked && !it.pvct) return false;
     if (hideBatch && it.batch) return false;
     if (q.length) {
       const hay = [it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt].join(' ').toLowerCase();
