@@ -58,7 +58,18 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px;color:var(--sub)}
 .stat b{color:var(--ink);font-size:15px;margin-left:4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;padding-bottom:30px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:9px;transition:box-shadow .15s}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:9px;transition:box-shadow .15s}
+.card.fav{border-color:#9ccfb6;box-shadow:0 0 0 1px #9ccfb6 inset}
+.head{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:start;padding-right:28px}
+.head.nothumb{grid-template-columns:1fr}
+.thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#eef4f1;display:block}
+.star{position:absolute;top:10px;right:10px;border:none;background:none;font-size:21px;line-height:1;cursor:pointer;color:#c5d3cc;padding:2px}
+.star.on{color:#f2c200}
+.star:hover{color:#e0b400}
+.tab .n.favn{color:#c9a400}
+.actions .btn.sm{flex:0 0 auto;padding:7px 9px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2d28;color:#fff;font-size:13.5px;padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:.94}
 .card:hover{box-shadow:0 4px 18px rgba(47,158,110,.12)}
 .chips{display:flex;gap:5px;flex-wrap:wrap}
 .chip{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:20px}
@@ -120,6 +131,7 @@ footer b{color:var(--green-deep)}
       <button class="tab on" data-tab="all">전체<span class="n" id="n-all">-</span></button>
       <button class="tab" data-tab="share">지분물건<span class="n" id="n-share">-</span></button>
       <button class="tab" data-tab="land">소액토지<span class="n" id="n-land">-</span></button>
+      <button class="tab" data-tab="fav">★ 관심물건<span class="n favn" id="n-fav">0</span></button>
     </div>
   </div>
 </header>
@@ -175,7 +187,16 @@ footer b{color:var(--green-deep)}
 window.PRELOAD = null; /* 미리보기용 자리. 실제 배포에서는 data/items.json 을 읽습니다 */
 
 const $ = s => document.querySelector(s);
-const state = { tab: 'all', data: null, uses: new Set() };
+const state = { tab: 'all', data: null, uses: new Set(), favs: new Set() };
+try { state.favs = new Set(JSON.parse(localStorage.getItem('realgongmae-favs') || '[]')); } catch (e) {}
+const saveFavs = () => { try { localStorage.setItem('realgongmae-favs', JSON.stringify([...state.favs])); } catch (e) {} };
+// 물건명에서 '시도 시군구 동 지번'까지만 잘라 지도·토지이음 검색에 씀
+const addrOf = it => {
+  const m = (it.name || '').match(/^(.*?\d+(?:-\d+)?)(?=\s|$)/);
+  const a = m ? m[1] : '';
+  return a && a.includes(it.emd || '@@') ? a : [it.sido, it.sgg, it.emd].filter(Boolean).join(' ');
+};
+const toast = msg => { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
 const USE_GROUPS = [
   { name: '토지', key: '토지', order: ['대지','전','답','임야','도로','하천','구거','잡종지','과수원','공장용지','주차장','목장용지','유지'] },
   { name: '주거용', key: '주거용건물', order: ['아파트','다세대주택','연립주택','단독주택','다가구주택','도시형생활주택','오피스텔','기타주거용건물'] },
@@ -228,6 +249,7 @@ function tabItems() {
   const items = state.data.items;
   if (state.tab === 'share') return items.filter(i => i.share);
   if (state.tab === 'land') return items.filter(i => i.smallLand);
+  if (state.tab === 'fav') return items.filter(i => state.favs.has(i.id));
   return items;
 }
 
@@ -246,6 +268,7 @@ function buildOptions() {
   $('#n-all').textContent = items.length;
   $('#n-share').textContent = items.filter(i => i.share).length;
   $('#n-land').textContent = items.filter(i => i.smallLand).length;
+  updateFavCount();
 }
 function updateSgg(keep) {
   const sd = $('#sido').value;
@@ -299,6 +322,7 @@ function filtered() {
 }
 
 function card(it) {
+  const fav = state.favs.has(it.id);
   const dl = daysLeft(it.end);
   const chips = [];
   if (it.share) chips.push('<span class="chip c-share">지분</span>');
@@ -311,13 +335,19 @@ function card(it) {
   const p = ppp(it);
   const reachLine = it.reach ? `<div class="reachline"><b>${esc(nsqLabel(it.reach.nsq, it.reach.start))} (${esc((it.reach.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(it.reach.lowest)}</b>으로 내려옵니다 · 지금 회차는 ${won(it.lowest)}</div>` : '';
   const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (it.reach && r.nsq === it.reach.nsq && r.start === it.reach.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
-  return `<article class="card">
-    <div class="chips">${chips.join('')}</div>
-    <div class="name">${esc(it.name)}</div>
-    <div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>
+  return `<article class="card ${fav ? 'fav' : ''}">
+    <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
+    <div class="head ${it.thumb ? '' : 'nothumb'}">
+      ${it.thumb ? `<img class="thumb" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">` : ''}
+      <div>
+        <div class="chips" style="margin-bottom:5px">${chips.join('')}</div>
+        <div class="name">${esc(it.name)}</div>
+        <div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>
+      </div>
+    </div>
     <div class="prices">
       <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>
-      <div><div class="k">최저입찰가 (이번 회차)</div><div class="v low">${it.lowest != null ? won(it.lowest) : esc(it.lowestText || '-')}</div></div>
+      <div><div class="k">최저입찰가</div><div class="v low">${it.lowest != null ? won(it.lowest) : esc(it.lowestText || '-')}</div></div>
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
@@ -332,12 +362,18 @@ function card(it) {
     </div>
     <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table></div>
     <div class="actions">
-      <button class="btn" data-toggle="${esc(it.id)}">회차별 가격</button>
-      ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드에서 보기</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드 (번호 검색)</a>`}
+      <button class="btn sm" data-toggle="${esc(it.id)}">회차표</button>
+      <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰 보기">지도</a>
+      <button class="btn sm" data-eum="${esc(addrOf(it))}" title="주소를 복사하고 토지이음을 엽니다">토지이용</button>
+      ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
     </div>
   </article>`;
 }
 
+function updateFavCount() {
+  if (!state.data) return;
+  $('#n-fav').textContent = state.data.items.filter(i => state.favs.has(i.id)).length;
+}
 function buildUses() {
   const items = state.data.items;
   const groups = USE_GROUPS.map(g => ({ ...g, list: [] }));
@@ -383,7 +419,7 @@ function render() {
     <div class="stat">신규<b>${list.filter(isNew).length}건</b></div>
     <div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>`;
   $('#list').innerHTML = list.length ? list.slice(0, 300).map(card).join('') + (list.length > 300 ? `<div class="empty" style="grid-column:1/-1">결과가 많아 300건까지만 보여줍니다. 조건을 좁히거나 CSV로 내려받으세요.</div>` : '')
-    : '<div class="empty" style="grid-column:1/-1">조건에 맞는 물건이 없습니다.</div>';
+    : `<div class="empty" style="grid-column:1/-1">${state.tab === 'fav' ? '아직 관심물건이 없습니다. 카드 오른쪽 위 ☆를 누르면 여기에 모입니다.' : '조건에 맞는 물건이 없습니다.'}</div>`;
   save();
 }
 
@@ -445,6 +481,24 @@ $('#reset').addEventListener('click', () => {
   state.uses.clear(); updateSgg(''); render();
 });
 $('#list').addEventListener('click', e => {
+  const f = e.target.closest('[data-fav]');
+  if (f) {
+    const id = f.dataset.fav;
+    if (state.favs.has(id)) { state.favs.delete(id); toast('관심물건에서 뺐습니다'); } else { state.favs.add(id); toast('관심물건에 담았습니다 ★'); }
+    saveFavs(); updateFavCount();
+    if (state.tab === 'fav') { render(); return; }
+    const on = state.favs.has(id);
+    f.classList.toggle('on', on); f.textContent = on ? '★' : '☆'; f.closest('.card').classList.toggle('fav', on);
+    return;
+  }
+  const u = e.target.closest('[data-eum]');
+  if (u) {
+    const a = u.dataset.eum;
+    try { navigator.clipboard.writeText(a); } catch (err) {}
+    toast('주소 복사됨 — 토지이음 검색창에 붙여넣기 하세요');
+    window.open('https://www.eum.go.kr/web/am/amMain.jsp', '_blank', 'noopener');
+    return;
+  }
   const c = e.target.closest('[data-copy]');
   if (c) {
     const v = c.dataset.copy, done = () => { const t = c.textContent; c.textContent = '복사됨 ✓'; setTimeout(() => c.textContent = t, 1200); };
@@ -454,7 +508,7 @@ $('#list').addEventListener('click', e => {
   const b = e.target.closest('[data-toggle]'); if (!b) return;
   const box = document.getElementById('r-' + b.dataset.toggle);
   box.classList.toggle('open');
-  b.textContent = box.classList.contains('open') ? '회차표 닫기' : '회차별 가격';
+  b.textContent = box.classList.contains('open') ? '닫기' : '회차표';
 });
 $('#uses').addEventListener('click', e => {
   const chip = e.target.closest('.uchip'), gl = e.target.closest('.gl[data-group]');
