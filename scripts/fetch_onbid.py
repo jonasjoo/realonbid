@@ -47,21 +47,22 @@ class ApiError(Exception):
 
 
 # ---------------------------------------------------------------- API 호출
-def call_api(key, params, retries=3):
+def call_api(key, params, retries=5):
     q = dict(params)
     q["serviceKey"] = key
     url = BASE_URL + "?" + urllib.parse.urlencode(q)
     last = None
     for attempt in range(retries):
         try:
-            with urllib.request.urlopen(url, timeout=60) as r:
+            with urllib.request.urlopen(url, timeout=150) as r:
                 raw = r.read().decode("utf-8", "replace")
             return parse_response(raw)
         except ApiError:
             raise
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
             last = e
-            time.sleep(3 * (attempt + 1))
+            print(f"  접속 재시도 {attempt + 1}/{retries}: {e}")
+            time.sleep(10 * (attempt + 1))
     raise ApiError(f"API 연결 실패: {last}")
 
 
