@@ -4,10 +4,14 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     steps:
-      - name: 접속 시험
+      - name: 인증키로 접속 시험
+        env:
+          K: ${{ secrets.ONBID_API_KEY }}
         run: |
-          U="apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2?pageNo=1&numOfRows=1&resultType=json&prptDivCd=0007&pvctTrgtYn=N&serviceKey=TEST"
-          curl -s -o /dev/null -w "IPv4 https: %{http_code} connect=%{time_connect}s total=%{time_total}s\n" -4 --max-time 40 "https://$U" || echo "IPv4 https 실패 $?"
-          curl -s -o /dev/null -w "IPv4 http: %{http_code} connect=%{time_connect}s total=%{time_total}s\n" -4 --max-time 40 "http://$U" || echo "IPv4 http 실패 $?"
-          curl -s -o /dev/null -w "www.data.go.kr: %{http_code} %{time_total}s\n" --max-time 20 https://www.data.go.kr || echo "data.go.kr 실패 $?"
-          curl -s --max-time 20 https://ipinfo.io/country || true
+          echo "키 길이: ${#K}"
+          EK=$(python3 -c "import urllib.parse,os;print(urllib.parse.quote(urllib.parse.unquote(os.environ['K']),safe=''))")
+          for N in 10 500 2000; do
+            U="https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2?pageNo=1&numOfRows=$N&resultType=json&prptDivCd=0007&pvctTrgtYn=N&alcYn=Y&serviceKey=$EK"
+            curl -s -o out.json -w "rows=$N http=%{http_code} connect=%{time_connect}s first_byte=%{time_starttransfer}s total=%{time_total}s size=%{size_download}\n" -4 --max-time 120 "$U" || echo "rows=$N 실패 $?"
+            head -c 400 out.json; echo
+          done
