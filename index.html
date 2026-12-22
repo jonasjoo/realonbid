@@ -76,8 +76,8 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2d28;color:#fff;font-size:13.5px;padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:.94}
 .card:hover{box-shadow:0 4px 18px rgba(47,158,110,.12)}
-.chips{display:flex;gap:5px;flex-wrap:wrap}
-.chip{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:20px}
+.chips{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
+.chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:20px;flex:0 0 auto}
 .c-share{background:var(--violet-soft);color:var(--violet)}
 .c-land{background:var(--teal-soft);color:var(--teal)}
 .c-new{background:var(--pink-soft);color:var(--pink)}
@@ -525,15 +525,15 @@ function card(it) {
   const fav = state.favs.has(it.id);
   const dl = daysLeft(it.end);
   const chips = [];
+  // 한 줄에 들어가도록 중요한 것부터: 지분 → 용도 → D-day → 신규 → 신탁 → 농취증 → 수의계약 ('토지'는 용도로 보이므로 생략)
   if (it.share) chips.push('<span class="chip c-share">지분</span>');
-  if (it.smallLand) chips.push('<span class="chip c-land">토지</span>');
-  if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
-  if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
-  if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
-  if (it.reach) chips.push(`<span class="chip c-reach">${esc(nsqLabel(it.reach.nsq, it.reach.start, it))}부터 ${won(state.data.priceMax)} 이하</span>`);
-  if (it.farm) chips.push('<span class="chip c-farm" title="농지취득자격증명이 있어야 소유권 이전 가능">농취증</span>');
-  if (it.pvct) chips.push('<span class="chip c-pvct">수의계약 가능</span>');
   if (it.useS || it.useM) chips.push(`<span class="chip c-use">${esc(it.useS || it.useM)}</span>`);
+  if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
+  if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
+  if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
+  if (it.farm) chips.push('<span class="chip c-farm" title="농지취득자격증명이 있어야 소유권 이전 가능">농취증</span>');
+  if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
+  if (it.reach) chips.push(`<span class="chip c-reach">${esc(nsqLabel(it.reach.nsq, it.reach.start, it))}부터 ${won(state.data.priceMax)} 이하</span>`);
   const p = ppp(it);
   const reachLine = it.reach ? `<div class="reachline"><b>${esc(nsqLabel(it.reach.nsq, it.reach.start, it))} (${esc((it.reach.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(it.reach.lowest)}</b>으로 내려옵니다 · 지금 회차는 ${won(it.lowest)}</div>` : '';
   const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (it.reach && r.nsq === it.reach.nsq && r.start === it.reach.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
