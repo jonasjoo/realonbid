@@ -384,8 +384,8 @@ function landHtml(L, el) {
   if (L.price && area > 0) {
     const val = L.price * area, x = low > 0 ? low / val : null;
     const col = x == null ? '' : x <= 1 ? 'color:var(--green-deep)' : x <= 1.5 ? 'color:var(--blue)' : 'color:var(--red)';
-    const xs = x == null ? '' : (x >= 10 ? Math.round(x) : x.toFixed(1)) + '배';
-    html += `<br>${el.dataset.share ? '지분' : '토지'} 공시가 환산 <b>${won(Math.round(val))}</b>` + (xs ? ` · 최저가는 <b style="${col}">${xs}</b>` : '');
+    const xs = x == null ? '' : Math.round(x * 100) + '%';
+    html += `<br>${el.dataset.share ? '지분' : '토지'} 공시가 환산 <b>${won(Math.round(val))}</b>` + (xs ? ` · 최저가 <b style="${col}">${xs}</b>` : '');
   }
   return html;
 }
