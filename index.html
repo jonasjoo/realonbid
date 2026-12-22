@@ -382,9 +382,10 @@ function landHtml(L, el) {
   // 공시지가 × (지분)면적 → 최저가와 비교
   const area = el ? parseFloat(el.dataset.area) : NaN, low = el ? parseFloat(el.dataset.low) : NaN;
   if (L.price && area > 0) {
-    const val = L.price * area, pct = low > 0 ? Math.round(low / val * 100) : null;
-    const col = pct == null ? '' : pct <= 100 ? 'color:var(--green-deep)' : pct <= 150 ? 'color:var(--blue)' : 'color:var(--red)';
-    html += `<br>공시지가 기준 ${el.dataset.share ? '지분' : '토지'}가치 <b>약 ${won(Math.round(val))}</b>` + (pct != null ? ` · 최저가는 그 <b style="${col}">${pct}%</b>` : '');
+    const val = L.price * area, x = low > 0 ? low / val : null;
+    const col = x == null ? '' : x <= 1 ? 'color:var(--green-deep)' : x <= 1.5 ? 'color:var(--blue)' : 'color:var(--red)';
+    const xs = x == null ? '' : (x >= 10 ? Math.round(x) : x.toFixed(1)) + '배';
+    html += `<br>${el.dataset.share ? '지분' : '토지'} 공시가 환산 <b>${won(Math.round(val))}</b>` + (xs ? ` · 최저가는 <b style="${col}">${xs}</b>` : '');
   }
   return html;
 }
