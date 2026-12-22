@@ -1,0 +1,11 @@
+name: 상세 API 시험
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/probe_detail.py
+        env:
+          ONBID_API_KEY: ${{ secrets.ONBID_API_KEY }}
+          IDS: '["2026-1000-055036", "2026-1000-055037", "2026-1000-055036", "2025-1200-091809"]'
