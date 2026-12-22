@@ -29,9 +29,10 @@ from datetime import datetime, timedelta, timezone
 
 BASE_URL = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2"
 DETAIL_URL = "https://apis.data.go.kr/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2"
-DETAIL_MAX = int(os.environ.get("DETAIL_MAX") or 400)  # 한 번 수집에 상세 조회 최대 건수 (하루 한도 1,000회)
+DETAIL_MAX = int(os.environ.get("DETAIL_MAX") or 600)  # 한 번 수집에 상세 조회 최대 건수 (하루 한도 1,000회)
 DETAIL_TTL_DAYS = 30
 DETAIL_BUDGET_SEC = 600
+DETAIL_WORKERS = 4
 # 재산유형: 압류재산, 기타일반재산, 공유재산, 국유재산, 수탁재산
 PRPT_CODES = "0007,0005,0002,0010,0008"
 PAGE_SIZE = 1000
@@ -344,47 +345,67 @@ def parse_sqms(rows):
     return out
 
 
+def _detail_one(key, cid):
+    rows, _ = call_api(key, {"pageNo": 1, "numOfRows": 10, "resultType": "json", "cltrMngNo": cid}, retries=2, base=DETAIL_URL, timeout=20)
+    return rows
+
+
 def fetch_details(key, items, cache, now):
-    """상세(면적상세, PNU, 유의사항)를 새 물건 위주로 받아 cache 에 저장. 호출 수 반환."""
+    """상세(면적상세, PNU, 유의사항)를 새 물건 위주로 4건씩 동시에 받아 cache 에 저장. 호출 수 반환."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
     today = now.strftime("%Y-%m-%d")
     stale = (now - timedelta(days=DETAIL_TTL_DAYS)).strftime("%Y-%m-%d")
     todo = [it for it in items if cache.get(it["id"], {}).get("at", "") < stale]
     todo.sort(key=lambda it: (not it["share"], it["end"] or "9999"))  # 지분물건, 마감 빠른 것 먼저
-    calls, fails = 0, 0
+    todo = todo[:DETAIL_MAX]
     started = time.time()
-    for it in todo[:DETAIL_MAX]:
-        if time.time() - started > DETAIL_BUDGET_SEC:
-            print("  상세 조회 시간 제한(10분) 도달, 나머지는 다음 수집 때", flush=True)
-            break
-        if fails >= 5:
-            print("  상세 조회 연속 실패, 나머지는 다음 수집 때", flush=True)
-            break
-        try:
-            rows, _ = call_api(key, {"pageNo": 1, "numOfRows": 10, "resultType": "json", "cltrMngNo": it["id"]}, retries=2, base=DETAIL_URL, timeout=20)
-            fails = 0
-        except ApiError as e:
-            print(f"  상세 실패 {it['id']}: {e}", flush=True)
+    calls, fails, got = 0, 0, 0
+    with ThreadPoolExecutor(max_workers=DETAIL_WORKERS) as ex:
+        pending = {}
+        queue = list(todo)
+
+        def submit_next():
+            if queue and time.time() - started < DETAIL_BUDGET_SEC:
+                it = queue.pop(0)
+                pending[ex.submit(_detail_one, key, it["id"])] = it
+
+        for _ in range(DETAIL_WORKERS):
+            submit_next()
+        while pending:
+            fut = next(as_completed(list(pending)))
+            it = pending.pop(fut)
             calls += 1
-            fails += 1
-            continue
-        if calls % 50 == 0:
-            print(f"  상세 {calls}건 진행", flush=True)
-        calls += 1
-        if not rows:
-            cache[it["id"]] = {"at": today}
-            continue
-        r = rows[0]
-        cache[it["id"]] = {
-            "at": today,
-            "pnu": r.get("ltnoPnu") or None,
-            "sqms": parse_sqms(r.get("sqmsList")),
-            "farm": "농지취득자격증명" in str(r.get("purrQlfcCont") or ""),
-            "evict": r.get("evcRsbyTrgtCont") or None,
-            "caution": (r.get("pytnMtrsCont") or "").strip()[:600] or None,
-        }
-        time.sleep(0.15)
-    done = sum(1 for it in todo if cache.get(it["id"], {}).get("at") == today)
-    print(f"  상세 조회 {calls}회, 이번에 받은 물건 {done}건, 남은 대상 {len(todo) - done}건", flush=True)
+            try:
+                rows = fut.result()
+            except ApiError as e:
+                fails += 1
+                print(f"  상세 실패 {it['id']}: {e}", flush=True)
+                rows = None
+            if rows is not None:
+                got += 1
+                if not rows:
+                    cache[it["id"]] = {"at": today}
+                else:
+                    r = rows[0]
+                    cache[it["id"]] = {
+                        "at": today,
+                        "pnu": r.get("ltnoPnu") or None,
+                        "sqms": parse_sqms(r.get("sqmsList")),
+                        "farm": "농지취득자격증명" in str(r.get("purrQlfcCont") or ""),
+                        "evict": r.get("evcRsbyTrgtCont") or None,
+                        "caution": (r.get("pytnMtrsCont") or "").strip()[:600] or None,
+                    }
+            if calls % 50 == 0:
+                print(f"  상세 {calls}건 진행", flush=True)
+            if fails >= 15 and got == 0:
+                print("  상세 조회가 계속 실패해서 이번엔 멈춤", flush=True)
+                queue.clear()
+            submit_next()
+    if time.time() - started >= DETAIL_BUDGET_SEC:
+        print("  상세 조회 시간 제한(10분) 도달, 나머지는 다음 수집 때", flush=True)
+    remaining = sum(1 for it in items if cache.get(it["id"], {}).get("at", "") < stale)
+    print(f"  상세 조회 {calls}회, 이번에 받은 물건 {got}건, 남은 대상 {remaining}건", flush=True)
     return calls
 
 

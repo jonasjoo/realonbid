@@ -242,7 +242,11 @@ function areaLines(it) {
     const area = (d && d.area) || fallback;
     if (!area) return `<div>${label} <b>-</b></div>`;
     if (it.share) {
-      const ratio = d && d.ratio && d.ratio.length <= 15 ? ` · <span class="area-share">${esc(d.ratio)}</span>` : '';
+      const pct = d && d.total ? area / d.total * 100 : null;
+      const pctTxt = pct ? (pct < 1 ? pct.toFixed(2) : pct.toFixed(1)) + '%' : '';
+      const ratio = d && d.ratio && d.ratio.length <= 15
+        ? ` · <span class="area-share">${esc(d.ratio)}${pctTxt ? ` (약 ${pctTxt})` : ''}</span>`
+        : (pctTxt ? ` · <span class="area-share">약 ${pctTxt}</span>` : '');
       const total = d && d.total ? `<br><span class="area-sub">전체 ${sqmTxt(d.total)}</span>` : '';
       return `<div style="grid-column:span 2">${label} 지분 <b>${sqmTxt(area)}</b>${ratio}${total}</div>`;
     }
