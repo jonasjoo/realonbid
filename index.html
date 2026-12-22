@@ -141,6 +141,24 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rounds th{color:var(--mute);font-weight:600}
 .rounds tr.cur td{color:var(--green-deep);font-weight:700}
 .empty{text-align:center;color:var(--mute);padding:60px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:8px 16px;font:inherit;font-weight:600;color:var(--sub);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--green-soft);color:var(--green-deep)}
+.rnote{font-size:12px;color:var(--mute);margin-top:8px}
+.rbox{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-x:auto;margin-bottom:14px}
+.rtable{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+.rtable th{background:#f1f8f4;color:var(--sub);font-weight:600;text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);position:sticky;top:0}
+.rtable td{padding:7px 10px;border-bottom:1px solid #eef5f1;text-align:right}
+.rtable th:first-child,.rtable td:first-child{text-align:left}
+.rtable tr.click{cursor:pointer}.rtable tr.click:hover td{background:#f6fbf8}
+.rtable .nm{text-align:left;white-space:normal;min-width:220px;max-width:380px}
+.rtable .bar-c{display:inline-block;height:6px;border-radius:3px;background:var(--green);vertical-align:middle;margin-right:6px;opacity:.55}
+.rh{font-size:15px;margin:18px 2px 8px;color:var(--ink)}
+.rh span{font-size:12px;color:var(--mute);font-weight:400}
+.rr-lo{color:var(--green-deep);font-weight:700}.rr-mid{color:var(--blue);font-weight:700}.rr-hi{color:var(--red);font-weight:700}
+.mkt{font-size:12.5px;color:var(--sub);background:#f4f8fd;border-radius:9px;padding:6px 10px;margin-top:6px}
+.mkt b{color:var(--blue)}
 .notice{background:#fff7f8;border:1px solid #f6d3d8;color:#8a2a35;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:14px}
 .sample{background:var(--blue-soft);border:1px solid #c7dbf6;color:#1d4e9a;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:12px}
 footer{border-top:1px solid var(--line);background:#fff;padding:18px 0;font-size:13px;color:var(--sub)}
@@ -148,7 +166,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 footer b{color:var(--green-deep)}
 @media (max-width:560px){
   .grid{grid-template-columns:1fr}
-  .tab{padding:8px 11px;font-size:14px}
+  .tabs{gap:4px}
+  .tab{flex:1 1 0;min-width:0;padding:7px 2px;font-size:13.5px;white-space:nowrap;text-align:center}
+  .tab .n{display:block;margin:1px 0 0}
+  .tab .lg{display:none}
   .brand h1{font-size:21px}
 }
 </style>
@@ -165,9 +186,10 @@ footer b{color:var(--green-deep)}
     </div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-tab="all">전체<span class="n" id="n-all">-</span></button>
-      <button class="tab" data-tab="share">지분물건<span class="n" id="n-share">-</span></button>
+      <button class="tab" data-tab="share">지분<span class="lg">물건</span><span class="n" id="n-share">-</span></button>
       <button class="tab" data-tab="land">토지<span class="n" id="n-land">-</span></button>
-      <button class="tab" data-tab="fav">★ 관심물건<span class="n favn" id="n-fav">0</span></button>
+      <button class="tab" data-tab="fav">★ 관심<span class="lg">물건</span><span class="n favn" id="n-fav">0</span></button>
+      <button class="tab" data-tab="result">낙찰<span class="lg">결과</span><span class="n" id="n-result">-</span></button>
     </div>
   </div>
 </header>
@@ -210,6 +232,22 @@ footer b{color:var(--green-deep)}
     <button class="btn primary" id="csv">엑셀(CSV) 내보내기</button>
   </div>
   <div class="grid" id="list"></div>
+  <section id="results" style="display:none">
+    <div class="panel">
+      <div class="seg" id="rKind"><button data-k="sh" class="on">지분</button><button data-k="ld">토지</button><button data-k="all">전체</button></div>
+      <div class="filters" style="margin-top:10px">
+        <div class="f"><label>시·도</label><select id="rSido"><option value="">전체</option></select></div>
+        <div class="f"><label>시·군·구</label><select id="rSgg"><option value="">전체</option></select></div>
+        <div class="f"><label>기간 (개찰일)</label><select id="rPeriod"><option value="31">최근 1개월</option><option value="92" selected>최근 3개월</option><option value="183">최근 6개월</option><option value="366">최근 1년</option></select></div>
+        <div class="f"><label>키워드 (물건명·용도)</label><input id="rQ" type="search" placeholder="예: 임야, 답, 대"></div>
+      </div>
+      <div class="rnote">낙찰가율은 가운데값(중앙값)입니다. 한두 건이 튀어도 덜 흔들려요. 온비드 매각 물건 중 <b>낙찰</b>된 것만 모았습니다.</div>
+    </div>
+    <div class="bar"><div class="stats" id="rStats"></div></div>
+    <div class="rbox"><table class="rtable" id="rArea"></table></div>
+    <h3 class="rh">최근 낙찰 물건 <span id="rCnt"></span></h3>
+    <div class="rbox"><table class="rtable rlist" id="rList"></table></div>
+  </section>
 </main>
 
 <footer>
@@ -675,6 +713,7 @@ function card(it) {
         <div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>
       </div>
     </div>
+    ${(m => m ? `<div class="mkt">최근 3개월 ${esc(m.area)} ${m.kind === 'sh' ? '지분' : '토지'} 낙찰 ${m.c}건 · 감정가 대비 <b>${pct(m.ra)}</b>${it.ratio != null ? ` <span style="color:var(--mute)">(이 물건 최저가 ${Math.round(it.ratio)}%)</span>` : ''}</div>` : '')(marketOf(it))}
     ${memos[it.id] ? `<div class="memo" data-memo="${esc(it.id)}" title="눌러서 메모 고치기">✎ ${esc(memos[it.id])}</div>` : fav ? `<div class="memo empty" data-memo="${esc(it.id)}">✎ 메모 남기기</div>` : ''}
     <div class="prices">
       <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>
@@ -735,8 +774,81 @@ function updateUseChips() {
   const all = $('#useAll'); if (all) all.classList.toggle('on', state.uses.size === 0);
 }
 
+
+// ───────── 낙찰 결과 ─────────
+const RS = { data: null, kind: 'sh' };
+const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const rrCls = v => v == null ? '' : v < 70 ? 'rr-lo' : v <= 100 ? 'rr-mid' : 'rr-hi';
+const pct = v => v == null ? '-' : Math.round(v) + '%';
+const daysAgo = n => { const d = new Date(Date.now() + 9 * 3600e3 - n * 864e5); return d.toISOString().slice(0, 10); };
+async function loadResults() {
+  try {
+    const r = await fetch('data/results.json?t=' + Date.now());
+    if (!r.ok) return;
+    RS.data = await r.json();
+  } catch (e) { return; }
+  $('#n-result').textContent = (RS.data.items || []).filter(x => x.d >= daysAgo(92)).length;
+  const sel = $('#rSido'), sds = [...new Set(RS.data.items.map(x => x.sd).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">전체</option>' + sds.map(v => `<option>${esc(v)}</option>`).join('');
+  if (state.tab === 'result') renderResults(); else render();
+}
+function rKindOk(x, k) { return k === 'all' || (k === 'sh' ? x.sh : x.ld && !x.sh); }
+function rFiltered(skipArea) {
+  const sd = $('#rSido').value, sg = $('#rSgg').value, from = daysAgo(+$('#rPeriod').value || 92);
+  const q = $('#rQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return (RS.data ? RS.data.items : []).filter(x => x.d >= from && rKindOk(x, RS.kind)
+    && (skipArea || ((!sd || x.sd === sd) && (!sg || x.sg === sg)))
+    && (!q.length || q.every(w => (x.nm + ' ' + (x.use || '')).toLowerCase().includes(w))));
+}
+function rUpdateSgg() {
+  const sd = $('#rSido').value, cur = $('#rSgg').value;
+  const sgs = sd ? [...new Set((RS.data ? RS.data.items : []).filter(x => x.sd === sd).map(x => x.sg).filter(Boolean))].sort() : [];
+  $('#rSgg').innerHTML = '<option value="">전체</option>' + sgs.map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
+}
+function renderResults() {
+  if (!RS.data) { $('#rStats').innerHTML = ''; $('#rArea').innerHTML = ''; $('#rList').innerHTML = '<tr><td class="empty">낙찰 결과는 다음 수집 때부터 모입니다.</td></tr>'; return; }
+  const list = rFiltered(false);
+  const ra = list.map(x => x.ra).filter(v => v != null), rl = list.map(x => x.rl).filter(v => v != null), n = list.map(x => +x.n).filter(v => v > 0);
+  const solo = n.length ? Math.round(n.filter(v => v === 1).length / n.length * 100) : null;
+  $('#rStats').innerHTML = `<div class="stat">낙찰<b>${list.length}건</b></div>
+    <div class="stat">감정가 대비<b class="${rrCls(median(ra))}">${pct(median(ra))}</b></div>
+    <div class="stat">최저가 대비<b>${pct(median(rl))}</b></div>
+    <div class="stat">평균 입찰자<b>${n.length ? (n.reduce((a, b) => a + b, 0) / n.length).toFixed(1) + '명' : '-'}</b></div>
+    <div class="stat">단독 입찰<b>${solo == null ? '-' : solo + '%'}</b></div>`;
+  // 지역별 표: 시도 선택 전에는 시도별, 선택하면 시군구별
+  const sd = $('#rSido').value, byKey = sd ? 'sg' : 'sd';
+  const base = rFiltered(true).filter(x => !sd || x.sd === sd);
+  const g = {}; base.forEach(x => { const k = x[byKey] || '기타'; (g[k] = g[k] || []).push(x); });
+  const rows = Object.entries(g).map(([k, a]) => ({ k, c: a.length, ra: median(a.map(x => x.ra).filter(v => v != null)), rl: median(a.map(x => x.rl).filter(v => v != null)), n: a.reduce((s, x) => s + (+x.n || 0), 0) / a.length }))
+    .sort((a, b) => b.c - a.c);
+  const maxC = Math.max(1, ...rows.map(r => r.c));
+  $('#rArea').innerHTML = `<tr><th>${sd ? '시·군·구' : '시·도'}</th><th>낙찰</th><th>감정가 대비</th><th>최저가 대비</th><th>입찰자</th></tr>` +
+    (rows.length ? rows.map(r => `<tr class="click" data-rarea="${esc(r.k)}"><td>${esc(r.k)}</td><td><span class="bar-c" style="width:${Math.round(r.c / maxC * 60)}px"></span>${r.c}</td><td class="${rrCls(r.ra)}">${pct(r.ra)}</td><td>${pct(r.rl)}</td><td>${r.n.toFixed(1)}명</td></tr>`).join('') : '<tr><td colspan="5" class="empty" style="padding:24px">해당 기간 낙찰이 없습니다</td></tr>');
+  const show = list.slice(0, 300);
+  $('#rCnt').textContent = list.length > 300 ? `(${list.length}건 중 최근 300건)` : `(${list.length}건)`;
+  $('#rList').innerHTML = `<tr><th>개찰일</th><th>물건명</th><th>용도</th><th>토지</th><th>회차</th><th>감정가</th><th>낙찰가</th><th>감정가 대비</th><th>최저가 대비</th><th>입찰자</th></tr>` +
+    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div style="font-size:11px;color:var(--mute)">${esc(x.pr || '')} · ${esc(x.id)}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span style="color:var(--mute);font-size:11px">' + py(x.land) + '평</span>' : '-'}</td><td>${esc(x.nsq || '-')}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b></td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
+}
+// 진행 물건 카드: 같은 시군구(없으면 시도) 최근 3개월 같은 종류 낙찰가율
+const mktCache = {};
+function marketOf(it) {
+  if (!RS.data) return null;
+  const kind = it.share ? 'sh' : 'ld', key = kind + '|' + it.sido + '|' + it.sgg;
+  if (key in mktCache) return mktCache[key];
+  const from = daysAgo(92), pool = RS.data.items.filter(x => x.d >= from && rKindOk(x, kind) && x.ra != null);
+  let a = pool.filter(x => x.sd === it.sido && x.sg === it.sgg), area = it.sgg;
+  if (a.length < 3) { a = pool.filter(x => x.sd === it.sido); area = it.sido; }
+  const r = a.length >= 3 ? { area, c: a.length, ra: median(a.map(x => x.ra)), kind } : null;
+  return (mktCache[key] = r);
+}
 function render() {
   if (!state.data) return;
+  const isR = state.tab === 'result';
+  document.querySelector('main > .panel').style.display = isR ? 'none' : '';
+  document.querySelector('main > .bar').style.display = isR ? 'none' : '';
+  $('#list').style.display = isR ? 'none' : '';
+  $('#results').style.display = isR ? '' : 'none';
+  if (isR) { renderResults(); save(); return; }
   updateUseChips();
   const list = filtered();
   state.view = list;
@@ -803,6 +915,13 @@ function exportCsv() {
 }
 
 document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
+$('#rKind').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; RS.kind = b.dataset.k; document.querySelectorAll('#rKind button').forEach(x => x.classList.toggle('on', x === b)); renderResults(); });
+$('#rSido').addEventListener('change', () => { $('#rSgg').value = ''; rUpdateSgg(); renderResults(); });
+['rSgg', 'rPeriod'].forEach(id => $('#' + id).addEventListener('change', renderResults));
+{ let t; $('#rQ').addEventListener('input', () => { clearTimeout(t); t = setTimeout(renderResults, 400); }); }
+$('#rArea').addEventListener('click', e => { const tr = e.target.closest('[data-rarea]'); if (!tr) return;
+  if (!$('#rSido').value) { $('#rSido').value = tr.dataset.rarea; rUpdateSgg(); } else { $('#rSgg').value = tr.dataset.rarea; }
+  renderResults(); });
 $('#sido').addEventListener('change', () => { updateSgg(''); render(); });
 // 선택칸·체크박스는 바로, 입력칸(최저가·최저가율·키워드)은 입력을 멈추고 0.5초 뒤 또는 엔터 칠 때 적용
 let typingTimer = null;
@@ -899,7 +1018,7 @@ $('#gear').addEventListener('click', () => {
 });
 $('#csv').addEventListener('click', exportCsv);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.lb,.satbox').forEach(x => x.classList.remove('open')); } });
-load();
+load().then(loadResults);
 </script>
 </body>
 </html>
