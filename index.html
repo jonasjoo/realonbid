@@ -66,6 +66,15 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 @media (max-width:600px){ .head{grid-template-columns:80px 1fr;gap:10px} .thumb{width:80px;height:54px} }
 .lb{position:fixed;inset:0;background:rgba(20,30,26,.82);display:none;align-items:center;justify-content:center;z-index:20;cursor:zoom-out;padding:20px}
 .lb.open{display:flex}
+.satbox{position:fixed;inset:0;background:rgba(20,30,26,.6);display:none;align-items:center;justify-content:center;z-index:30;padding:14px}
+.satbox.open{display:flex}
+.satpanel{background:#fff;border-radius:14px;width:min(96vw,820px);height:min(82vh,640px);display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.sathead{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--green-deep)}
+.sattitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.satx{border:0;background:var(--green-soft);color:var(--green-deep);width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer}
+#satmap{flex:1;background:#dfe7e2}
+.satmsg{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);background:rgba(255,255,255,.95);padding:10px 14px;border-radius:10px;font-size:13px;color:var(--sub);z-index:500;text-align:center;max-width:80%}
+.satpanel .leaflet-control-layers{font-size:12px;border-radius:8px}
 .lb img{max-width:min(92vw,900px);max-height:86vh;border-radius:12px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.35)}
 .lb .x{position:absolute;top:14px;right:18px;color:#fff;font-size:28px;line-height:1}
 .star{position:absolute;top:10px;right:10px;border:none;background:none;font-size:21px;line-height:1;cursor:pointer;color:#c5d3cc;padding:2px}
@@ -345,6 +354,70 @@ function firstPoint(geom) {
   while (Array.isArray(c) && Array.isArray(c[0])) c = c[0];
   return Array.isArray(c) && c.length >= 2 ? c : null;
 }
+// 필지 경계: 바깥 테두리만 소수 6자리로 줄여 저장
+function ringsOf(geom) {
+  if (!geom || !geom.coordinates) return null;
+  const polys = geom.type === 'MultiPolygon' ? geom.coordinates : geom.type === 'Polygon' ? [geom.coordinates] : [];
+  const out = polys.map(pl => (pl[0] || []).map(c => [+c[0].toFixed(6), +c[1].toFixed(6)])).filter(r => r.length > 2);
+  return out.length ? out : null;
+}
+// 위성지도용 경계: 저장된 게 없으면 지적도만 다시 조회
+async function geomOf(pnu) {
+  const c = landCache[pnu];
+  if (c && c.geom) return c;
+  const key = vwKey(); if (!key) return null;
+  const std = /^[01]$/.test(pnu[10]) ? pnu.slice(0, 10) + String(+pnu[10] + 1) + pnu.slice(11) : pnu;
+  const tries = [std]; if (std !== pnu) tries.push(pnu); if (OLD_SIDO[std.slice(0, 2)]) tries.push(OLD_SIDO[std.slice(0, 2)] + std.slice(2));
+  for (const p of tries) {
+    try {
+      const f = vwFeatures(await vwData(key, { data: 'LP_PA_CBND_BUBUN', attrFilter: 'pnu:=:' + p, geometry: 'true', attribute: 'false' }))[0];
+      const g = f && ringsOf(f.geometry);
+      if (g) { if (c && !c.none) { c.geom = g; c.pnu = p; saveLand(); } return { geom: g, pnu: p }; }
+    } catch (e) {}
+  }
+  return null;
+}
+// 브이월드 위성지도 + 지적선 + 이 필지 테두리
+let leafletP = null;
+function loadLeaflet() {
+  if (window.L && window.L.map) return Promise.resolve();
+  if (leafletP) return leafletP;
+  leafletP = new Promise((ok, no) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    js.onload = ok; js.onerror = () => { leafletP = null; no(new Error('지도 프로그램을 불러오지 못했습니다')); }; document.head.appendChild(js);
+  });
+  return leafletP;
+}
+let satMap = null;
+async function openSat(pnu, title) {
+  let box = document.querySelector('.satbox');
+  if (!box) {
+    box = document.createElement('div'); box.className = 'satbox';
+    box.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><button class="satx" aria-label="닫기">✕</button></div><div id="satmap"></div><div class="satmsg"></div></div>';
+    document.body.appendChild(box);
+    box.addEventListener('click', e => { if (e.target === box || e.target.closest('.satx')) box.classList.remove('open'); });
+  }
+  box.querySelector('.sattitle').textContent = title || '';
+  const msg = box.querySelector('.satmsg'); msg.textContent = '위성사진 불러오는 중…'; msg.style.display = '';
+  box.classList.add('open');
+  try {
+    const [, g] = await Promise.all([loadLeaflet(), geomOf(pnu)]);
+    if (!g || !g.geom) { msg.textContent = '이 필지의 경계를 브이월드에서 찾지 못했습니다.'; return; }
+    const key = vwKey(), Lf = window.L;
+    if (satMap) { satMap.remove(); satMap = null; }
+    satMap = Lf.map('satmap', { zoomControl: true, attributionControl: true, maxZoom: 19 });
+    const base = 'https://api.vworld.kr/req/wmts/1.0.0/' + key;
+    Lf.tileLayer(base + '/Satellite/{z}/{y}/{x}.jpeg', { maxZoom: 19, maxNativeZoom: 19, minZoom: 6, attribution: '브이월드' }).addTo(satMap);
+    const cad = Lf.tileLayer.wms('https://api.vworld.kr/req/wms?', { layers: 'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun', styles: 'lp_pa_cbnd_bubun_line,lp_pa_cbnd_bonbun_line', format: 'image/png', transparent: true, version: '1.3.0', key, domain: location.origin, minZoom: 16, maxZoom: 19, opacity: .85 });
+    const names = Lf.tileLayer(base + '/Hybrid/{z}/{y}/{x}.png', { maxZoom: 19, maxNativeZoom: 19, minZoom: 6 });
+    cad.addTo(satMap); names.addTo(satMap);
+    Lf.control.layers(null, { '지적선(주변 필지)': cad, '도로·지명': names }, { collapsed: false, position: 'topright' }).addTo(satMap);
+    const poly = Lf.polygon(g.geom.map(r => r.map(c => [c[1], c[0]])), { color: '#ffe14d', weight: 3, fillColor: '#ffe14d', fillOpacity: .15 }).addTo(satMap);
+    satMap.fitBounds(poly.getBounds(), { maxZoom: 18, padding: [40, 40] });
+    msg.style.display = 'none';
+  } catch (err) { msg.textContent = err.message || '위성사진을 불러오지 못했습니다.'; }
+}
 async function fetchLandOne(key, pnu) {
   let d;
   try { d = await vwData(key, { data: 'LP_PA_CBND_BUBUN', attrFilter: 'pnu:=:' + pnu, geometry: 'true', attribute: 'true' }); }
@@ -355,6 +428,7 @@ async function fetchLandOne(key, pnu) {
   const pr = f.properties || {};
   const jm = String(pr.jibun || '').trim().split(/\s+/).pop();      // "29-9 임" → 임
   const L = { jimok: /^\D+$/.test(jm) ? (JIMOK[jm] || jm) : '', price: +pr.jiga || null, year: pr.gosi_year || '', zone: '', at: Date.now() };
+  L.geom = ringsOf(f.geometry); L.pnu = pnu;
   const pt = firstPoint(f.geometry);
   if (pt) {
     for (const layer of ['LT_C_UQ111', 'LT_C_UQ112', 'LT_C_UQ113', 'LT_C_UQ114']) {
@@ -581,6 +655,7 @@ function card(it) {
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
       <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰·지적편집도 보기">지도</a>
+      ${it.pnu && vwKey() ? `<button class="btn sm" data-sat="${esc(it.pnu)}" data-title="${esc(addrOf(it))}" title="브이월드 위성사진에 필지 경계 표시">위성</button>` : ''}
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
     </div>
   </article>`;
@@ -727,6 +802,8 @@ $('#list').addEventListener('click', e => {
     lb.classList.add('open');
     return;
   }
+  const sb = e.target.closest('[data-sat]');
+  if (sb) { openSat(sb.dataset.sat, sb.dataset.title); return; }
   const u = e.target.closest('[data-eum]');
   if (u) {
     const addr = u.dataset.eum;
@@ -770,7 +847,7 @@ $('#gear').addEventListener('click', () => {
   render();
 });
 $('#csv').addEventListener('click', exportCsv);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { const lb = document.querySelector('.lb'); if (lb) lb.classList.remove('open'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.lb,.satbox').forEach(x => x.classList.remove('open')); } });
 load();
 </script>
 </body>
