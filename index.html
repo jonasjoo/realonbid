@@ -312,13 +312,18 @@ async function fetchLand(pnu) {
   return { none: true, msg: lastMsg, at: Date.now() };
 }
 // 응답 안의 오류·안내 문구 찾기 (키 오류, 도메인 불일치 등)
-function vwMsg(o, depth = 0) {
-  if (!o || typeof o !== 'object' || depth > 5) return '';
-  for (const [k, v] of Object.entries(o)) {
-    if (typeof v === 'string' && /msg|message|text|error|code|status|result/i.test(k) && v.length < 200 && !/^(OK|NORMAL|00|0)$/i.test(v)) return k + ': ' + v;
-    if (typeof v === 'object') { const r = vwMsg(v, depth + 1); if (r) return r; }
-  }
-  return '';
+function vwMsg(o) {
+  const found = {};
+  (function walk(x, d) {
+    if (!x || typeof x !== 'object' || d > 6) return;
+    for (const [k, v] of Object.entries(x)) {
+      if (typeof v === 'string' && v.length < 200) { const kk = k.toLowerCase(); if (!(kk in found)) found[kk] = v; }
+      else if (typeof v === 'object') walk(v, d + 1);
+    }
+  })(o, 0);
+  const pick = ['text', 'message', 'msg', 'resultmsg', 'errmsg', 'code', 'resultcode'].map(k => found[k]).filter(v => v && !/^(OK|NORMAL|00|0)$/i.test(v));
+  if (pick.length) return pick.slice(0, 2).join(' / ');
+  return found.status && !/^OK$/i.test(found.status) ? found.status : '';
 }
 function landHtml(L) {
   if (!L) return '토지정보 없음';
