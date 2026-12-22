@@ -29,7 +29,8 @@ jobs:
           ONBID_API_KEY: ${{ secrets.ONBID_API_KEY }}
           PRICE_MAX: ${{ vars.PRICE_MAX }}
           DAYS_AHEAD: ${{ vars.DAYS_AHEAD }}
-        run: python scripts/fetch_onbid.py
+        # 공공데이터포털 접속이 가끔 안 될 때가 있어 실패하면 2분 뒤 한 번 더 시도
+        run: python scripts/fetch_onbid.py || (echo "2분 뒤 다시 시도" && sleep 120 && python scripts/fetch_onbid.py)
 
       - name: 바뀐 데이터 저장
         run: |
