@@ -306,7 +306,10 @@ async function fetchLandOne(key, pnu) {
   for (const yr of [y - 1, y, y - 2]) {
     const q = { key, domain: location.origin, pnu, format: 'json', numOfRows: '1', pageNo: '1' };
     if (yr) q.stdrYear = String(yr);
-    const d = await jsonp('https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams(q));
+    await new Promise(r => setTimeout(r, 250));
+    let d;
+    try { d = await jsonp('https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams(q)); }
+    catch (err) { lastMsg = `${pnu.slice(0, 2)}코드 ${yr || ''} 요청 실패(${err.message === 'timeout' ? '응답 없음' : '오류 응답'})`; continue; }
     try { console.log('[브이월드 응답]', yr, JSON.stringify(d).slice(0, 600)); } catch (e) {}
     const rows = findRows(d);
     lastMsg = vwMsg(d) || lastMsg;
