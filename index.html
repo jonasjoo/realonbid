@@ -167,7 +167,10 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rh span{font-size:12px;color:var(--mute);font-weight:400}
 .rr-lo{color:var(--green-deep);font-weight:700}.rr-mid{color:var(--blue);font-weight:700}.rr-hi{color:var(--red);font-weight:700}
 .mkt{font-size:12.5px;color:var(--sub);background:#f4f8fd;border-radius:9px;padding:6px 10px;margin-top:6px}
-.mkt b{color:var(--blue)}
+.mkt b{color:var(--ink)}
+.mkt .mk1{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mkt .mk2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mkt .mk-ok{color:var(--green-deep)}.mkt .mk-mid{color:var(--blue)}.mkt .mk-hi{color:var(--red)}
 .notice{background:#fff7f8;border:1px solid #f6d3d8;color:#8a2a35;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:14px}
 .sample{background:var(--blue-soft);border:1px solid #c7dbf6;color:#1d4e9a;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:12px}
 footer{border-top:1px solid var(--line);background:#fff;padding:18px 0;font-size:13px;color:var(--sub)}
@@ -696,6 +699,13 @@ function filtered() {
 }
 
 // 지난 회차 결과(물건상세 입찰정보): 유찰·취소 등
+// 지역 낙찰 시세 두 줄: ① 어디·몇 건  ② 보통 몇 %에 낙찰 · 이 물건 지금 몇 %
+function mktHtml(it) {
+  const m = marketOf(it); if (!m) return '';
+  const r = it.ratio, cls = r == null ? '' : r <= m.ra * 1.15 ? 'mk-ok' : r <= m.ra * 2 ? 'mk-mid' : 'mk-hi';
+  return `<div class="mkt"><div class="mk1">${esc(m.area)} ${m.kind === 'sh' ? '지분' : '토지'} 최근 3개월 낙찰 ${m.c}건</div>`
+    + `<div class="mk2">보통 감정가 <b>${pct(m.ra)}</b>에 낙찰${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''}</div></div>`;
+}
 function histHtml(it) {
   const h = (it.hist || []).filter(x => x.d).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
   if (!h.length) return '';
@@ -740,7 +750,7 @@ function card(it) {
         <div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>
       </div>
     </div>
-    ${(m => m ? `<div class="mkt">최근 3개월 ${esc(m.area)} ${m.kind === 'sh' ? '지분' : '토지'} 낙찰 ${m.c}건 · 감정가 대비 <b>${pct(m.ra)}</b>${it.ratio != null ? ` <span style="color:var(--mute)">(이 물건 최저가 ${Math.round(it.ratio)}%)</span>` : ''}</div>` : '')(marketOf(it))}
+    ${mktHtml(it)}
     ${memos[it.id] ? `<div class="memo" data-memo="${esc(it.id)}" title="눌러서 메모 고치기">✎ ${esc(memos[it.id])}</div>` : fav ? `<div class="memo empty" data-memo="${esc(it.id)}">✎ 메모 남기기</div>` : ''}
     <div class="prices">
       <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>
