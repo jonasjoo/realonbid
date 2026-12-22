@@ -272,7 +272,7 @@ function eumLink(pnu) {
 // ---- 브이월드 토지특성(용도지역·지목·지형·도로접면·공시지가): 키는 이 브라우저에만 저장 ----
 const vwKey = () => { try { return localStorage.getItem('realgongmae-vworld') || ''; } catch (e) { return ''; } };
 let landCache = {};
-try { landCache = JSON.parse(localStorage.getItem('realgongmae-land') || '{}'); } catch (e) {}
+try { landCache = JSON.parse(localStorage.getItem('realgongmae-land') || '{}'); for (const k in landCache) if (landCache[k].none) delete landCache[k]; } catch (e) {}
 const saveLand = () => { try { localStorage.setItem('realgongmae-land', JSON.stringify(landCache)); } catch (e) {} };
 let jsonpN = 0;
 function jsonp(url, ms = 9000) {
@@ -294,10 +294,14 @@ function findRows(o) {  // 응답 구조가 달라도 '필드 객체 배열'을 
 async function fetchLand(pnu) {
   const key = vwKey(); if (!key) return null;
   const y = new Date().getFullYear();
-  for (const yr of [y - 1, y - 2]) {
-    const url = 'https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams({ key, domain: location.origin, pnu, stdrYear: String(yr), format: 'json', numOfRows: '1', pageNo: '1' });
-    const d = await jsonp(url);
+  let lastMsg = '';
+  for (const yr of [y, y - 1, y - 2, null]) {
+    const q = { key, domain: location.origin, pnu, format: 'json', numOfRows: '1', pageNo: '1' };
+    if (yr) q.stdrYear = String(yr);
+    const d = await jsonp('https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams(q));
+    try { console.log('[브이월드 응답]', yr, JSON.stringify(d).slice(0, 600)); } catch (e) {}
     const rows = findRows(d);
+    lastMsg = vwMsg(d) || lastMsg;
     if (rows && rows.length) {
       const r = rows[0];
       return { zone: [r.prposArea1Nm, r.prposArea2Nm].filter(v => v && v !== '지정되지않음').join(', '),
@@ -305,11 +309,20 @@ async function fetchLand(pnu) {
         road: r.roadSideCodeNm, price: +r.pblntfPclnd || null, year: r.stdrYear || yr, at: Date.now() };
     }
   }
-  return { none: true, at: Date.now() };
+  return { none: true, msg: lastMsg, at: Date.now() };
+}
+// 응답 안의 오류·안내 문구 찾기 (키 오류, 도메인 불일치 등)
+function vwMsg(o, depth = 0) {
+  if (!o || typeof o !== 'object' || depth > 5) return '';
+  for (const [k, v] of Object.entries(o)) {
+    if (typeof v === 'string' && /msg|message|text|error|code|status|result/i.test(k) && v.length < 200 && !/^(OK|NORMAL|00|0)$/i.test(v)) return k + ': ' + v;
+    if (typeof v === 'object') { const r = vwMsg(v, depth + 1); if (r) return r; }
+  }
+  return '';
 }
 function landHtml(L) {
   if (!L) return '토지정보 없음';
-  if (L.none) return '토지정보 없음 (브이월드에 자료 없음)';
+  if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
   const road = L.road ? (/맹지/.test(L.road) ? `<span class="bad">${esc(L.road)}</span>` : esc(L.road)) : '';
   const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(L.jimok), L.height && esc(L.height), road,
     L.price && `공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡`].filter(Boolean);
@@ -321,7 +334,7 @@ function pumpLand() {
     const el = landQueue.shift(), pnu = el.dataset.pnu;
     if (landCache[pnu]) { el.innerHTML = landHtml(landCache[pnu]); el.classList.remove('loading'); continue; }
     landBusy++;
-    fetchLand(pnu).then(L => { if (L) { landCache[pnu] = L; saveLand(); } document.querySelectorAll(`.landinfo[data-pnu="${pnu}"]`).forEach(e => { e.innerHTML = landHtml(L); e.classList.remove('loading'); }); })
+    fetchLand(pnu).then(L => { if (L && !L.none) { landCache[pnu] = L; saveLand(); } document.querySelectorAll(`.landinfo[data-pnu="${pnu}"]`).forEach(e => { e.innerHTML = landHtml(L); e.classList.remove('loading'); }); })
       .catch(() => { el.textContent = '토지정보를 불러오지 못했습니다 (키·주소 확인)'; el.classList.remove('loading'); })
       .finally(() => { landBusy--; pumpLand(); });
   }
