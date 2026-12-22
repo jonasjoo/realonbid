@@ -295,7 +295,11 @@ function findRows(o) {  // 응답 구조가 달라도 '필드 객체 배열'을 
 const OLD_SIDO = { '52': '45', '51': '42' };
 async function fetchLand(pnu) {
   const key = vwKey(); if (!key) return null;
-  const tries = [pnu]; if (OLD_SIDO[pnu.slice(0, 2)]) tries.push(OLD_SIDO[pnu.slice(0, 2)] + pnu.slice(2));
+  // 온비드 PNU는 11번째 자리가 일반 0 / 산 1 이라, 표준(일반 1 / 산 2)으로 바꿔 먼저 조회
+  const std = /^[01]$/.test(pnu[10]) ? pnu.slice(0, 10) + String(+pnu[10] + 1) + pnu.slice(11) : pnu;
+  const tries = [std];
+  if (std !== pnu) tries.push(pnu);
+  if (OLD_SIDO[std.slice(0, 2)]) tries.push(OLD_SIDO[std.slice(0, 2)] + std.slice(2));
   let last = { none: true, at: Date.now() };
   for (const p of tries) { const L = await fetchLandOne(key, p); if (!L.none) return L; last = L; }
   return last;
