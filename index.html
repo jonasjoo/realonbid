@@ -272,7 +272,7 @@ function eumLink(pnu) {
 // ---- 브이월드 토지특성(용도지역·지목·지형·도로접면·공시지가): 키는 이 브라우저에만 저장 ----
 const vwKey = () => { try { return localStorage.getItem('realgongmae-vworld') || ''; } catch (e) { return ''; } };
 let landCache = {};
-try { landCache = JSON.parse(localStorage.getItem('realgongmae-land') || '{}'); for (const k in landCache) if (landCache[k].none) delete landCache[k]; } catch (e) {}
+try { landCache = JSON.parse(localStorage.getItem('realgongmae-land') || '{}'); for (const k in landCache) if (landCache[k].none || landCache[k].v !== 2) delete landCache[k]; } catch (e) {}
 const saveLand = () => { try { localStorage.setItem('realgongmae-land', JSON.stringify(landCache)); } catch (e) {} };
 let jsonpN = 0;
 function jsonp(url, ms = 9000) {
@@ -301,8 +301,24 @@ async function fetchLand(pnu) {
   if (std !== pnu) tries.push(pnu);
   if (OLD_SIDO[std.slice(0, 2)]) tries.push(OLD_SIDO[std.slice(0, 2)] + std.slice(2));
   let last = { none: true, at: Date.now() };
-  for (const p of tries) { const L = await fetchLandOne(key, p); if (!L.none) return L; last = L; }
+  for (const p of tries) {
+    const L = await fetchLandOne(key, p);
+    if (!L.none) { await addRoad(key, p, L); L.v = 2; return L; }
+    last = L;
+  }
   return last;
+}
+// 토지특성(도로접면·지형높이): 맹지 여부. 실패해도 나머지 정보는 그대로 보여줌
+async function addRoad(key, pnu, L) {
+  const y = new Date().getFullYear();
+  for (const yr of [y - 1, y - 2]) {
+    try {
+      await new Promise(r => setTimeout(r, 200));
+      const d = await jsonp('https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams({ key, domain: location.origin, pnu, stdrYear: String(yr), format: 'json', numOfRows: '1', pageNo: '1' }), 8000);
+      const r = (findRows(d) || [])[0];
+      if (r) { L.road = r.roadSideCodeNm || ''; L.height = r.tpgrphHgCodeNm || ''; if (!L.zone) L.zone = [r.prposArea1Nm, r.prposArea2Nm].filter(v => v && v !== '지정되지않음').join(', '); return; }
+    } catch (e) {}
+  }
 }
 // 브이월드 2D 데이터 API: 연속지적도(지목·공시지가·위치) → 그 위치의 용도지역
 const VW_DATA = 'https://api.vworld.kr/req/data?';
@@ -356,21 +372,29 @@ function vwMsg(o) {
   if (pick.length) return pick.slice(0, 2).join(' / ');
   return found.status && !/^OK$/i.test(found.status) ? found.status : '';
 }
-function landHtml(L) {
+function landHtml(L, el) {
   if (!L) return '토지정보 없음';
   if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
   const road = L.road ? (/맹지/.test(L.road) ? `<span class="bad">${esc(L.road)}</span>` : esc(L.road)) : '';
   const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), L.height && esc(L.height), road,
     L.price && `공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡`].filter(Boolean);
-  return parts.join(' · ');
+  let html = parts.join(' · ');
+  // 공시지가 × (지분)면적 → 최저가와 비교
+  const area = el ? parseFloat(el.dataset.area) : NaN, low = el ? parseFloat(el.dataset.low) : NaN;
+  if (L.price && area > 0) {
+    const val = L.price * area, pct = low > 0 ? Math.round(low / val * 100) : null;
+    const col = pct == null ? '' : pct <= 100 ? 'color:var(--green-deep)' : pct <= 150 ? 'color:var(--blue)' : 'color:var(--red)';
+    html += `<br>공시지가 기준 ${el.dataset.share ? '지분' : '토지'}가치 <b>약 ${won(Math.round(val))}</b>` + (pct != null ? ` · 최저가는 그 <b style="${col}">${pct}%</b>` : '');
+  }
+  return html;
 }
 const landQueue = []; let landBusy = 0;
 function pumpLand() {
   while (landBusy < 2 && landQueue.length) {
     const el = landQueue.shift(), pnu = el.dataset.pnu;
-    if (landCache[pnu]) { el.innerHTML = landHtml(landCache[pnu]); el.classList.remove('loading'); continue; }
+    if (landCache[pnu]) { el.innerHTML = landHtml(landCache[pnu], el); el.classList.remove('loading'); continue; }
     landBusy++;
-    fetchLand(pnu).then(L => { if (L && !L.none) { landCache[pnu] = L; saveLand(); } document.querySelectorAll(`.landinfo[data-pnu="${pnu}"]`).forEach(e => { e.innerHTML = landHtml(L); e.classList.remove('loading'); }); })
+    fetchLand(pnu).then(L => { if (L && !L.none) { landCache[pnu] = L; saveLand(); } document.querySelectorAll(`.landinfo[data-pnu="${pnu}"]`).forEach(e => { e.innerHTML = landHtml(L, e); e.classList.remove('loading'); }); })
       .catch(() => { el.textContent = '토지정보를 불러오지 못했습니다 (키·주소 확인)'; el.classList.remove('loading'); })
       .finally(() => { landBusy--; pumpLand(); });
   }
@@ -381,7 +405,7 @@ const landObs = 'IntersectionObserver' in window ? new IntersectionObserver(es =
 function hookLand() {
   document.querySelectorAll('.landinfo.loading').forEach(el => {
     const c = landCache[el.dataset.pnu];
-    if (c) { el.innerHTML = landHtml(c); el.classList.remove('loading'); }
+    if (c) { el.innerHTML = landHtml(c, el); el.classList.remove('loading'); }
     else if (landObs) landObs.observe(el); else { landQueue.push(el); pumpLand(); }
   });
 }
@@ -522,7 +546,7 @@ function card(it) {
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
-    ${it.pnu && vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu)}">토지정보 불러오는 중…</div>` : ''}
+    ${it.pnu && vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu)}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}">토지정보 불러오는 중…</div>` : ''}
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
@@ -535,7 +559,6 @@ function card(it) {
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표</button>
       <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰·지적편집도 보기">지도</a>
-      <button class="btn sm" data-eum="${esc(addrOf(it))}" title="지번 주소를 복사하고 토지이음을 엽니다">토지이음</button>
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
     </div>
   </article>`;
