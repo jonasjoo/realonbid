@@ -827,7 +827,7 @@ function renderResults() {
   const show = list.slice(0, 300);
   $('#rCnt').textContent = list.length > 300 ? `(${list.length}건 중 최근 300건)` : `(${list.length}건)`;
   $('#rList').innerHTML = `<tr><th>개찰일</th><th>물건명</th><th>용도</th><th>토지</th><th>회차</th><th>감정가</th><th>낙찰가</th><th>감정가 대비</th><th>최저가 대비</th><th>입찰자</th></tr>` +
-    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div style="font-size:11px;color:var(--mute)">${esc(x.pr || '')} · ${esc(x.id)}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span style="color:var(--mute);font-size:11px">' + py(x.land) + '평</span>' : '-'}</td><td>${esc(x.nsq || '-')}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b></td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
+    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div style="font-size:11px;color:var(--mute)">${esc(x.pr || '')} · ${esc(x.id)}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span style="color:var(--mute);font-size:11px">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b></td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
 }
 // 진행 물건 카드: 같은 시군구(없으면 시도) 최근 3개월 같은 종류 낙찰가율
 const mktCache = {};

@@ -504,6 +504,14 @@ def main():
     now = datetime.now(KST)
 
     raw, calls = [], 0
+    # 서버가 아예 응답하지 않으면 오래 붙잡지 말고 바로 끝냄 (워크플로가 10분 뒤 다시 시도)
+    print("[0] 공공데이터포털 접속 확인")
+    try:
+        call_api(key, {"pageNo": 1, "numOfRows": 1, "resultType": "json", "prptDivCd": PRPT_CODES,
+                       "dspsMthodCd": "0001", "alcYn": "Y"}, retries=2, timeout=25)
+    except ApiError as e:
+        print(f"  접속 안 됨: {e}", flush=True)
+        sys.exit(75)
     print("[1/2] 지분물건 수집")
     # 가격은 회차마다 달라서 API 에서는 거르지 않고 받아온 뒤 회차별로 판단
     got, c = fetch_all(key, {"alcYn": "Y"})

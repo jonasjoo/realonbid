@@ -2,9 +2,12 @@ name: 온비드 수집
 
 on:
   schedule:
-    # 한국시간 매일 오전 7시, 오후 7시쯤 하루 두 번 (GitHub 은 UTC 기준)
+    # 한국시간 매일 오전 7시, 오후 1시, 오후 7시 (GitHub 은 UTC 기준)
+    # GitHub 예약 실행은 가끔 밀리거나 빠지므로 밤 9시 반에 한 번 더
     - cron: "7 22 * * *"
+    - cron: "7 4 * * *"
     - cron: "7 10 * * *"
+    - cron: "37 12 * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -17,7 +20,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
 
@@ -30,8 +33,8 @@ jobs:
           ONBID_API_KEY: ${{ secrets.ONBID_API_KEY }}
           PRICE_MAX: ${{ vars.PRICE_MAX }}
           DAYS_AHEAD: ${{ vars.DAYS_AHEAD }}
-        # 공공데이터포털 접속이 가끔 안 될 때가 있어 실패하면 2분 뒤 한 번 더 시도
-        run: python -u scripts/fetch_onbid.py || (echo "2분 뒤 다시 시도" && sleep 120 && python -u scripts/fetch_onbid.py)
+        # 공공데이터포털 접속이 안 되면 바로 끝내고 10분 뒤 한 번 더 시도
+        run: python -u scripts/fetch_onbid.py || (echo "10분 뒤 다시 시도" && sleep 600 && python -u scripts/fetch_onbid.py)
 
       - name: 바뀐 데이터 저장
         run: |
