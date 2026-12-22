@@ -4,7 +4,8 @@ ids = json.loads(os.environ["IDS"])
 for i in ids:
     q = urllib.parse.urlencode({"serviceKey": key, "pageNo": 1, "numOfRows": 10, "resultType": "json", "cltrMngNo": i})
     raw = urllib.request.urlopen("https://apis.data.go.kr/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2?" + q, timeout=90).read().decode("utf-8","replace")
-    print("ID", i, len(raw)); print("RAW", raw[:1200].replace("\n"," "))
+    print("ID", i, len(raw)); k=raw.find("evcRsbyTrgtCont"); print("RAW", raw[k:k+2600].replace("
+"," "))
     try:
         js = json.loads(raw)
     except Exception:
