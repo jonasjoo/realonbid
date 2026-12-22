@@ -379,7 +379,7 @@ function landHtml(L, el) {
   // 지형: 평지는 생략, 급경사·고지는 빨간색 강조
   const h = L.height && !/평지/.test(L.height) ? (/급경사|고지/.test(L.height) ? `<span class="bad">${esc(L.height)}</span>` : esc(L.height)) : '';
   const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), h, road,
-    L.price && `공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡`].filter(Boolean);
+    L.price && `공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡ (평당 ${won(Math.round(L.price * 3.3058))})`].filter(Boolean);
   let html = parts.join(' · ');
   // 공시지가 × (지분)면적 → 최저가와 비교
   const area = el ? parseFloat(el.dataset.area) : NaN, low = el ? parseFloat(el.dataset.low) : NaN;
