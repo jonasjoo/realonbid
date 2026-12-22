@@ -306,6 +306,10 @@ async function fetchLand(pnu) {
 }
 // 브이월드 2D 데이터 API: 연속지적도(지목·공시지가·위치) → 그 위치의 용도지역
 const VW_DATA = 'https://api.vworld.kr/req/data?';
+// 지적도 지목 부호(한 글자) → 정식 지목 이름
+const JIMOK = { 전: '전', 답: '답', 과: '과수원', 목: '목장용지', 임: '임야', 광: '광천지', 염: '염전', 대: '대지', 장: '공장용지',
+  학: '학교용지', 차: '주차장', 주: '주유소용지', 창: '창고용지', 도: '도로', 철: '철도용지', 제: '제방', 천: '하천', 구: '구거',
+  유: '유지', 양: '양어장', 수: '수도용지', 공: '공원', 체: '체육용지', 원: '유원지', 종: '종교용지', 사: '사적지', 묘: '묘지', 잡: '잡종지' };
 async function vwData(key, params) {
   await new Promise(r => setTimeout(r, 200));
   return jsonp(VW_DATA + new URLSearchParams(Object.assign({ service: 'data', request: 'GetFeature', key, domain: location.origin, format: 'json', crs: 'EPSG:4326', size: '1', page: '1' }, params)), 10000);
@@ -325,7 +329,7 @@ async function fetchLandOne(key, pnu) {
   if (!f) return { none: true, msg: vwMsg(d) || (d && d.response && d.response.status) || '', at: Date.now() };
   const pr = f.properties || {};
   const jm = String(pr.jibun || '').trim().split(/\s+/).pop();      // "29-9 임" → 임
-  const L = { jimok: /^\D+$/.test(jm) ? jm : '', price: +pr.jiga || null, year: pr.gosi_year || '', zone: '', at: Date.now() };
+  const L = { jimok: /^\D+$/.test(jm) ? (JIMOK[jm] || jm) : '', price: +pr.jiga || null, year: pr.gosi_year || '', zone: '', at: Date.now() };
   const pt = firstPoint(f.geometry);
   if (pt) {
     for (const layer of ['LT_C_UQ111', 'LT_C_UQ112', 'LT_C_UQ113', 'LT_C_UQ114']) {
@@ -356,7 +360,7 @@ function landHtml(L) {
   if (!L) return '토지정보 없음';
   if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
   const road = L.road ? (/맹지/.test(L.road) ? `<span class="bad">${esc(L.road)}</span>` : esc(L.road)) : '';
-  const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(L.jimok), L.height && esc(L.height), road,
+  const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), L.height && esc(L.height), road,
     L.price && `공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡`].filter(Boolean);
   return parts.join(' · ');
 }
