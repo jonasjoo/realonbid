@@ -87,6 +87,11 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .area-sub{color:var(--mute);font-size:12px}
 .caution{margin-top:7px;white-space:pre-line;color:var(--sub);font-size:12.5px;line-height:1.5}
 .caution b{color:var(--ink);margin-right:4px}
+.landinfo{font-size:12.5px;color:var(--sub);background:#f3f7fb;border-radius:8px;padding:5px 9px}
+.landinfo b{color:var(--ink)}
+.landinfo .bad{color:var(--red);font-weight:700}
+.landinfo.loading{color:var(--mute)}
+.gear{border:1px solid var(--line);background:#ffffffb0;border-radius:9px;padding:4px 9px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--sub);margin-top:4px}
 .c-pvct{background:var(--blue-soft);color:var(--blue)}
 .c-use{background:#eef3f1;color:var(--sub);font-weight:600}
 .c-urgent{background:#fde2e4;color:var(--red)}
@@ -136,7 +141,7 @@ footer b{color:var(--green-deep)}
         <h1><span>리얼</span>공매</h1>
         <p>온비드 지분물건 · 소액토지 자동 검색기</p>
       </div>
-      <div class="updated" id="updated">데이터 불러오는 중…</div>
+      <div class="updated"><div id="updated">데이터 불러오는 중…</div><button class="gear" id="gear" title="브이월드 인증키 설정">⚙ 토지정보 설정</button></div>
     </div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-tab="all">전체<span class="n" id="n-all">-</span></button>
@@ -263,6 +268,73 @@ function eumLink(pnu) {
   const q = new URLSearchParams({ selSido: pnu.slice(0,2), selSgg: pnu.slice(2,5), selUmd: pnu.slice(5,8), selRi: pnu.slice(8,10),
     landGbn: pnu[10] === '2' ? '2' : '1', bobn: String(+pnu.slice(11,15)), bubn: String(+pnu.slice(15,19)), pnu, scale: '', isNoScr: 'script', chk: '0', mode: 'search', selGbn: 'umd' });
   return 'https://www.eum.go.kr/web/ar/lu/luLandDet.jsp?' + q.toString();
+}
+// ---- 브이월드 토지특성(용도지역·지목·지형·도로접면·공시지가): 키는 이 브라우저에만 저장 ----
+const vwKey = () => { try { return localStorage.getItem('realgongmae-vworld') || ''; } catch (e) { return ''; } };
+let landCache = {};
+try { landCache = JSON.parse(localStorage.getItem('realgongmae-land') || '{}'); } catch (e) {}
+const saveLand = () => { try { localStorage.setItem('realgongmae-land', JSON.stringify(landCache)); } catch (e) {} };
+let jsonpN = 0;
+function jsonp(url, ms = 9000) {
+  return new Promise((ok, fail) => {
+    const cb = '__vw' + (++jsonpN), sc = document.createElement('script');
+    const done = () => { delete window[cb]; sc.remove(); };
+    const t = setTimeout(() => { done(); fail(new Error('timeout')); }, ms);
+    window[cb] = d => { clearTimeout(t); done(); ok(d); };
+    sc.onerror = () => { clearTimeout(t); done(); fail(new Error('load')); };
+    sc.src = url + '&callback=' + cb;
+    document.head.appendChild(sc);
+  });
+}
+function findRows(o) {  // 응답 구조가 달라도 '필드 객체 배열'을 찾아냄
+  if (Array.isArray(o)) return o.length && typeof o[0] === 'object' ? o : null;
+  if (o && typeof o === 'object') for (const v of Object.values(o)) { const r = findRows(v); if (r) return r; }
+  return null;
+}
+async function fetchLand(pnu) {
+  const key = vwKey(); if (!key) return null;
+  const y = new Date().getFullYear();
+  for (const yr of [y - 1, y - 2]) {
+    const url = 'https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams({ key, domain: location.origin, pnu, stdrYear: String(yr), format: 'json', numOfRows: '1', pageNo: '1' });
+    const d = await jsonp(url);
+    const rows = findRows(d);
+    if (rows && rows.length) {
+      const r = rows[0];
+      return { zone: [r.prposArea1Nm, r.prposArea2Nm].filter(v => v && v !== '지정되지않음').join(', '),
+        jimok: r.lndcgrCodeNm, use: r.ladUseSittnNm, height: r.tpgrphHgCodeNm, shape: r.tpgrphFrmCodeNm,
+        road: r.roadSideCodeNm, price: +r.pblntfPclnd || null, year: r.stdrYear || yr, at: Date.now() };
+    }
+  }
+  return { none: true, at: Date.now() };
+}
+function landHtml(L) {
+  if (!L) return '토지정보 없음';
+  if (L.none) return '토지정보 없음 (브이월드에 자료 없음)';
+  const road = L.road ? (/맹지/.test(L.road) ? `<span class="bad">${esc(L.road)}</span>` : esc(L.road)) : '';
+  const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(L.jimok), L.height && esc(L.height), road,
+    L.price && `공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡`].filter(Boolean);
+  return parts.join(' · ');
+}
+const landQueue = []; let landBusy = 0;
+function pumpLand() {
+  while (landBusy < 2 && landQueue.length) {
+    const el = landQueue.shift(), pnu = el.dataset.pnu;
+    if (landCache[pnu]) { el.innerHTML = landHtml(landCache[pnu]); el.classList.remove('loading'); continue; }
+    landBusy++;
+    fetchLand(pnu).then(L => { if (L) { landCache[pnu] = L; saveLand(); } document.querySelectorAll(`.landinfo[data-pnu="${pnu}"]`).forEach(e => { e.innerHTML = landHtml(L); e.classList.remove('loading'); }); })
+      .catch(() => { el.textContent = '토지정보를 불러오지 못했습니다 (키·주소 확인)'; el.classList.remove('loading'); })
+      .finally(() => { landBusy--; pumpLand(); });
+  }
+}
+const landObs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { landObs.unobserve(e.target); landQueue.push(e.target); pumpLand(); }
+}), { rootMargin: '200px' }) : null;
+function hookLand() {
+  document.querySelectorAll('.landinfo.loading').forEach(el => {
+    const c = landCache[el.dataset.pnu];
+    if (c) { el.innerHTML = landHtml(c); el.classList.remove('loading'); }
+    else if (landObs) landObs.observe(el); else { landQueue.push(el); pumpLand(); }
+  });
 }
 const reachDate = it => it.reach ? it.reach.start : it.start;
 const ppp = it => { const a = it.landSqm || it.bldSqm; return (it.lowest && a) ? it.lowest / pyeong(a) : null; };
@@ -395,6 +467,7 @@ function card(it) {
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
+    ${it.pnu && vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu)}">토지정보 불러오는 중…</div>` : ''}
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
@@ -463,6 +536,7 @@ function render() {
     <div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>`;
   $('#list').innerHTML = list.length ? list.slice(0, 300).map(card).join('') + (list.length > 300 ? `<div class="empty" style="grid-column:1/-1">결과가 많아 300건까지만 보여줍니다. 조건을 좁히거나 CSV로 내려받으세요.</div>` : '')
     : `<div class="empty" style="grid-column:1/-1">${state.tab === 'fav' ? '아직 관심물건이 없습니다. 카드 오른쪽 위 ☆를 누르면 여기에 모입니다.' : '조건에 맞는 물건이 없습니다.'}</div>`;
+  hookLand();
   save();
 }
 
@@ -584,6 +658,14 @@ $('#uses').addEventListener('click', e => {
     list.forEach(u => allOn ? state.uses.delete(u) : state.uses.add(u));
     render();
   }
+});
+$('#gear').addEventListener('click', () => {
+  const cur = vwKey();
+  const v = prompt('브이월드 인증키를 붙여 넣으세요.\n(이 브라우저에만 저장되고 다른 곳으로 보내지지 않습니다. 지우려면 비워 두고 확인)', cur);
+  if (v === null) return;
+  try { if (v.trim()) localStorage.setItem('realgongmae-vworld', v.trim()); else localStorage.removeItem('realgongmae-vworld'); } catch (e) {}
+  toast(v.trim() ? '저장했습니다. 카드에 토지정보가 나타납니다' : '키를 지웠습니다');
+  render();
 });
 $('#csv').addEventListener('click', exportCsv);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { const lb = document.querySelector('.lb'); if (lb) lb.classList.remove('open'); } });
