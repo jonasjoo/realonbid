@@ -188,7 +188,8 @@ def detail_link(it):
     return ONBID_DETAIL + "?" + urllib.parse.urlencode(vals)
 
 
-def build_items(raw_items, price_max, days_ahead, now):
+def build_items(raw_items, price_max, days_ahead, now, prev_rounds=None):
+    prev_rounds = prev_rounds or {}
     now_s = now.strftime("%Y-%m-%d %H:%M")
     limit_s = (now + timedelta(days=days_ahead)).strftime("%Y-%m-%d 23:59")
     groups = {}
@@ -218,19 +219,26 @@ def build_items(raw_items, price_max, days_ahead, now):
                     "link": detail_link(r),
                 }
             )
+        # 온비드는 끝난 회차를 목록에서 빼므로, 지난번에 저장한 끝난 회차를 앞에 붙여 둠
+        seen_keys = {(rd["nsq"], rd["start"]) for rd in rounds}
+        old = [rd for rd in prev_rounds.get(mng, [])
+               if (rd.get("nsq"), rd.get("start")) not in seen_keys and rd.get("end") and rd["end"] < now_s]
+        if old:
+            rounds = sorted(old + rounds, key=lambda rd: rd.get("start") or "9999")
+            rows = [None] * len(old) + rows  # 인덱스 맞추기용 (예전 회차는 원본 행 없음)
         # 현재 회차 = 아직 마감 전인 첫 회차 (없으면 마지막)
         cur_idx = next(
             (i for i, rd in enumerate(rounds) if (rd["end"] or "9999") >= now_s),
             len(rounds) - 1,
         )
-        base = rows[cur_idx]
+        base = rows[cur_idx] or next(r for r in rows if r)
         cur = rounds[cur_idx]
 
         # 기간 안의 회차: 아직 안 끝났고, 오늘부터 days_ahead 일 안에 시작(또는 진행 중)
         def in_window(rd):
             return rd["end"] and rd["end"] >= now_s and rd["start"] and rd["start"] <= limit_s
 
-        pvct = any(r.get("_pvct") == "Y" or str(r.get("pvctTrgtYn", "")).upper() == "Y" for r in rows)
+        pvct = any(r.get("_pvct") == "Y" or str(r.get("pvctTrgtYn", "")).upper() == "Y" for r in rows if r)
         # 수의계약 물건은 입찰기간이 없거나(미정) 기간과 상관없이 살 수 있어 날짜 조건을 적용하지 않음
         if pvct:
             target = cur if (cur["lowest"] is not None and cur["lowest"] <= price_max) else None
@@ -278,6 +286,8 @@ def build_items(raw_items, price_max, days_ahead, now):
                 "fails": max(
                     to_int(base.get("usbdNft")) or 0,
                     sum(1 for rd in rounds[:cur_idx] if rd["end"] and rd["end"] < now_s),
+                    # 압류재산이 아니면 회차 번호가 물건별 순번이라 '2회차 = 최소 1번 유찰'
+                    0 if base.get("prptDivNm") == "압류재산" else max(0, (to_int(cur["nsq"]) or 1) - 1),
                 ),
                 "start": cur["start"],
                 "end": cur["end"],
@@ -437,7 +447,9 @@ def main():
     raw += got
     calls += c
 
-    items = build_items(raw, price_max, days_ahead, now)
+    prev = load_json(ITEMS_PATH, {}).get("items", [])
+    prev_rounds = {it["id"]: it.get("rounds", []) for it in prev}
+    items = build_items(raw, price_max, days_ahead, now, prev_rounds)
 
     print("[상세] 면적상세·지번 조회")
     details = load_json(DETAILS_PATH, {})

@@ -232,7 +232,8 @@ const ratioColor = r => r == null ? 'var(--mute)' : r <= 50 ? 'var(--red)' : r <
 const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.firstSeen + 'T00:00:00+09:00'); return (Date.now() - d) / 864e5 <= 7; };
 const nowS = () => { const d = new Date(Date.now() + 9*3600e3); return d.toISOString().slice(0,16).replace('T',' '); };
 const windowRounds = it => { const n = nowS(), lim = (state.data.rangeEnd || '9999') + ' 23:59'; return (it.rounds || []).filter(r => r.end && r.end >= n && r.start && r.start <= lim); };
-const nsqLabel = (nsq, start) => nsq == null || nsq === '' ? '-' : (start ? start.slice(2,4) + '년 ' : '') + nsq + '회';
+// 압류재산은 캠코 주간 공매 번호(연도별), 그 외는 물건별 회차
+const nsqLabel = (nsq, start, it) => nsq == null || nsq === '' ? '-' : (it && it.prpt !== '압류재산') ? nsq + '회차' : (start ? start.slice(2,4) + '년 ' : '') + nsq + '회';
 const py = sqm => (sqm * 0.3025).toFixed(1);
 const sqmTxt = v => `${Number(v).toLocaleString(undefined,{maximumFractionDigits:2})}㎡ (${py(v)}평)`;
 // 면적: 지분이면 지분면적·지분비율·전체면적, 아니면 전체면적
@@ -371,13 +372,13 @@ function card(it) {
   if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
   if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
-  if (it.reach) chips.push(`<span class="chip c-reach">${esc(nsqLabel(it.reach.nsq, it.reach.start))}부터 ${won(state.data.priceMax)} 이하</span>`);
+  if (it.reach) chips.push(`<span class="chip c-reach">${esc(nsqLabel(it.reach.nsq, it.reach.start, it))}부터 ${won(state.data.priceMax)} 이하</span>`);
   if (it.farm) chips.push('<span class="chip c-farm" title="농지취득자격증명이 있어야 소유권 이전 가능">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약 가능</span>');
   if (it.useS || it.useM) chips.push(`<span class="chip c-use">${esc(it.useS || it.useM)}</span>`);
   const p = ppp(it);
-  const reachLine = it.reach ? `<div class="reachline"><b>${esc(nsqLabel(it.reach.nsq, it.reach.start))} (${esc((it.reach.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(it.reach.lowest)}</b>으로 내려옵니다 · 지금 회차는 ${won(it.lowest)}</div>` : '';
-  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (it.reach && r.nsq === it.reach.nsq && r.start === it.reach.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
+  const reachLine = it.reach ? `<div class="reachline"><b>${esc(nsqLabel(it.reach.nsq, it.reach.start, it))} (${esc((it.reach.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(it.reach.lowest)}</b>으로 내려옵니다 · 지금 회차는 ${won(it.lowest)}</div>` : '';
+  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (it.reach && r.nsq === it.reach.nsq && r.start === it.reach.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
   return `<article class="card ${fav ? 'fav' : ''}">
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
     <div class="head ${it.thumb ? '' : 'nothumb'}">
@@ -500,8 +501,8 @@ function exportCsv() {
     i.name, i.sido, i.sgg, i.emd, i.useS || i.useM,
     i.landSqm ?? '', i.landSqm ? pyeong(i.landSqm).toFixed(1) : '', i.bldSqm ?? '',
     i.appraisal ?? '', i.lowest ?? (i.lowestText || ''), i.ratio ?? '', ppp(i) ? Math.round(ppp(i)) : '',
-    i.fails, nsqLabel(i.nsq, i.start), i.start ?? '', i.end ?? '',
-    i.reach ? nsqLabel(i.reach.nsq, i.reach.start) : '(현재)', i.reach ? i.reach.start : '', i.reach ? i.reach.lowest : '',
+    i.fails, nsqLabel(i.nsq, i.start, i), i.start ?? '', i.end ?? '',
+    i.reach ? nsqLabel(i.reach.nsq, i.reach.start, i) : '(현재)', i.reach ? i.reach.start : '', i.reach ? i.reach.lowest : '',
     i.prpt, i.org, i.pvct ? 'Y' : 'N', i.id, i.link ?? ''
   ].map(q).join(','));
   const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
