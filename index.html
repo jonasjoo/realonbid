@@ -75,6 +75,8 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 #satmap{flex:1;background:#dfe7e2}
 .satmsg{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);background:rgba(255,255,255,.95);padding:10px 14px;border-radius:10px;font-size:13px;color:var(--sub);z-index:500;text-align:center;max-width:80%}
 .satpanel .leaflet-control-layers{font-size:12px;border-radius:8px}
+.satpanel .sattag{background:#ff2d55;color:#fff;border:0;border-radius:6px;font-weight:700;font-size:12px;padding:3px 7px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.satpanel .sattag:before{display:none}
 .lb img{max-width:min(92vw,900px);max-height:86vh;border-radius:12px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.35)}
 .lb .x{position:absolute;top:14px;right:18px;color:#fff;font-size:28px;line-height:1}
 .star{position:absolute;top:10px;right:10px;border:none;background:none;font-size:21px;line-height:1;cursor:pointer;color:#c5d3cc;padding:2px}
@@ -413,7 +415,11 @@ async function openSat(pnu, title) {
     const names = Lf.tileLayer(base + '/Hybrid/{z}/{y}/{x}.png', { maxZoom: 19, maxNativeZoom: 19, minZoom: 6 });
     cad.addTo(satMap); names.addTo(satMap);
     Lf.control.layers(null, { '지적선(주변 필지)': cad, '도로·지명': names }, { collapsed: false, position: 'topright' }).addTo(satMap);
-    const poly = Lf.polygon(g.geom.map(r => r.map(c => [c[1], c[0]])), { color: '#ffe14d', weight: 3, fillColor: '#ffe14d', fillOpacity: .15 }).addTo(satMap);
+    // 물건 필지: 주변 지적선(노란색)과 겹치지 않게 흰 테두리 + 빨간 굵은 선 + 반투명 빨강, 가운데 '이 필지'
+    const ll = g.geom.map(r => r.map(c => [c[1], c[0]]));
+    Lf.polygon(ll, { color: '#ffffff', weight: 7, fill: false, interactive: false }).addTo(satMap);
+    const poly = Lf.polygon(ll, { color: '#ff2d55', weight: 4, fillColor: '#ff2d55', fillOpacity: .28 }).addTo(satMap);
+    poly.bindTooltip('이 필지', { permanent: true, direction: 'center', className: 'sattag' });
     satMap.fitBounds(poly.getBounds(), { maxZoom: 18, padding: [40, 40] });
     msg.style.display = 'none';
   } catch (err) { msg.textContent = err.message || '위성사진을 불러오지 못했습니다.'; }
