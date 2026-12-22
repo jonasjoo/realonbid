@@ -155,6 +155,15 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rtable .nm{text-align:left;white-space:normal;min-width:220px;max-width:380px}
 .rtable .bar-c{display:inline-block;height:6px;border-radius:3px;background:var(--green);vertical-align:middle;margin-right:6px;opacity:.55}
 .rh{font-size:15px;margin:18px 2px 8px;color:var(--ink)}
+.hist{margin-top:10px;font-size:13px}.hist>span{color:var(--sub);font-size:12px}
+.hist table{width:100%;border-collapse:collapse;margin-top:5px;font-size:12.5px}
+.hist th{color:var(--mute);font-weight:600;text-align:left;padding:3px 4px;border-bottom:1px solid var(--line)}
+.hist td{padding:3px 4px;border-bottom:1px solid #eef5f1}
+.hist .more{font-size:11px;color:var(--mute);margin-top:3px}
+.st-f{color:var(--blue);font-weight:600}.st-c{color:var(--mute)}.st-o{color:var(--green-deep);font-weight:600}
+.cond{margin-top:8px;font-size:12.5px;color:var(--sub);background:#f6faf8;border-radius:8px;padding:6px 9px;line-height:1.55}
+.cond b{color:var(--ink)}
+.b2{font-size:11px;color:var(--mute);font-weight:400}
 .rh span{font-size:12px;color:var(--mute);font-weight:400}
 .rr-lo{color:var(--green-deep);font-weight:700}.rr-mid{color:var(--blue);font-weight:700}.rr-hi{color:var(--red);font-weight:700}
 .mkt{font-size:12.5px;color:var(--sub);background:#f4f8fd;border-radius:9px;padding:6px 10px;margin-top:6px}
@@ -686,6 +695,24 @@ function filtered() {
   return out.sort(cmp);
 }
 
+// 지난 회차 결과(물건상세 입찰정보): 유찰·취소 등
+function histHtml(it) {
+  const h = (it.hist || []).filter(x => x.d).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+  if (!h.length) return '';
+  const cnt = {}; h.forEach(x => cnt[x.st] = (cnt[x.st] || 0) + 1);
+  const sum = Object.entries(cnt).map(([k, v]) => `${esc(k)} ${v}회`).join(' · ');
+  const rows = h.slice(0, 12).map(x => `<tr><td>${esc(nsqLabel(x.nsq, x.d, it))}</td><td>${esc((x.d || '').slice(2, 10))}</td><td class="st-${x.st === '유찰' ? 'f' : x.st === '취소' ? 'c' : 'o'}">${esc(x.st)}</td><td>${x.lo ? won(x.lo) : '-'}</td></tr>`).join('');
+  return `<div class="hist"><b>지난 회차 결과</b> <span>${sum}</span><table><tr><th>회차</th><th>개찰일</th><th>결과</th><th>최저가</th></tr>${rows}</table>${h.length > 12 ? `<div class="more">최근 12개만 표시 (전체 ${h.length}개)</div>` : ''}</div>`;
+}
+// 입찰 조건: 보증금·잔금·차순위·공동입찰·자격
+function condHtml(it) {
+  const yn = v => v === 'Y' ? '가능' : v === 'N' ? '불가' : '';
+  const dep = it.dep ? it.dep.replace(/\*\s*/g, '의 ').replace(/입찰가격/, '입찰가') : '';
+  const parts = [dep && `보증금 <b>${esc(dep)}</b>`, it.pay && `잔금 ${esc(it.pay)}`, yn(it.nrnk) && `차순위 ${yn(it.nrnk)}`,
+    yn(it.collb) && `공동입찰 ${yn(it.collb)}`, yn(it.subt) && `대리입찰 ${yn(it.subt)}`,
+    it.qual && !/없음/.test(it.qual) && `<span style="color:var(--red)">자격제한: ${esc(it.qual)}</span>`].filter(Boolean);
+  return parts.length ? `<div class="cond">${parts.join(' · ')}</div>` : '';
+}
 function card(it) {
   const fav = state.favs.has(it.id);
   const dl = daysLeft(it.end);
@@ -730,7 +757,7 @@ function card(it) {
       <div style="grid-column:span 2">${esc(it.prpt)} · ${esc(it.org)}</div>
       <div class="mng" style="grid-column:span 2">물건관리번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span></div>
     </div>
-    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
+    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${histHtml(it)}${condHtml(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
       <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰·지적편집도 보기">지도</a>
@@ -778,6 +805,7 @@ function updateUseChips() {
 // ───────── 낙찰 결과 ─────────
 const RS = { data: null, kind: 'sh' };
 const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const gapTxt = x => '+' + ((x.bids[0] / x.bids[1] - 1) * 100).toFixed(1) + '%';
 const rrCls = v => v == null ? '' : v < 70 ? 'rr-lo' : v <= 100 ? 'rr-mid' : 'rr-hi';
 const pct = v => v == null ? '-' : Math.round(v) + '%';
 const daysAgo = n => { const d = new Date(Date.now() + 9 * 3600e3 - n * 864e5); return d.toISOString().slice(0, 10); };
@@ -814,7 +842,8 @@ function renderResults() {
     <div class="stat">감정가 대비<b class="${rrCls(median(ra))}">${pct(median(ra))}</b></div>
     <div class="stat">최저가 대비<b>${pct(median(rl))}</b></div>
     <div class="stat">평균 입찰자<b>${n.length ? (n.reduce((a, b) => a + b, 0) / n.length).toFixed(1) + '명' : '-'}</b></div>
-    <div class="stat">단독 입찰<b>${solo == null ? '-' : solo + '%'}</b></div>`;
+    <div class="stat">단독 입찰<b>${solo == null ? '-' : solo + '%'}</b></div>
+    ${(g => g.length >= 3 ? `<div class="stat" title="2명 이상 입찰한 낙찰에서 1등이 2등보다 더 쓴 비율">1·2등 차이<b>${median(g).toFixed(1)}%</b></div>` : '')(list.filter(x => x.bids && x.bids.length > 1 && x.bids[1] > 0).map(x => (x.bids[0] / x.bids[1] - 1) * 100))}`;
   // 지역별 표: 시도 선택 전에는 시도별, 선택하면 시군구별
   const sd = $('#rSido').value, byKey = sd ? 'sg' : 'sd';
   const base = rFiltered(true).filter(x => !sd || x.sd === sd);
@@ -827,7 +856,7 @@ function renderResults() {
   const show = list.slice(0, 300);
   $('#rCnt').textContent = list.length > 300 ? `(${list.length}건 중 최근 300건)` : `(${list.length}건)`;
   $('#rList').innerHTML = `<tr><th>개찰일</th><th>물건명</th><th>용도</th><th>토지</th><th>회차</th><th>감정가</th><th>낙찰가</th><th>감정가 대비</th><th>최저가 대비</th><th>입찰자</th></tr>` +
-    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div style="font-size:11px;color:var(--mute)">${esc(x.pr || '')} · ${esc(x.id)}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span style="color:var(--mute);font-size:11px">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b></td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
+    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div style="font-size:11px;color:var(--mute)">${esc(x.pr || '')} · ${esc(x.id)}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span style="color:var(--mute);font-size:11px">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b>${x.bids ? (x.bids.length > 1 ? `<div class="b2">2등 ${won(x.bids[1])} (${gapTxt(x)})</div>` : '<div class="b2">단독</div>') : ''}</td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
 }
 // 진행 물건 카드: 같은 시군구(없으면 시도) 최근 3개월 같은 종류 낙찰가율
 const mktCache = {};

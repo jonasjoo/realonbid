@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 
 BASE_URL = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2"
 DETAIL_URL = "https://apis.data.go.kr/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2"
-DETAIL_MAX = int(os.environ.get("DETAIL_MAX") or 600)  # 한 번 수집에 상세 조회 최대 건수 (하루 한도 1,000회)
+DETAIL_MAX = int(os.environ.get("DETAIL_MAX") or 240)  # 한 번 수집에 상세 조회 최대 건수 (하루 4번 × 240 < 하루 한도 1,000회)
 DETAIL_TTL_DAYS = 30
 DETAIL_BUDGET_SEC = 600
 DETAIL_WORKERS = 4
@@ -44,6 +44,12 @@ ITEMS_PATH = os.path.join(DATA_DIR, "items.json")
 SEEN_PATH = os.path.join(DATA_DIR, "seen.json")
 DETAILS_PATH = os.path.join(DATA_DIR, "details.json")
 RESULTS_PATH = os.path.join(DATA_DIR, "results.json")
+BIDINFO_PATH = os.path.join(DATA_DIR, "bidinfo.json")
+BIDINFO_URL = "https://apis.data.go.kr/B010003/OnbidCltrBidDtlSrvc2/getCltrBidInf2"       # 물건상세 입찰정보(지난 회차·전체 일정)
+RESULT_DTL_URL = "https://apis.data.go.kr/B010003/OnbidCltrBidRsltDtlSrvc2/getCltrBidRsltDtl2"  # 입찰결과상세(입찰자별 금액)
+BIDINFO_MAX = 220       # 한 번 수집에 입찰정보 조회 최대 건수 (하루 4번 × 220 < 1,000)
+BIDINFO_TTL_DAYS = 3    # 회차가 끝나면 결과가 바뀌므로 3일마다 새로
+BIDAMT_MAX = 200        # 한 번 수집에 낙찰 입찰금액 조회 최대 건수
 RESULT_URL = "https://apis.data.go.kr/B010003/OnbidCltrBidRsltListSrvc2/getCltrBidRsltList2"
 RESULT_KEEP_DAYS = 365      # 낙찰 결과는 1년치 보관
 RESULT_FIRST_DAYS = 92      # 처음에는 최근 3개월을 받아 옴
@@ -307,6 +313,7 @@ def build_items(raw_items, price_max, days_ahead, now, prev_rounds=None):
                 "link": cur["link"],
                 "reach": reach,
                 "rounds": rounds,
+                "cdtn": base.get("pbctCdtnNo"),
             }
         )
     return result
@@ -425,6 +432,118 @@ def fetch_details(key, items, cache, now):
     return calls
 
 
+def _parallel(key, todo, fn, budget, label):
+    """todo 를 4개씩 동시에 fn(key, x) 로 처리. (x, 결과 또는 None) 목록과 호출 수 반환."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    out, calls, fails, got, started = [], 0, 0, 0, time.time()
+    queue = list(todo)
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        pending = {}
+
+        def nxt():
+            if queue and time.time() - started < budget:
+                x = queue.pop(0)
+                pending[ex.submit(fn, key, x)] = x
+
+        for _ in range(4):
+            nxt()
+        while pending:
+            fut = next(as_completed(list(pending)))
+            x = pending.pop(fut)
+            calls += 1
+            try:
+                out.append((x, fut.result()))
+                got += 1
+            except ApiError as e:
+                fails += 1
+                out.append((x, None))
+            if fails >= 12 and got == 0:
+                print(f"  {label}: 계속 실패해서 이번엔 멈춤", flush=True)
+                queue.clear()
+            nxt()
+    print(f"  {label}: {calls}회 호출, 성공 {got}건, 남은 {len(queue)}건", flush=True)
+    return out, calls
+
+
+def _bidinfo_one(key, it):
+    rows, _ = call_api(key, {"pageNo": 1, "numOfRows": 10, "resultType": "json", "cltrMngNo": it["id"],
+                             "pbctCdtnNo": it["cdtn"]}, retries=2, base=BIDINFO_URL, timeout=25)
+    return rows
+
+
+def fetch_bidinfo(key, items, cache, now):
+    """지난 회차 결과(진짜 유찰 횟수)와 전체 회차 일정, 보증금·잔금기한 등."""
+    today = now.strftime("%Y-%m-%d")
+    stale = (now - timedelta(days=BIDINFO_TTL_DAYS)).strftime("%Y-%m-%d")
+    todo = [it for it in items if it.get("cdtn") and (cache.get(it["id"], {}).get("at", "") < stale
+                                                      or cache.get(it["id"], {}).get("cdtn") != it["cdtn"])]
+    todo.sort(key=lambda it: (not it["share"], it["end"] or "9999"))
+    res, calls = _parallel(key, todo[:BIDINFO_MAX], _bidinfo_one, 300, "입찰정보")
+    for it, rows in res:
+        if rows is None:
+            continue
+        r = rows[0] if rows else {}
+        hist = [{"nsq": str(to_int(h.get("pbctNsq")) or h.get("pbctNsq") or ""), "d": parse_dt(h.get("cltrOpbdDt")),
+                 "st": h.get("pbctStatNm") or "", "lo": to_int(h.get("lowstBidPrcIndctCont")), "sold": to_int(h.get("scfbAmt"))}
+                for h in (r.get("prcnBidClgList") or [])]
+        sched = [{"nsq": str(to_int(c.get("pbctNsq")) or c.get("pbctNsq") or ""), "start": parse_dt(c.get("cltrBidBgngDt")),
+                  "end": parse_dt(c.get("cltrBidEndDt")), "lowest": to_int(c.get("lowstBidPrcIndctCont"))}
+                 for c in (r.get("cseqBidInfClgList") or [])]
+        cache[it["id"]] = {
+            "at": today, "cdtn": it["cdtn"], "hist": hist, "sched": sched,
+            "dep": (r.get("pbctTdpsCont") or "").strip() or None,
+            "pay": " ".join(v for v in [(r.get("pcmtPayMtdCont") or "").strip(), (r.get("pcmtPayTermCont") or "").strip()] if v) or None,
+            "nrnk": r.get("nrnkAplyPsblYn"), "collb": r.get("collbBidPsblYn"), "subt": r.get("subtBidPsblYn"),
+            "qual": (r.get("qlfcLmtCdtnCont") or "").strip() or None,
+        }
+    return calls
+
+
+def apply_bidinfo(it, b, now_s):
+    """입찰정보를 물건에 붙임: 진짜 유찰 횟수, 지난 결과, 앞으로 회차 일정."""
+    if not b or "hist" not in b:
+        return
+    hist = b.get("hist") or []
+    it["hist"] = hist
+    real = sum(1 for h in hist if h.get("st") == "유찰")
+    it["failsReal"] = real
+    it["fails"] = max(it.get("fails") or 0, real)
+    for k in ("dep", "pay", "nrnk", "collb", "subt", "qual"):
+        if b.get(k):
+            it[k] = b[k]
+    have = {(rd.get("nsq"), rd.get("start")) for rd in it["rounds"]}
+    extra = [dict(s, lowestText=None, link=it.get("link")) for s in (b.get("sched") or [])
+             if (s.get("nsq"), s.get("start")) not in have and s.get("start")]
+    if extra:
+        it["rounds"] = sorted(it["rounds"] + extra, key=lambda rd: rd.get("start") or "9999")
+
+
+def _bidamt_one(key, x):
+    rows, _ = call_api(key, {"pageNo": 1, "numOfRows": 5, "resultType": "json", "cltrMngNo": x["id"]},
+                       retries=2, base=RESULT_DTL_URL, timeout=25)
+    return rows
+
+
+def fetch_bid_amounts(key, now):
+    """낙찰된 지분 물건의 입찰자별 금액(2등 가격)을 results.json 에 채움."""
+    data = load_json(RESULTS_PATH, {})
+    rows = data.get("items", [])
+    todo = [x for x in rows if x.get("sh") and "bids" not in x]
+    res, calls = _parallel(key, todo[:BIDAMT_MAX], _bidamt_one, 240, "낙찰 입찰금액")
+    for x, got in res:
+        if got is None:
+            continue
+        hit = next((g for g in got if str(g.get("cltrOpbdDt") or "")[:8] == x["d"].replace("-", "")), got[0] if got else None)
+        txt = str((hit or {}).get("bidAmtClgCont") or "")
+        amts = sorted((int(v) for v in re.findall(r"\d+", txt)), reverse=True) if re.search(r"\d", txt) else []
+        x["bids"] = amts[:10]
+        if hit and hit.get("usbdNft") is not None:
+            x["fails"] = hit.get("usbdNft")
+    with open(RESULTS_PATH, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    return calls
+
+
 def load_json(path, default):
     try:
         with open(path, encoding="utf-8") as f:
@@ -481,7 +600,9 @@ def fetch_results(key, now):
                     "ld": bool(prev.get("ld")) or label == "토지",
                 }
                 # 두 조회(지분·토지)에 같은 물건이 나오면 빈 값은 앞에서 받은 값으로 채움
-                rows[k] = {f: (v if v not in (None, "") else prev.get(f)) for f, v in new.items()}
+                merged = dict(prev)   # 앞서 채운 입찰금액(bids) 등은 그대로 유지
+                merged.update({f: (v if v not in (None, "") else prev.get(f)) for f, v in new.items()})
+                rows[k] = merged
             if page * 100 >= (total or 0) or not got:
                 break
             page += 1
@@ -539,6 +660,19 @@ def main():
         it["evict"] = d.get("evict")
         it["caution"] = d.get("caution")
 
+    print("[입찰정보] 지난 회차 결과·전체 일정 조회")
+    bidinfo = load_json(BIDINFO_PATH, {})
+    try:
+        calls += fetch_bidinfo(key, items, bidinfo, now)
+    except Exception as e:
+        print(f"  입찰정보 실패(다음에 다시): {e}", flush=True)
+    bidinfo = {k: v for k, v in bidinfo.items() if k in live_ids}
+    now_s = now.strftime("%Y-%m-%d %H:%M")
+    for it in items:
+        apply_bidinfo(it, bidinfo.get(it["id"]), now_s)
+    with open(BIDINFO_PATH, "w", encoding="utf-8") as f:
+        json.dump(bidinfo, f, ensure_ascii=False, separators=(",", ":"))
+
     # 처음 본 날짜 기록 -> 화면에서 '신규' 표시
     first_run = not os.path.exists(SEEN_PATH)
     seen = load_json(SEEN_PATH, {})
@@ -574,6 +708,7 @@ def main():
     print("[결과] 최근 낙찰 결과 수집")
     try:
         calls += fetch_results(key, now)
+        calls += fetch_bid_amounts(key, now)
     except Exception as e:
         print(f"  낙찰결과 수집 실패(다음 수집 때 다시 시도): {e}", flush=True)
     n_share = sum(1 for i in items if i["share"])
