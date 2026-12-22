@@ -596,6 +596,7 @@ def fetch_results(key, now):
                     "ra": round(sold / ap * 100, 1) if sold and ap else None,
                     "rl": round(sold / lo * 100, 1) if sold and lo else _num(x.get("lowstBidCtrsScfbPrcRto")),
                     "n": x.get("vldBddrNope"),
+                    "nf": x.get("nfctBddrNope"),   # 무효 입찰자 (기록장은 유효+무효 = 전체 인원)
                     "sh": bool(prev.get("sh")) or label == "지분" or "지분" in nm,
                     "ld": bool(prev.get("ld")) or label == "토지",
                 }

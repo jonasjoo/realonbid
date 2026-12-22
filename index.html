@@ -965,7 +965,9 @@ function logRow(id) {
     // 기록에 그 회차가 없으면 개찰일(목) 기준 월~수로 채움
     if (!rd || (rd.end || '').slice(0, 10) < shiftDay(r.d, -7)) rd = { start: shiftDay(r.d, -3), end: shiftDay(r.d, -1), lowest: r.lo };
     ap = r.ap || ap; lo = r.lo || (rd && rd.lowest);
-    const pctTxt = ap ? ` (${(r.sold / ap * 100).toFixed(2)}%, 입찰 ${r.n ?? '-'}명)` : ` (입찰 ${r.n ?? '-'}명)`;
+    // 입찰 인원은 기록장 관례대로 전체(유효 + 무효)
+    const nAll = r.n == null ? '-' : (+r.n || 0) + (+r.nf || 0);
+    const pctTxt = ap ? ` (${(r.sold / ap * 100).toFixed(2)}%, 입찰 ${nAll}명)` : ` (입찰 ${nAll}명)`;
     result = `낙찰 ${Math.round(r.sold).toLocaleString()}원${pctTxt}`;
   } else {
     const cur = rounds.find(x => (x.end || '9999') >= now);
