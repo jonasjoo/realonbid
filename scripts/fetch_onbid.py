@@ -31,6 +31,7 @@ BASE_URL = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2"
 DETAIL_URL = "https://apis.data.go.kr/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2"
 DETAIL_MAX = int(os.environ.get("DETAIL_MAX") or 400)  # 한 번 수집에 상세 조회 최대 건수 (하루 한도 1,000회)
 DETAIL_TTL_DAYS = 30
+DETAIL_BUDGET_SEC = 600
 # 재산유형: 압류재산, 기타일반재산, 공유재산, 국유재산, 수탁재산
 PRPT_CODES = "0007,0005,0002,0010,0008"
 PAGE_SIZE = 1000
@@ -52,22 +53,22 @@ class ApiError(Exception):
 
 
 # ---------------------------------------------------------------- API 호출
-def call_api(key, params, retries=5, base=BASE_URL):
+def call_api(key, params, retries=4, base=BASE_URL, timeout=60):
     q = dict(params)
     q["serviceKey"] = key
     url = base + "?" + urllib.parse.urlencode(q)
     last = None
     for attempt in range(retries):
         try:
-            with urllib.request.urlopen(url, timeout=150) as r:
+            with urllib.request.urlopen(url, timeout=timeout) as r:
                 raw = r.read().decode("utf-8", "replace")
             return parse_response(raw)
         except ApiError:
             raise
         except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError, OSError, json.JSONDecodeError) as e:
             last = e
-            print(f"  접속 재시도 {attempt + 1}/{retries}: {e}")
-            time.sleep(10 * (attempt + 1))
+            print(f"  접속 재시도 {attempt + 1}/{retries}: {e}", flush=True)
+            time.sleep(5 * (attempt + 1))
     raise ApiError(f"API 연결 실패: {last}")
 
 
@@ -349,14 +350,25 @@ def fetch_details(key, items, cache, now):
     stale = (now - timedelta(days=DETAIL_TTL_DAYS)).strftime("%Y-%m-%d")
     todo = [it for it in items if cache.get(it["id"], {}).get("at", "") < stale]
     todo.sort(key=lambda it: (not it["share"], it["end"] or "9999"))  # 지분물건, 마감 빠른 것 먼저
-    calls = 0
+    calls, fails = 0, 0
+    started = time.time()
     for it in todo[:DETAIL_MAX]:
+        if time.time() - started > DETAIL_BUDGET_SEC:
+            print("  상세 조회 시간 제한(10분) 도달, 나머지는 다음 수집 때", flush=True)
+            break
+        if fails >= 5:
+            print("  상세 조회 연속 실패, 나머지는 다음 수집 때", flush=True)
+            break
         try:
-            rows, _ = call_api(key, {"pageNo": 1, "numOfRows": 10, "resultType": "json", "cltrMngNo": it["id"]}, retries=3, base=DETAIL_URL)
+            rows, _ = call_api(key, {"pageNo": 1, "numOfRows": 10, "resultType": "json", "cltrMngNo": it["id"]}, retries=2, base=DETAIL_URL, timeout=20)
+            fails = 0
         except ApiError as e:
-            print(f"  상세 실패 {it['id']}: {e}")
+            print(f"  상세 실패 {it['id']}: {e}", flush=True)
             calls += 1
+            fails += 1
             continue
+        if calls % 50 == 0:
+            print(f"  상세 {calls}건 진행", flush=True)
         calls += 1
         if not rows:
             cache[it["id"]] = {"at": today}
@@ -371,8 +383,8 @@ def fetch_details(key, items, cache, now):
             "caution": (r.get("pytnMtrsCont") or "").strip()[:600] or None,
         }
         time.sleep(0.15)
-    left = max(0, len(todo) - DETAIL_MAX)
-    print(f"  상세 조회 {calls}건 (남은 대상 {left}건은 다음 수집 때)")
+    done = sum(1 for it in todo if cache.get(it["id"], {}).get("at") == today)
+    print(f"  상세 조회 {calls}회, 이번에 받은 물건 {done}건, 남은 대상 {len(todo) - done}건", flush=True)
     return calls
 
 
