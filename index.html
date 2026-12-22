@@ -291,11 +291,19 @@ function findRows(o) {  // 응답 구조가 달라도 '필드 객체 배열'을 
   if (o && typeof o === 'object') for (const v of Object.values(o)) { const r = findRows(v); if (r) return r; }
   return null;
 }
+// 새 시도코드(전북 52, 강원 51)로 자료가 없으면 예전 코드(45, 42)로 다시 찾음
+const OLD_SIDO = { '52': '45', '51': '42' };
 async function fetchLand(pnu) {
   const key = vwKey(); if (!key) return null;
+  const tries = [pnu]; if (OLD_SIDO[pnu.slice(0, 2)]) tries.push(OLD_SIDO[pnu.slice(0, 2)] + pnu.slice(2));
+  let last = { none: true, at: Date.now() };
+  for (const p of tries) { const L = await fetchLandOne(key, p); if (!L.none) return L; last = L; }
+  return last;
+}
+async function fetchLandOne(key, pnu) {
   const y = new Date().getFullYear();
   let lastMsg = '';
-  for (const yr of [y, y - 1, y - 2, null]) {
+  for (const yr of [y - 1, y, y - 2]) {
     const q = { key, domain: location.origin, pnu, format: 'json', numOfRows: '1', pageNo: '1' };
     if (yr) q.stdrYear = String(yr);
     const d = await jsonp('https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams(q));
