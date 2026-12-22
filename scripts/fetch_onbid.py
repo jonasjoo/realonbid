@@ -8,7 +8,7 @@
 필요한 환경변수
   ONBID_API_KEY     공공데이터포털 인증키 (GitHub Secrets 에 넣기)
 선택 환경변수
-  PRICE_MAX     최저입찰가 상한 (원, 기본 100000000 = 1억) - 지분·소액토지 공통
+  PRICE_MAX     최저입찰가 상한 (원, 기본 0 = 제한 없음). 가격은 보통 페이지에서 거름
   DAYS_AHEAD    오늘부터 며칠 안의 입찰 회차까지 볼지 (기본 45)
 
 이 기간 안의 어느 회차든 최저가가 PRICE_MAX 이하로 내려오면 모읍니다.
@@ -241,13 +241,13 @@ def build_items(raw_items, price_max, days_ahead, now, prev_rounds=None):
         pvct = any(r.get("_pvct") == "Y" or str(r.get("pvctTrgtYn", "")).upper() == "Y" for r in rows if r)
         # 수의계약 물건은 입찰기간이 없거나(미정) 기간과 상관없이 살 수 있어 날짜 조건을 적용하지 않음
         if pvct:
-            target = cur if (cur["lowest"] is not None and cur["lowest"] <= price_max) else None
+            target = cur if (not price_max or (cur["lowest"] is not None and cur["lowest"] <= price_max)) else None
         else:
             if not in_window(cur):
                 continue
             # 가격: 기간 안 회차 중 처음으로 상한 이하가 되는 회차 (비공개 가격은 제외)
             target = next(
-                (rd for rd in rounds[cur_idx:] if in_window(rd) and rd["lowest"] is not None and rd["lowest"] <= price_max),
+                (rd for rd in rounds[cur_idx:] if in_window(rd) and (not price_max or (rd["lowest"] is not None and rd["lowest"] <= price_max))),
                 None,
             )
         if target is None:
@@ -432,7 +432,7 @@ def main():
     if not key:
         sys.exit("ONBID_API_KEY 환경변수가 없습니다. GitHub Secrets 에 인증키를 넣어 주세요.")
     key = urllib.parse.unquote(key)  # Encoding 키를 넣어도 동작하도록
-    price_max = int(os.environ.get("PRICE_MAX") or 100_000_000)
+    price_max = int(os.environ.get("PRICE_MAX") or 0)
     days_ahead = int(os.environ.get("DAYS_AHEAD") or 45)
     now = datetime.now(KST)
 

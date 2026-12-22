@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>리얼공매 · 지분·소액토지 공매 검색기</title>
+<title>리얼공매 · 지분·토지 공매 검색기</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <style>
@@ -139,14 +139,14 @@ footer b{color:var(--green-deep)}
     <div class="top">
       <div class="brand">
         <h1><span>리얼</span>공매</h1>
-        <p>온비드 지분물건 · 소액토지 자동 검색기</p>
+        <p>온비드 지분물건 · 토지 자동 검색기</p>
       </div>
       <div class="updated"><div id="updated">데이터 불러오는 중…</div><button class="gear" id="gear" title="브이월드 인증키 설정">⚙ 토지정보 설정</button></div>
     </div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-tab="all">전체<span class="n" id="n-all">-</span></button>
       <button class="tab" data-tab="share">지분물건<span class="n" id="n-share">-</span></button>
-      <button class="tab" data-tab="land">소액토지<span class="n" id="n-land">-</span></button>
+      <button class="tab" data-tab="land">토지<span class="n" id="n-land">-</span></button>
       <button class="tab" data-tab="fav">★ 관심물건<span class="n favn" id="n-fav">0</span></button>
     </div>
   </div>
@@ -389,7 +389,12 @@ async function load() {
       data = await r.json();
     }
     state.data = data;
-    $('#updated').innerHTML = `최근 수집 <b>${esc(data.updatedAt)}</b><br>최저가 <b>${won(data.priceMax)}원 이하</b> · 입찰 <b>${esc((data.updatedAt||'').slice(5,10))} ~ ${esc((data.rangeEnd||'').slice(5))}</b>`;
+    $('#updated').innerHTML = `최근 수집 <b>${esc(data.updatedAt)}</b><br>${data.priceMax ? `최저가 <b>${won(data.priceMax)}원 이하</b> · ` : ''}입찰 <b>${esc((data.updatedAt||'').slice(5,10))} ~ ${esc((data.rangeEnd||'').slice(5))}</b>`;
+    // 수집 가격 기준이 없으면 '기준가 진입' 관련 기능 숨김
+    if (!data.priceMax) {
+      const o = document.querySelector('#sort option[value="reach"]'); if (o) o.remove();
+      const c = $('#onlyNow'); if (c) { c.checked = false; c.closest('label').style.display = 'none'; }
+    }
     if (data.sample) $('#msg').innerHTML = '<div class="sample">지금 보이는 목록은 화면 확인용 <b>샘플 데이터</b>입니다. 인증키를 넣고 수집이 돌면 실제 온비드 물건으로 바뀝니다.</div>';
     buildOptions();
     restore();
@@ -457,6 +462,7 @@ function filtered() {
     }
     return true;
   });
+  if (!$('#sort').value) $('#sort').value = 'end';
   const s = $('#sort').value, big = Number.MAX_SAFE_INTEGER;
   const byLow = (a,b) => (a.lowest??big) - (b.lowest??big);
   const byEnd = (a,b) => (a.end||'9999').localeCompare(b.end||'9999');
@@ -481,7 +487,7 @@ function card(it) {
   const dl = daysLeft(it.end);
   const chips = [];
   if (it.share) chips.push('<span class="chip c-share">지분</span>');
-  if (it.smallLand) chips.push('<span class="chip c-land">소액토지</span>');
+  if (it.smallLand) chips.push('<span class="chip c-land">토지</span>');
   if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
   if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
@@ -574,7 +580,7 @@ function render() {
     <div class="stat">평균 최저가율<b>${avgR}%</b></div>
     <div class="stat">7일 내 마감<b>${soon}건</b></div>
     <div class="stat">신규<b>${list.filter(isNew).length}건</b></div>
-    <div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>`;
+    ${state.data.priceMax ? `<div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>` : ''}`;
   $('#list').innerHTML = list.length ? list.slice(0, 300).map(card).join('') + (list.length > 300 ? `<div class="empty" style="grid-column:1/-1">결과가 많아 300건까지만 보여줍니다. 조건을 좁히거나 CSV로 내려받으세요.</div>` : '')
     : `<div class="empty" style="grid-column:1/-1">${state.tab === 'fav' ? '아직 관심물건이 없습니다. 카드 오른쪽 위 ☆를 누르면 여기에 모입니다.' : '조건에 맞는 물건이 없습니다.'}</div>`;
   hookLand();
@@ -612,7 +618,7 @@ function exportCsv() {
   const head = ['구분','물건명','시도','시군구','읍면동','용도','토지㎡','토지평','건물㎡','감정가','최저입찰가','최저가율%','평당최저가','유찰','회차','입찰시작','입찰마감','기준가진입회차','진입회차시작','진입회차최저가','재산유형','기관','수의계약','물건관리번호','온비드링크'];
   const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
   const lines = rows.map(i => [
-    [i.share && '지분', i.smallLand && '소액토지'].filter(Boolean).join('/'),
+    [i.share && '지분', i.smallLand && '토지'].filter(Boolean).join('/'),
     i.name, i.sido, i.sgg, i.emd, i.useS || i.useM,
     i.landSqm ?? '', i.landSqm ? pyeong(i.landSqm).toFixed(1) : '', i.bldSqm ?? '',
     i.appraisal ?? '', i.lowest ?? (i.lowestText || ''), i.ratio ?? '', ppp(i) ? Math.round(ppp(i)) : '',
