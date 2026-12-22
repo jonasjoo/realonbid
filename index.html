@@ -515,9 +515,16 @@ function exportCsv() {
 
 document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
 $('#sido').addEventListener('change', () => { updateSgg(''); render(); });
+// 선택칸·체크박스는 바로, 입력칸(최저가·최저가율·키워드)은 입력을 멈추고 0.5초 뒤 또는 엔터 칠 때 적용
+let typingTimer = null;
 FILTER_IDS.filter(id => id !== 'sido').forEach(id => {
   const el = $('#' + id);
-  el.addEventListener(el.tagName === 'INPUT' && el.type !== 'checkbox' ? 'input' : 'change', render);
+  if (el.tagName === 'INPUT' && el.type !== 'checkbox') {
+    el.addEventListener('input', () => { clearTimeout(typingTimer); typingTimer = setTimeout(render, 500); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(typingTimer); el.blur(); render(); } });
+  } else {
+    el.addEventListener('change', render);
+  }
 });
 $('#reset').addEventListener('click', () => {
   FILTER_IDS.forEach(id => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = false; else el.value = id === 'sort' ? 'end' : id === 'minFails' ? '0' : ''; });
