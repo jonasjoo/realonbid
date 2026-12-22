@@ -155,6 +155,17 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rtable .nm{text-align:left;white-space:normal;min-width:220px;max-width:380px}
 .rtable .bar-c{display:inline-block;height:6px;border-radius:3px;background:var(--green);vertical-align:middle;margin-right:6px;opacity:.55}
 .rh{font-size:15px;margin:18px 2px 8px;color:var(--ink)}
+.favtools{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.favtools span{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+.ft-btns{display:flex;gap:6px;flex-wrap:wrap}
+.ft-btns input{border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px;min-width:0;flex:1 1 230px}
+.donelist{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin-bottom:14px}
+.done{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px}
+.done .d1{display:flex;justify-content:space-between;color:var(--sub);font-size:12px}.done .did{color:var(--mute)}
+.done .d2{font-weight:600;margin:3px 0;color:var(--ink)}.done .d3{font-size:12px;color:#3f5a1f}
+.done .d4{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;color:var(--sub);font-size:12px}
+.done .d4 b{font-size:12.5px;padding:3px 8px;border-radius:7px;color:var(--ink)}
+.res-ok{background:#d9f2e6}.res-ng{background:#eceeee}.res-f{background:#e4eefb}
 .hist{margin-top:10px;font-size:13px}.hist>span{color:var(--sub);font-size:12px}
 .hist table{width:100%;border-collapse:collapse;margin-top:5px;font-size:12.5px}
 .hist th{color:var(--mute);font-weight:600;text-align:left;padding:3px 4px;border-bottom:1px solid var(--line)}
@@ -243,6 +254,13 @@ footer b{color:var(--green-deep)}
     <div class="stats" id="stats"></div>
     <button class="btn primary" id="csv">엑셀(CSV) 내보내기</button>
   </div>
+  <section id="favbox" style="display:none">
+    <div class="favtools">
+      <div><b>입찰 기록장</b> <span>관심물건을 기록장 형식(사건번호·주소·입찰기일·감정가·최저가·최저가율·특징·결과)으로 받습니다. 특징은 메모, 결과는 목요일 오후 수집 뒤 자동으로 채워져요.</span></div>
+      <div class="ft-btns"><input id="addId" placeholder="물건관리번호로 추가 (예: 2026-15744-004)"><button class="btn" id="addBtn">추가</button><button class="btn" id="logCopy">붙여넣기용 복사</button><button class="btn primary" id="logXlsx">기록장 엑셀</button></div>
+    </div>
+    <div id="favDone"></div>
+  </section>
   <div class="grid" id="list"></div>
   <section id="results" style="display:none">
     <div class="panel">
@@ -779,7 +797,8 @@ function card(it) {
 
 function updateFavCount() {
   if (!state.data) return;
-  $('#n-fav').textContent = state.data.items.filter(i => state.favs.has(i.id)).length;
+  syncSnaps();
+  $('#n-fav').textContent = state.favs.size;
 }
 function buildUses() {
   const items = state.data.items;
@@ -880,6 +899,130 @@ function marketOf(it) {
   const r = a.length >= 3 ? { area, c: a.length, ra: median(a.map(x => x.ra)), kind } : null;
   return (mktCache[key] = r);
 }
+
+// ───────── 입찰 기록장 (관심물건) ─────────
+// 마감돼 목록에서 사라져도 기록할 수 있게 관심물건 정보를 이 기기에 따로 보관
+let favSnap = {}; try { favSnap = JSON.parse(localStorage.getItem('realgongmae-favsnap') || '{}'); } catch (e) {}
+const saveSnap = () => { try { localStorage.setItem('realgongmae-favsnap', JSON.stringify(favSnap)); } catch (e) {} };
+function snapOf(it) {
+  return { id: it.id, name: it.name, prpt: it.prpt, share: it.share, smallLand: it.smallLand, appraisal: it.appraisal, useS: it.useS || it.useM, sqms: it.sqms || null, bld: it.bldSqm || 0,
+    rounds: (it.rounds || []).map(r => ({ nsq: r.nsq, start: r.start, end: r.end, lowest: r.lowest })), at: state.data.updatedAt };
+}
+function syncSnaps() {
+  if (!state.data) return;
+  let ch = false;
+  state.data.items.forEach(it => { if (state.favs.has(it.id)) { const old = favSnap[it.id]; const n = snapOf(it);
+    // 지난 회차는 예전 기록을 유지(온비드 목록에서 빠지므로)
+    if (old) { const k = new Set(n.rounds.map(r => r.nsq + '|' + r.start)); n.rounds = old.rounds.filter(r => !k.has(r.nsq + '|' + r.start)).concat(n.rounds).sort((a, b) => (a.start || '').localeCompare(b.start || '')); }
+    favSnap[it.id] = n; ch = true; } });
+  Object.keys(favSnap).forEach(id => { if (!state.favs.has(id)) { delete favSnap[id]; ch = true; } });
+  if (ch) saveSnap();
+}
+const shiftDay = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+function addById(raw) {
+  const id = String(raw || '').trim().replace(/\s+/g, '');
+  if (!/^\d{4}-\d{4,5}-\d{3}$/.test(id)) { toast('물건관리번호 형식: 2026-15744-004'); return; }
+  const live = state.data.items.find(i => i.id === id);
+  const r = RS.data && RS.data.items.filter(x => x.id === id).sort((a, b) => b.d.localeCompare(a.d))[0];
+  state.favs.add(id); saveFavs();
+  if (live) favSnap[id] = snapOf(live);
+  else if (r) favSnap[id] = { id, name: r.nm, prpt: r.pr, appraisal: r.ap, share: r.sh, useS: r.use, bld: r.bld || 0, rounds: [{ nsq: r.nsq, start: shiftDay(r.d, -3), end: shiftDay(r.d, -1), lowest: r.lo }] };
+  else favSnap[id] = favSnap[id] || { id, name: '', rounds: [] };
+  saveSnap(); updateFavCount(); $('#addId').value = '';
+  toast(live ? '진행 중인 물건을 담았습니다 ★' : r ? '낙찰 기록에서 찾아 담았습니다' : '아직 데이터에 없는 번호예요. 수집되면 채워집니다');
+  render();
+}
+// 특징 칸: [이름] + 지분 종류·비율(자동) + 메모. 메모를 '이름 / 내용'으로 쓰면 이름을 앞에 둠
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+function niceRatio(r) {
+  const m = /^([\d.]+)\/([\d.]+)$/.exec(r || ''); if (!m) return r || '';
+  const a = +m[1], b = +m[2];
+  if (Number.isInteger(a) && Number.isInteger(b) && a && b) { const g = gcd(a, b); return `${a / g}/${b / g}`; }
+  return `${m[1]}/${m[2]}`;
+}
+function featOf(sn, memo) {
+  const u = sn.useS || '', q = sn.sqms || {};
+  const hasBld = (q.bld && q.bld.area) || sn.bld > 0 || /주택|아파트|빌라|다세대|연립|근린|상가|건물|시설|오피스텔/.test(u);
+  const kind = hasBld ? (/아파트/.test(u) ? '아파트' : '토지·건물') : /^(대지|임야|도로|구거|하천)$/.test(u) ? u : '토지';
+  const ratio = niceRatio((q.land && q.land.ratio) || (q.bld && q.bld.ratio) || '');
+  const auto = sn.share ? `${kind}지분${ratio ? ' ' + ratio : ''}` : `${kind} 단독소유`;
+  const mm = /^\s*([^\/\d,]{1,20}?)\s*\/\s*(.*)$/.exec(memo || '');
+  if (mm) return `${mm[1].trim()} ${auto}${mm[2].trim() ? ', ' + mm[2].trim() : ''}`;
+  return auto + (memo ? ', ' + memo : '');
+}
+const dotDate = s => (s || '').slice(0, 10).replace(/-/g, '.');
+const nowKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+// 한 물건의 기록 한 줄: 결과가 있으면 그 회차, 없으면 지금(또는 마지막) 회차
+function logRow(id) {
+  const sn = favSnap[id]; if (!sn) return null;
+  const live = state.data.items.find(i => i.id === id);
+  const rs = RS.data ? RS.data.items.filter(x => x.id === id).sort((a, b) => b.d.localeCompare(a.d)) : [];
+  const rounds = sn.rounds || [], now = nowKST();
+  let rd, result = '', ap = sn.appraisal, lo;
+  if (rs.length) {
+    const r = rs[0];
+    rd = rounds.filter(x => (x.end || '').slice(0, 10) < r.d).pop();
+    // 기록에 그 회차가 없으면 개찰일(목) 기준 월~수로 채움
+    if (!rd || (rd.end || '').slice(0, 10) < shiftDay(r.d, -7)) rd = { start: shiftDay(r.d, -3), end: shiftDay(r.d, -1), lowest: r.lo };
+    ap = r.ap || ap; lo = r.lo || (rd && rd.lowest);
+    const pctTxt = ap ? ` (${(r.sold / ap * 100).toFixed(2)}%, 입찰 ${r.n ?? '-'}명)` : ` (입찰 ${r.n ?? '-'}명)`;
+    result = `낙찰 ${Math.round(r.sold).toLocaleString()}원${pctTxt}`;
+  } else {
+    const cur = rounds.find(x => (x.end || '9999') >= now);
+    const past = rounds.filter(x => x.end && x.end < now);
+    rd = cur || past[past.length - 1] || rounds[0];
+    lo = rd && rd.lowest;
+    // 마감 다음날 오후 1시 수집이 지났는데 낙찰 기록이 없으면 유찰(목록에 다음 회차로 남아 있을 때) / 확인 필요
+    const last = past[past.length - 1];
+    // 진행 중(다음 회차·수의계약)이면 결과 칸은 비움. 목록에서 빠졌는데 낙찰 기록이 없으면 유찰·취소
+    if (!live && last && !cur) {
+      const after = new Date(new Date((last.end || '').replace(' ', 'T') + ':00+09:00').getTime() + 20 * 3600e3);
+      if (Date.now() > after.getTime()) result = '유찰·취소 (낙찰 기록 없음)';
+    }
+  }
+  return { id, name: (sn.name || '').trim(), date: rd ? `${dotDate(rd.start)}~${dotDate(rd.end)}` : '', ap: ap || null, lo: lo || null,
+    memo: featOf(sn, memos[id] || ''), result, sortKey: rd ? rd.start || '' : '', live: !!live };
+}
+function logRows() {
+  syncSnaps();
+  return Object.keys(favSnap).map(logRow).filter(Boolean).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+}
+function copyLog() {
+  const rows = logRows(); if (!rows.length) { toast('관심물건(★)이 없습니다'); return; }
+  const t = rows.map(r => [r.id, r.name, r.date, r.ap ?? '', r.lo ?? '', r.ap && r.lo ? (r.lo / r.ap * 100).toFixed(2) + '%' : '', r.memo.replace(/[\t\n]/g, ' '), r.result].join('\t')).join('\n');
+  const ok = () => toast(`${rows.length}줄 복사됨 → 기록장 빈 줄의 사건번호 칸(B)을 누르고 붙여넣기`);
+  try { navigator.clipboard.writeText(t).then(ok, () => prompt('아래를 복사하세요', t)); } catch (e) { prompt('아래를 복사하세요', t); }
+}
+let xlsxP = null;
+const loadXlsx = () => xlsxP || (xlsxP = new Promise((ok, no) => { const js = document.createElement('script'); js.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; js.onload = ok; js.onerror = () => { xlsxP = null; no(new Error('엑셀 프로그램을 불러오지 못했습니다')); }; document.head.appendChild(js); }));
+async function downloadLog() {
+  const rows = logRows(); if (!rows.length) { toast('관심물건(★)이 없습니다'); return; }
+  try { await loadXlsx(); } catch (e) { toast(e.message); return; }
+  const X = window.XLSX, ws = {};
+  const head = ['No.', '사건번호', '주소', '입찰기일', '감정평가액', '최저입찰가', '최저가율', '특징', '결과'];
+  head.forEach((h, c) => ws[X.utils.encode_cell({ r: 0, c })] = { t: 's', v: h });
+  rows.forEach((r, i) => {
+    const R = i + 1, n = R + 1, set = (c, cell) => ws[X.utils.encode_cell({ r: R, c })] = cell;
+    set(0, { t: 'n', v: R, f: `IF(B${n}="","",ROW()-1)` });
+    set(1, { t: 's', v: r.id }); set(2, { t: 's', v: r.name }); set(3, { t: 's', v: r.date });
+    if (r.ap != null) set(4, { t: 'n', v: r.ap, z: '#,##0"원"' });
+    if (r.lo != null) set(5, { t: 'n', v: r.lo, z: '#,##0"원"' });
+    set(6, { t: 'n', v: r.ap && r.lo ? r.lo / r.ap : 0, f: `IF(OR(E${n}="",F${n}=""),"",F${n}/E${n})`, z: '0.00%' });
+    set(7, { t: 's', v: r.memo }); set(8, { t: 's', v: r.result });
+  });
+  ws['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: 8 } });
+  ws['!cols'] = [5, 20, 48, 22, 15, 15, 10, 58, 44].map(w => ({ wch: w }));
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Sheet1');
+  X.writeFile(wb, `입찰기록장_${nowKST().slice(0, 10)}.xlsx`, { cellStyles: true });
+}
+// 마감돼 목록에서 사라진 관심물건(결과 포함)
+function renderFavDone() {
+  const done = logRows().filter(r => !r.live);
+  $('#favDone').innerHTML = done.length ? `<h3 class="rh">마감된 관심물건 <span>(${done.length}건)</span></h3><div class="donelist">`
+    + done.map(r => `<div class="done"><div class="d1"><span>${esc(r.date || '입찰기일 미확인')}</span><span class="did">${esc(r.id)}</span></div>`
+      + `<div class="d2">${esc(r.name || '(아직 데이터 없음)')}</div>${r.memo ? `<div class="d3">✎ ${esc(r.memo)}</div>` : ''}`
+      + `<div class="d4"><span>감정 ${r.ap ? won(r.ap) : '-'} · 최저 ${r.lo ? won(r.lo) : '-'}</span><b class="${/낙찰/.test(r.result) ? 'res-ok' : /유찰/.test(r.result) ? 'res-f' : 'res-ng'}">${esc(r.result || '결과 기다리는 중')}</b></div></div>`).join('') + '</div>' : '';
+}
 function render() {
   if (!state.data) return;
   const isR = state.tab === 'result';
@@ -887,7 +1030,10 @@ function render() {
   document.querySelector('main > .bar').style.display = isR ? 'none' : '';
   $('#list').style.display = isR ? 'none' : '';
   $('#results').style.display = isR ? '' : 'none';
+  if (isR) $('#favbox').style.display = 'none';
   if (isR) { renderResults(); save(); return; }
+  $('#favbox').style.display = state.tab === 'fav' ? '' : 'none';
+  if (state.tab === 'fav') renderFavDone();
   updateUseChips();
   const list = filtered();
   state.view = list;
@@ -901,7 +1047,7 @@ function render() {
     <div class="stat">신규<b>${list.filter(isNew).length}건</b></div>
     ${state.data.priceMax ? `<div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>` : ''}`;
   $('#list').innerHTML = list.length ? list.slice(0, 300).map(card).join('') + (list.length > 300 ? `<div class="empty" style="grid-column:1/-1">결과가 많아 300건까지만 보여줍니다. 조건을 좁히거나 CSV로 내려받으세요.</div>` : '')
-    : `<div class="empty" style="grid-column:1/-1">${state.tab === 'fav' ? '아직 관심물건이 없습니다. 카드 오른쪽 위 ☆를 누르면 여기에 모입니다.' : '조건에 맞는 물건이 없습니다.'}</div>`;
+    : `<div class="empty" style="grid-column:1/-1">${state.tab === 'fav' ? (state.favs.size ? '진행 중인 관심물건이 없습니다. 마감된 물건은 위 표에서 볼 수 있어요.' : '아직 관심물건이 없습니다. 카드 오른쪽 위 ☆를 누르면 여기에 모입니다.') : '조건에 맞는 물건이 없습니다.'}</div>`;
   hookLand();
   save();
 }
@@ -1056,6 +1202,10 @@ $('#gear').addEventListener('click', () => {
   render();
 });
 $('#csv').addEventListener('click', exportCsv);
+$('#logCopy').addEventListener('click', copyLog);
+$('#logXlsx').addEventListener('click', downloadLog);
+$('#addBtn').addEventListener('click', () => addById($('#addId').value));
+$('#addId').addEventListener('keydown', e => { if (e.key === 'Enter') addById($('#addId').value); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.lb,.satbox').forEach(x => x.classList.remove('open')); } });
 load().then(loadResults);
 </script>
