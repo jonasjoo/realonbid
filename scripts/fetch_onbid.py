@@ -28,6 +28,9 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 BASE_URL = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2"
+DETAIL_URL = "https://apis.data.go.kr/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2"
+DETAIL_MAX = int(os.environ.get("DETAIL_MAX") or 400)  # 한 번 수집에 상세 조회 최대 건수 (하루 한도 1,000회)
+DETAIL_TTL_DAYS = 30
 # 재산유형: 압류재산, 기타일반재산, 공유재산, 국유재산, 수탁재산
 PRPT_CODES = "0007,0005,0002,0010,0008"
 PAGE_SIZE = 1000
@@ -37,6 +40,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
 ITEMS_PATH = os.path.join(DATA_DIR, "items.json")
 SEEN_PATH = os.path.join(DATA_DIR, "seen.json")
+DETAILS_PATH = os.path.join(DATA_DIR, "details.json")
 
 ONBID_DETAIL = (
     "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do"
@@ -48,10 +52,10 @@ class ApiError(Exception):
 
 
 # ---------------------------------------------------------------- API 호출
-def call_api(key, params, retries=5):
+def call_api(key, params, retries=5, base=BASE_URL):
     q = dict(params)
     q["serviceKey"] = key
-    url = BASE_URL + "?" + urllib.parse.urlencode(q)
+    url = base + "?" + urllib.parse.urlencode(q)
     last = None
     for attempt in range(retries):
         try:
@@ -290,6 +294,88 @@ def build_items(raw_items, price_max, days_ahead, now):
     return result
 
 
+AREA_RE = re.compile(r"([\d,]+(?:\.\d+)?)\s*(?:㎡|m²|m2|평방미터)")
+TOTAL_RE = re.compile(r"총\s*면적\s*([\d,]+(?:\.\d+)?)")
+FRAC_KO = re.compile(r"(\d+(?:\.\d+)?)\s*분의\s*(\d+(?:\.\d+)?)")
+FRAC_SL = re.compile(r"(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)")
+
+
+def _num(x):
+    try:
+        return float(str(x).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def _fmt(x):
+    return str(int(x)) if x is not None and float(x).is_integer() else (f"{x:g}" if x is not None else "")
+
+
+def parse_sqms(rows):
+    """면적상세 목록 -> {'land': {...}, 'bld': {...}}  (area 지분/해당면적, total 전체, ratio '1/3')"""
+    out = {}
+    for r in rows or []:
+        kind = "bld" if str(r.get("clandCont", "")).startswith("건물") else "land"
+        m = AREA_RE.search(str(r.get("sqmsCont") or ""))
+        area = _num(m.group(1)) if m else _num(r.get("sqmsCont"))
+        dtl = str(r.get("dtlCltrNm") or "") + " " + str(r.get("pursAlcCont") or "")
+        tot = TOTAL_RE.search(dtl)
+        total = _num(tot.group(1)) if tot else None
+        ratio = None
+        fk = FRAC_KO.search(dtl)
+        if fk:
+            ratio = f"{_fmt(_num(fk.group(2)))}/{_fmt(_num(fk.group(1)))}"   # 3분의1 -> 1/3
+        else:
+            fs = FRAC_SL.search(dtl)
+            if fs:
+                ratio = f"{_fmt(_num(fs.group(1)))}/{_fmt(_num(fs.group(2)))}"
+        cur = out.setdefault(kind, {"area": 0.0, "total": 0.0, "ratio": None, "note": None})
+        cur["area"] += area or 0
+        if total:
+            cur["total"] += total
+        if ratio and not cur["ratio"]:
+            cur["ratio"] = ratio
+        if dtl.strip() and not cur["note"]:
+            cur["note"] = dtl.strip()[:60]
+    for v in out.values():
+        v["area"] = round(v["area"], 4) or None
+        v["total"] = round(v["total"], 4) or None
+    return out
+
+
+def fetch_details(key, items, cache, now):
+    """상세(면적상세, PNU, 유의사항)를 새 물건 위주로 받아 cache 에 저장. 호출 수 반환."""
+    today = now.strftime("%Y-%m-%d")
+    stale = (now - timedelta(days=DETAIL_TTL_DAYS)).strftime("%Y-%m-%d")
+    todo = [it for it in items if cache.get(it["id"], {}).get("at", "") < stale]
+    todo.sort(key=lambda it: (not it["share"], it["end"] or "9999"))  # 지분물건, 마감 빠른 것 먼저
+    calls = 0
+    for it in todo[:DETAIL_MAX]:
+        try:
+            rows, _ = call_api(key, {"pageNo": 1, "numOfRows": 10, "resultType": "json", "cltrMngNo": it["id"]}, retries=3, base=DETAIL_URL)
+        except ApiError as e:
+            print(f"  상세 실패 {it['id']}: {e}")
+            calls += 1
+            continue
+        calls += 1
+        if not rows:
+            cache[it["id"]] = {"at": today}
+            continue
+        r = rows[0]
+        cache[it["id"]] = {
+            "at": today,
+            "pnu": r.get("ltnoPnu") or None,
+            "sqms": parse_sqms(r.get("sqmsList")),
+            "farm": "농지취득자격증명" in str(r.get("purrQlfcCont") or ""),
+            "evict": r.get("evcRsbyTrgtCont") or None,
+            "caution": (r.get("pytnMtrsCont") or "").strip()[:600] or None,
+        }
+        time.sleep(0.15)
+    left = max(0, len(todo) - DETAIL_MAX)
+    print(f"  상세 조회 {calls}건 (남은 대상 {left}건은 다음 수집 때)")
+    return calls
+
+
 def load_json(path, default):
     try:
         with open(path, encoding="utf-8") as f:
@@ -320,6 +406,19 @@ def main():
 
     items = build_items(raw, price_max, days_ahead, now)
 
+    print("[상세] 면적상세·지번 조회")
+    details = load_json(DETAILS_PATH, {})
+    calls += fetch_details(key, items, details, now)
+    live_ids = {it["id"] for it in items}
+    details = {k: v for k, v in details.items() if k in live_ids}
+    for it in items:
+        d = details.get(it["id"]) or {}
+        it["pnu"] = d.get("pnu")
+        it["sqms"] = d.get("sqms")
+        it["farm"] = d.get("farm", False)
+        it["evict"] = d.get("evict")
+        it["caution"] = d.get("caution")
+
     # 처음 본 날짜 기록 -> 화면에서 '신규' 표시
     first_run = not os.path.exists(SEEN_PATH)
     seen = load_json(SEEN_PATH, {})
@@ -349,6 +448,8 @@ def main():
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
     with open(SEEN_PATH, "w", encoding="utf-8") as f:
         json.dump(seen, f, ensure_ascii=False, separators=(",", ":"))
+    with open(DETAILS_PATH, "w", encoding="utf-8") as f:
+        json.dump(details, f, ensure_ascii=False, separators=(",", ":"))
     n_share = sum(1 for i in items if i["share"])
     n_land = sum(1 for i in items if i["smallLand"])
     n_reach = sum(1 for i in items if i["reach"])
