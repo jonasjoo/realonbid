@@ -177,7 +177,7 @@ footer b{color:var(--green-deep)}
     </div>
     <div class="uses" id="uses"></div>
     <div class="checks">
-      <label><input type="checkbox" id="onlyNow"> 지금 회차가 기준 이하인 것만</label>
+      <label><input type="checkbox" id="onlyNow"> 지금 회차부터 상한 이하인 것만</label>
       <label><input type="checkbox" id="onlyNew"> 신규(7일 이내)만</label>
       <label><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
       <label><input type="checkbox" id="hidePvct"> 수의계약 빼기</label>
@@ -238,6 +238,14 @@ const ratioColor = r => r == null ? 'var(--mute)' : r <= 50 ? 'var(--red)' : r <
 const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.firstSeen + 'T00:00:00+09:00'); return (Date.now() - d) / 864e5 <= 7; };
 const nowS = () => { const d = new Date(Date.now() + 9*3600e3); return d.toISOString().slice(0,16).replace('T',' '); };
 const windowRounds = it => { const n = nowS(), lim = (state.data.rangeEnd || '9999') + ' 23:59'; return (it.rounds || []).filter(r => r.end && r.end >= n && r.start && r.start <= lim); };
+// 최저가 상한을 직접 넣었으면 그 금액 기준으로, 아니면 수집 기준으로 '언제 내려오는지' 계산
+const reachOf = it => {
+  const cap = parseFloat(($('#maxPrice') || {}).value) * 1e4 || 0;
+  if (!cap) return it.reach ? { ...it.reach, cap: state.data.priceMax } : null;
+  if (it.lowest != null && it.lowest <= cap) return null;
+  const r = windowRounds(it).find(r => r.lowest != null && r.lowest <= cap);
+  return r ? { nsq: r.nsq, start: r.start, lowest: r.lowest, cap } : null;
+};
 // 압류재산은 캠코 주간 공매 번호(연도별), 그 외는 물건별 회차
 const nsqLabel = (nsq, start, it) => nsq == null || nsq === '' ? '-' : (it && it.prpt !== '압류재산') ? nsq + '회차' : (start ? start.slice(2,4) + '년 ' : '') + nsq + '회';
 const py = sqm => (sqm * 0.3025).toFixed(1);
@@ -438,7 +446,6 @@ async function load() {
     // 수집 가격 기준이 없으면 '기준가 진입' 관련 기능 숨김
     if (!data.priceMax) {
       const o = document.querySelector('#sort option[value="reach"]'); if (o) o.remove();
-      const c = $('#onlyNow'); if (c) { c.checked = false; c.closest('label').style.display = 'none'; }
     }
     if (data.sample) $('#msg').innerHTML = '<div class="sample">지금 보이는 목록은 화면 확인용 <b>샘플 데이터</b>입니다. 인증키를 넣고 수집이 돌면 실제 온비드 물건으로 바뀝니다.</div>';
     buildOptions();
@@ -484,6 +491,7 @@ function updateSgg(keep) {
 function filtered() {
   const sd = $('#sido').value, sg = $('#sgg').value;
   const maxP = parseFloat($('#maxPrice').value) * 1e4 || null;
+  { const lb = $('#onlyNow').closest('label'); const show = !!(state.data.priceMax || maxP); lb.style.display = show ? '' : 'none'; if (!show) $('#onlyNow').checked = false; }
   const maxR = parseFloat($('#maxRatio').value) || null;
   const minF = +$('#minFails').value || 0;
   const dl = +$('#deadline').value || null;
@@ -494,7 +502,7 @@ function filtered() {
     if (sg && it.sgg !== sg) return false;
     if (state.uses.size && !state.uses.has(useOf(it))) return false;
     if (maxP && !windowRounds(it).some(r => r.lowest != null && r.lowest <= maxP)) return false;
-    if ($('#onlyNow').checked && it.reach) return false;
+    if ($('#onlyNow').checked && reachOf(it)) return false;
     if (maxR && !(it.ratio != null && it.ratio <= maxR)) return false;
     if (minF && it.fails < minF) return false;
     if (dl) { const d = daysLeft(it.end); if (d == null || d < 0 || d > dl) return false; }
@@ -539,10 +547,11 @@ function card(it) {
   if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
   if (it.farm) chips.push('<span class="chip c-farm" title="농지취득자격증명이 있어야 소유권 이전 가능">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
-  if (it.reach) chips.push(`<span class="chip c-reach">${esc(nsqLabel(it.reach.nsq, it.reach.start, it))}부터 ${won(state.data.priceMax)} 이하</span>`);
+  const rc = reachOf(it);
+  if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
   const p = ppp(it);
-  const reachLine = it.reach ? `<div class="reachline"><b>${esc(nsqLabel(it.reach.nsq, it.reach.start, it))} (${esc((it.reach.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(it.reach.lowest)}</b>으로 내려옵니다 · 지금 회차는 ${won(it.lowest)}</div>` : '';
-  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (it.reach && r.nsq === it.reach.nsq && r.start === it.reach.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
+  const reachLine = rc ? `<div class="reachline"><b>${esc(nsqLabel(rc.nsq, rc.start, it))} (${esc((rc.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(rc.lowest)}</b>으로 내려옵니다 · 지금 회차는 ${won(it.lowest)}</div>` : '';
+  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (rc && r.nsq === rc.nsq && r.start === rc.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
   return `<article class="card ${fav ? 'fav' : ''}">
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
     <div class="head ${it.thumb ? '' : 'nothumb'}">
