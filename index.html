@@ -407,7 +407,7 @@ function card(it) {
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표</button>
       <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰·지적편집도 보기">지도</a>
-      ${eumLink(it.pnu) ? `<a class="btn sm" href="${esc(eumLink(it.pnu))}" target="_blank" rel="noopener" title="토지이음에서 이 지번의 토지이용계획 보기">토지이음</a>` : ''}
+      <button class="btn sm" data-eum="${esc(addrOf(it))}" title="지번 주소를 복사하고 토지이음을 엽니다">토지이음</button>
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
     </div>
   </article>`;
@@ -551,6 +551,16 @@ $('#list').addEventListener('click', e => {
     img.referrerPolicy = 'no-referrer';
     img.src = thumb.replace(/([?&])downloadImageKind=THNL_NM&?/, '$1').replace(/[?&]$/, '');
     lb.classList.add('open');
+    return;
+  }
+  const u = e.target.closest('[data-eum]');
+  if (u) {
+    const addr = u.dataset.eum;
+    const go = () => window.open('https://www.eum.go.kr/web/am/amMain.jsp', '_blank', 'noopener');
+    try {
+      navigator.clipboard.writeText(addr).then(() => { toast('주소 복사됨: ' + addr + ' → 토지이음 검색창에 붙여넣기'); go(); },
+        () => { prompt('아래 주소를 복사해서 토지이음에 붙여넣으세요', addr); go(); });
+    } catch (err) { prompt('아래 주소를 복사해서 토지이음에 붙여넣으세요', addr); go(); }
     return;
   }
   const c = e.target.closest('[data-copy]');
