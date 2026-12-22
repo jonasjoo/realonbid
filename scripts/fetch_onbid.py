@@ -288,6 +288,8 @@ def build_items(raw_items, price_max, days_ahead, now, prev_rounds=None):
                     sum(1 for rd in rounds[:cur_idx] if rd["end"] and rd["end"] < now_s),
                     # 압류재산이 아니면 회차 번호가 물건별 순번이라 '2회차 = 최소 1번 유찰'
                     0 if base.get("prptDivNm") == "압류재산" else max(0, (to_int(cur["nsq"]) or 1) - 1),
+                    # 압류재산은 감정가의 10%씩 내려가므로 최저가율로 유찰 횟수 추정
+                    (round((1 - lowest / appraisal) * 10) if (base.get("prptDivNm") == "압류재산" and lowest and appraisal and lowest <= appraisal) else 0),
                 ),
                 "start": cur["start"],
                 "end": cur["end"],

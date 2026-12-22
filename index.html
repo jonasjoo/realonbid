@@ -421,6 +421,13 @@ async function load() {
       data = await r.json();
     }
     state.data = data;
+    // 압류재산: 감정가에서 10%씩 내려가므로 '최저가율'로 유찰 횟수를 거꾸로 계산 (온비드 값이 초기화된 경우 보완)
+    data.items.forEach(it => {
+      if (it.prpt === '압류재산' && it.ratio != null && it.ratio <= 100) {
+        const est = Math.round((100 - it.ratio) / 10);
+        if (est > (it.fails || 0)) it.fails = est;
+      }
+    });
     $('#updated').innerHTML = `최근 수집 <b>${esc(data.updatedAt)}</b><br>${data.priceMax ? `최저가 <b>${won(data.priceMax)}원 이하</b> · ` : ''}입찰 <b>${esc((data.updatedAt||'').slice(5,10))} ~ ${esc((data.rangeEnd||'').slice(5))}</b>`;
     // 수집 가격 기준이 없으면 '기준가 진입' 관련 기능 숨김
     if (!data.priceMax) {
