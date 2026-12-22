@@ -1,0 +1,11 @@
+name: probe-result
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -u scripts/probe_result.py
+        env:
+          ONBID_API_KEY: ${{ secrets.ONBID_API_KEY }}
