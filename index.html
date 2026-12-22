@@ -73,6 +73,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .star:hover{color:#e0b400}
 .tab .n.favn{color:#c9a400}
 .actions .btn.sm{flex:0 0 auto;padding:7px 9px}
+.actions .btn.sm.on{background:var(--green-soft);border-color:var(--green);color:var(--green-deep);font-weight:600}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2d28;color:#fff;font-size:13.5px;padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:.94}
 .card:hover{box-shadow:0 4px 18px rgba(47,158,110,.12)}
@@ -569,7 +570,7 @@ function card(it) {
     </div>
     <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
-      <button class="btn sm" data-toggle="${esc(it.id)}">회차표</button>
+      <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
       <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰·지적편집도 보기">지도</a>
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
     </div>
@@ -736,7 +737,9 @@ $('#list').addEventListener('click', e => {
   const b = e.target.closest('[data-toggle]'); if (!b) return;
   const box = document.getElementById('r-' + b.dataset.toggle);
   box.classList.toggle('open');
-  b.textContent = box.classList.contains('open') ? '닫기' : '회차표';
+  const open = box.classList.contains('open');
+  b.textContent = open ? '회차표 ▲' : '회차표 ▼';
+  b.classList.toggle('on', open);
 });
 $('#uses').addEventListener('click', e => {
   const chip = e.target.closest('.uchip'), gl = e.target.closest('.gl[data-group]');
