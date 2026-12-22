@@ -300,27 +300,39 @@ async function fetchLand(pnu) {
   for (const p of tries) { const L = await fetchLandOne(key, p); if (!L.none) return L; last = L; }
   return last;
 }
+// 브이월드 2D 데이터 API: 연속지적도(지목·공시지가·위치) → 그 위치의 용도지역
+const VW_DATA = 'https://api.vworld.kr/req/data?';
+async function vwData(key, params) {
+  await new Promise(r => setTimeout(r, 200));
+  return jsonp(VW_DATA + new URLSearchParams(Object.assign({ service: 'data', request: 'GetFeature', key, domain: location.origin, format: 'json', crs: 'EPSG:4326', size: '1', page: '1' }, params)), 10000);
+}
+const vwFeatures = d => (d && d.response && d.response.result && d.response.result.featureCollection && d.response.result.featureCollection.features) || [];
+function firstPoint(geom) {
+  let c = geom && geom.coordinates;
+  while (Array.isArray(c) && Array.isArray(c[0])) c = c[0];
+  return Array.isArray(c) && c.length >= 2 ? c : null;
+}
 async function fetchLandOne(key, pnu) {
-  const y = new Date().getFullYear();
-  let lastMsg = '';
-  for (const yr of [y - 1, y, y - 2]) {
-    const q = { key, domain: location.origin, pnu, format: 'json', numOfRows: '1', pageNo: '1' };
-    if (yr) q.stdrYear = String(yr);
-    await new Promise(r => setTimeout(r, 250));
-    let d;
-    try { d = await jsonp('https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams(q)); }
-    catch (err) { lastMsg = `${pnu.slice(0, 2)}코드 ${yr || ''} 요청 실패(${err.message === 'timeout' ? '응답 없음' : '오류 응답'})`; continue; }
-    try { console.log('[브이월드 응답]', yr, JSON.stringify(d).slice(0, 600)); } catch (e) {}
-    const rows = findRows(d);
-    lastMsg = vwMsg(d) || lastMsg;
-    if (rows && rows.length) {
-      const r = rows[0];
-      return { zone: [r.prposArea1Nm, r.prposArea2Nm].filter(v => v && v !== '지정되지않음').join(', '),
-        jimok: r.lndcgrCodeNm, use: r.ladUseSittnNm, height: r.tpgrphHgCodeNm, shape: r.tpgrphFrmCodeNm,
-        road: r.roadSideCodeNm, price: +r.pblntfPclnd || null, year: r.stdrYear || yr, at: Date.now() };
+  let d;
+  try { d = await vwData(key, { data: 'LP_PA_CBND_BUBUN', attrFilter: 'pnu:=:' + pnu, geometry: 'true', attribute: 'true' }); }
+  catch (err) { return { none: true, msg: `${pnu.slice(0, 2)}코드 지적도 요청 실패(${err.message === 'timeout' ? '응답 없음' : '오류 응답'})`, at: Date.now() }; }
+  try { console.log('[브이월드 지적도]', JSON.stringify(d).slice(0, 500)); } catch (e) {}
+  const f = vwFeatures(d)[0];
+  if (!f) return { none: true, msg: vwMsg(d) || (d && d.response && d.response.status) || '', at: Date.now() };
+  const pr = f.properties || {};
+  const jm = String(pr.jibun || '').trim().split(/\s+/).pop();      // "29-9 임" → 임
+  const L = { jimok: /^\D+$/.test(jm) ? jm : '', price: +pr.jiga || null, year: pr.gosi_year || '', zone: '', at: Date.now() };
+  const pt = firstPoint(f.geometry);
+  if (pt) {
+    for (const layer of ['LT_C_UQ111', 'LT_C_UQ112', 'LT_C_UQ113', 'LT_C_UQ114']) {
+      try {
+        const z = await vwData(key, { data: layer, geomFilter: `POINT(${pt[0]} ${pt[1]})`, geometry: 'false', attribute: 'true' });
+        const zf = vwFeatures(z)[0];
+        if (zf) { const zp = zf.properties || {}; L.zone = zp.uname || zp.dgm_nm || zp.prpos_area_nm || Object.values(zp).find(v => typeof v === 'string' && /지역$/.test(v)) || ''; if (L.zone) break; }
+      } catch (e) {}
     }
   }
-  return { none: true, msg: lastMsg, at: Date.now() };
+  return L;
 }
 // 응답 안의 오류·안내 문구 찾기 (키 오류, 도메인 불일치 등)
 function vwMsg(o) {
