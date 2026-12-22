@@ -43,6 +43,10 @@ DATA_DIR = os.path.join(ROOT, "data")
 ITEMS_PATH = os.path.join(DATA_DIR, "items.json")
 SEEN_PATH = os.path.join(DATA_DIR, "seen.json")
 DETAILS_PATH = os.path.join(DATA_DIR, "details.json")
+RESULTS_PATH = os.path.join(DATA_DIR, "results.json")
+RESULT_URL = "https://apis.data.go.kr/B010003/OnbidCltrBidRsltListSrvc2/getCltrBidRsltList2"
+RESULT_KEEP_DAYS = 365      # 낙찰 결과는 1년치 보관
+RESULT_FIRST_DAYS = 92      # 처음에는 최근 3개월을 받아 옴
 
 ONBID_DETAIL = (
     "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do"
@@ -429,6 +433,67 @@ def load_json(path, default):
         return default
 
 
+def _num(v):
+    try:
+        return float(str(v).replace(",", "")) if v not in (None, "") else None
+    except ValueError:
+        return None
+
+
+def fetch_results(key, now):
+    """최근 개찰된 매각 낙찰 결과(지분 전체 + 토지)를 data/results.json 에 쌓는다."""
+    old = load_json(RESULTS_PATH, {})
+    rows = {r["id"] + "|" + r["d"]: r for r in old.get("items", [])}
+    days = 10 if rows else RESULT_FIRST_DAYS
+    start = (now - timedelta(days=days)).strftime("%Y%m%d")
+    end = (now - timedelta(days=1)).strftime("%Y%m%d")   # 종료일은 오늘 이전만 가능
+    calls = 0
+    for label, extra in (("지분", {"alcYn": "Y"}), ("토지", {"cltrUsgMclsCtgrId": "10100"})):
+        page = 1
+        while True:
+            params = {"pageNo": page, "numOfRows": 100, "resultType": "json", "cltrTypeCd": "0001",
+                      "prptDivCd": PRPT_CODES, "dspsMthodCd": "0001", "pbctStatCd": "0010",
+                      "opbdDtStart": start, "opbdDtEnd": end}
+            params.update(extra)
+            got, total = call_api(key, params, retries=3, base=RESULT_URL, timeout=40)
+            calls += 1
+            for x in got:
+                nm = str(x.get("onbidCltrNm") or "").strip()
+                d = str(x.get("cltrOpbdDt") or "")
+                if not x.get("cltrMngNo") or len(d) < 8:
+                    continue
+                ap, lo, sold = _num(x.get("apslEvlAmt")), _num(x.get("lowstBidPrcIndctCont")), _num(x.get("scfbAmt"))
+                toks = nm.split()
+                day = f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+                k = x["cltrMngNo"] + "|" + day
+                prev = rows.get(k, {})
+                new = {
+                    "id": x["cltrMngNo"], "d": day, "nm": nm,
+                    "sd": toks[0] if toks else "", "sg": toks[1] if len(toks) > 1 else "",
+                    "use": x.get("cltrUsgSclsCtgrNm") or x.get("cltrUsgMclsCtgrNm") or "",
+                    "land": _num(x.get("landSqms")), "bld": _num(x.get("bldSqms")),
+                    "nsq": x.get("pbctNsq"), "pr": x.get("prptDivNm") or "",
+                    "ap": ap, "lo": lo, "sold": sold,
+                    "ra": round(sold / ap * 100, 1) if sold and ap else None,
+                    "rl": round(sold / lo * 100, 1) if sold and lo else _num(x.get("lowstBidCtrsScfbPrcRto")),
+                    "n": x.get("vldBddrNope"),
+                    "sh": bool(prev.get("sh")) or label == "지분" or "지분" in nm,
+                    "ld": bool(prev.get("ld")) or label == "토지",
+                }
+                # 두 조회(지분·토지)에 같은 물건이 나오면 빈 값은 앞에서 받은 값으로 채움
+                rows[k] = {f: (v if v not in (None, "") else prev.get(f)) for f, v in new.items()}
+            if page * 100 >= (total or 0) or not got:
+                break
+            page += 1
+        print(f"  낙찰결과 {label}: {total}건", flush=True)
+    cutoff = (now - timedelta(days=RESULT_KEEP_DAYS)).strftime("%Y-%m-%d")
+    items = sorted((r for r in rows.values() if r["d"] >= cutoff), key=lambda r: r["d"], reverse=True)
+    with open(RESULTS_PATH, "w", encoding="utf-8") as f:
+        json.dump({"updatedAt": now.strftime("%Y-%m-%d %H:%M"), "items": items}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"  낙찰결과 저장 {len(items)}건", flush=True)
+    return calls
+
+
 def main():
     key = os.environ.get("ONBID_API_KEY", "").strip()
     if not key:
@@ -497,6 +562,12 @@ def main():
         json.dump(seen, f, ensure_ascii=False, separators=(",", ":"))
     with open(DETAILS_PATH, "w", encoding="utf-8") as f:
         json.dump(details, f, ensure_ascii=False, separators=(",", ":"))
+    # 낙찰 결과: 실패해도 물건 목록은 그대로 저장
+    print("[결과] 최근 낙찰 결과 수집")
+    try:
+        calls += fetch_results(key, now)
+    except Exception as e:
+        print(f"  낙찰결과 수집 실패(다음 수집 때 다시 시도): {e}", flush=True)
     n_share = sum(1 for i in items if i["share"])
     n_land = sum(1 for i in items if i["smallLand"])
     n_reach = sum(1 for i in items if i["reach"])
