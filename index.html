@@ -376,7 +376,9 @@ function landHtml(L, el) {
   if (!L) return '토지정보 없음';
   if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
   const road = L.road ? (/맹지/.test(L.road) ? `<span class="bad">${esc(L.road)}</span>` : esc(L.road)) : '';
-  const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), L.height && esc(L.height), road,
+  // 지형: 평지는 생략, 급경사·고지는 빨간색 강조
+  const h = L.height && !/평지/.test(L.height) ? (/급경사|고지/.test(L.height) ? `<span class="bad">${esc(L.height)}</span>` : esc(L.height)) : '';
+  const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), h, road,
     L.price && `공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡`].filter(Boolean);
   let html = parts.join(' · ');
   // 공시지가 × (지분)면적 → 최저가와 비교
