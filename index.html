@@ -340,7 +340,7 @@ footer b{color:var(--green-deep)}
         <div class="f"><label>시·도</label><select id="rSido"><option value="">전체</option></select></div>
         <div class="f"><label>시·군·구</label><select id="rSgg"><option value="">전체</option></select></div>
         <div class="f"><label>기간 (개찰일)</label><select id="rPeriod"><option value="31">최근 1개월</option><option value="92" selected>최근 3개월</option><option value="183">최근 6개월</option><option value="366">최근 1년</option></select></div>
-        <div class="f"><label>키워드</label><input id="rQ" type="search" placeholder="예: 2026-19820-003, 도곡리"></div>
+        <div class="f" style="grid-column:span 2"><label>키워드</label><input id="rQ" type="search" placeholder="예: 2026-19820-003, 도곡리"></div>
       </div>
       <div class="rnote">낙찰가율은 가운데값(중앙값)입니다. 한두 건이 튀어도 덜 흔들려요. 온비드 매각 물건 중 <b>낙찰</b>된 것만 모았습니다.</div>
     </div>
@@ -880,7 +880,8 @@ const reachDate = it => it.reach ? it.reach.start : it.start;
 const ppp = it => {
   const q = it.sqms || {};
   const a = (isUnit(it) || saleKind(it) === 'bld') ? shareArea(q.bld, it.bldSqm) : (shareArea(q.land, it.landSqm) || shareArea(q.bld, it.bldSqm));
-  const v = (it.lowest && a) ? it.lowest / pyeong(a) : null;
+  // 일괄입찰은 가격이 여러 물건 합계라 이 물건 면적으로 나누면 틀림
+  const v = (it.lowest && a && !it.batch) ? it.lowest / pyeong(a) : null;
   // 평당 7억이 넘으면 여러 필지 중 일부 면적만 들어온 경우라 계산하지 않음
   return v && v > 7e8 ? null : v;
 };
@@ -1057,7 +1058,7 @@ function tradeHtml(it) {
     });
     return `<div class="mkt">${head}<div class="mk4">${segs.join('<span class="tsep"> · </span>')}${sameYm ? ` <span class="tseg">(${esc(rs[0].ym)})</span>` : ''}</div></div>`;
   }
-  const x = t.mine && !t.ref && t.mine <= 7e8 ? t.mine / t.med : null;
+  const x = t.mine && !t.ref && !it.batch && t.mine <= 7e8 ? t.mine / t.med : null;
   const cls = x == null ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
   const tip = (t.recent || []).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${won(r.amt * 1e4)} (${r.a}㎡${r.s ? '·지분' : ''})`).join('\n');
   return `<div class="mkt" title="최근 거래\n${esc(tip)}">${head}`
@@ -1150,11 +1151,11 @@ function card(it) {
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
-    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}>토지정보 불러오는 중…</div>` : ''}
+    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.batch ? '' : (it.lowest || '')}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}>토지정보 불러오는 중…</div>` : ''}
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
-      <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b></div>
+      <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b>${it.batch ? ' <span class="area-sub" title="여러 물건을 한 번에 입찰하는 일괄입찰이라 가격이 합계입니다">(일괄)</span>' : ''}</div>
       <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${esc((it.start||'미정').slice(0,10))} ~ ${esc((it.end||'미정').slice(0,10))}` : `입찰 <b>${esc(it.start || '미정')} ~ ${esc(it.end || '미정')}</b>`}</div>
       <div style="grid-column:span 2">${esc(it.prpt)} · ${esc(it.org)}</div>
       <div class="mng" style="grid-column:span 2">물건관리번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span></div>
