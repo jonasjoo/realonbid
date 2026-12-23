@@ -794,7 +794,7 @@ function exproOf(L) {
   const u = (L && L.uses) || [];
   // 땅이 시설·사업구역 안에 '포함'되거나 '저촉'된 것만 (접합·접함 = 옆에 붙기만 한 것, 표시 없는 것은 뺌)
   // 국립·도립·군립공원과 공원○○지구(자연공원법 지정 구역), 철도보호지구 같은 '보호지구'는 땅을 사들이는 게 아니라 빼고
-  const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || EXPRO_FAC.test(x.n)) && /포함|저촉/.test(x.c) && !/지역$|지구단위|국립공원|도립공원|군립공원|^공원.+지구|보호지구/.test(x.n));
+  const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || EXPRO_FAC.test(x.n)) && /포함|저촉/.test(x.c) && !/지역$|지구단위|국립공원|도립공원|군립공원|^공원.+지구|보호지구|공원구역|보전구역|보호구역/.test(x.n));
   const seen = new Set(); return hit.filter(x => !seen.has(x.n) && seen.add(x.n));
 }
 // ───── 도시계획시설 자세히: 필지에 걸린 시설의 집행 여부·결정 연도 (브이월드 도시계획 레이어) ─────
