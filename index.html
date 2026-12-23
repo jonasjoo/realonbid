@@ -199,6 +199,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rtable tr.click{cursor:pointer}.rtable tr.click:hover td{background:#f6fbf8}
 .rtable .nm{text-align:left;white-space:normal;min-width:220px;max-width:380px}
 .rtable .rm{display:none}
+.more{text-align:center;padding:10px 0 4px}.more .btn{padding:10px 18px}.more .mute{color:var(--mute);font-size:13px}
 @media (max-width:560px){
   .rlist th,.rlist td{display:none}
   .rlist td.nm{display:table-cell;min-width:0;max-width:none;padding:10px 12px}
@@ -1231,6 +1232,7 @@ async function loadResults() {
     // 물건명이 시·도로 시작하지 않는 경우(예: '고양 일산테크노밸리…', '경북 …') 시·도 이름 바로잡기
     const SIDO_FIX = { 경북: '경상북도', 경남: '경상남도', 충북: '충청북도', 충남: '충청남도', 전북: '전북특별자치도', 전남: '전라남도', 강원: '강원특별자치도', 제주: '제주특별자치도',
       고양: '경기도', 시흥: '경기도', 가평달전: '경기도', 진주: '경상남도', 내일동: '경상남도', 청양군: '충청남도', 서천군: '충청남도', 새만금: '전북특별자치도' };
+    RS.data.items = RS.data.items.filter(x => !(x.ra > 300));
     RS.data.items.forEach(x => {
       if (/(도|특별시|광역시|특별자치시)$/.test(x.sd || '')) return;
       const fx = SIDO_FIX[x.sd] || (/밀양|^내이/.test(x.nm || '') ? '경상남도' : '');
@@ -1280,8 +1282,8 @@ function renderResults() {
   $('#rList').innerHTML = `<tr><th>개찰일</th><th>물건명</th><th>용도</th><th>토지</th><th>회차</th><th>감정가</th><th>낙찰가</th><th>감정가 대비</th><th>최저가 대비</th><th>입찰자</th></tr>` +
     show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div class="rsub">${esc(x.pr || '')} · <span class="copy" data-copy="${esc(x.id)}" title="눌러서 복사">${esc(x.id)} ⧉</span></div>`
       // 휴대폰: 옆으로 밀어야 보이던 낙찰 정보를 이름 아래 두 줄로
-      + `<div class="rm"><span class="rmd">${esc(x.d.slice(2))}</span> 낙찰 <b>${x.sold ? won(x.sold) : '-'}</b> · 감정가 대비 <b class="${rrCls(x.ra)}">${pct(x.ra)}</b> · ${(x.n === 1 || (x.bids && x.bids.length === 1)) ? '단독' : (x.n ?? '-') + '명'}`
-      + `${x.bids && x.bids.length > 1 ? `<br>2등 ${won(x.bids[1])} (${gapTxt(x)})` : ''}${x.ap ? `<br><span class="rsub">감정가 ${won(x.ap)} · 최저가 대비 ${pct(x.rl)}${x.land ? ` · 토지 ${Math.round(x.land).toLocaleString()}㎡` : ''}</span>` : ''}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span class="rsub">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b>${x.bids ? (x.bids.length > 1 ? `<div class="b2">2등 ${won(x.bids[1])} (${gapTxt(x)})</div>` : '<div class="b2">단독</div>') : ''}</td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
+      + `<div class="rm"><span class="rmd">${esc(x.d.slice(2))}</span> 낙찰 <b>${x.sold ? won(x.sold) : '-'}</b> · 감정가 대비 <b class="${rrCls(x.ra)}">${pct(x.ra)}</b>${(x.n === 1 || (x.bids && x.bids.length === 1)) ? ' · 단독' : x.n != null ? ' · ' + x.n + '명' : ''}`
+      + `${x.bids && x.bids.length > 1 ? `<br>2등 ${won(x.bids[1])} (${gapTxt(x)})` : ''}${x.ap ? `<br><span class="rsub">감정가 ${won(x.ap)} · 최저가 대비 ${pct(x.rl)}${x.land ? ` · 토지 ${Math.round(x.land).toLocaleString()}㎡` : ''}</span>` : ''}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span class="rsub">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b>${x.bids ? (x.bids.length > 1 ? `<div class="b2">2등 ${won(x.bids[1])} (${gapTxt(x)})</div>` : '<div class="b2">단독</div>') : ''}</td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n != null ? x.n + '명' : '-'}</td></tr>`).join('');
 }
 // 진행 물건 카드: 같은 시군구(없으면 시도) 최근 3개월 같은 종류 낙찰가율
 const mktCache = {};
@@ -1489,6 +1491,20 @@ function updateFold() {
   });
 })();
 
+// 300건씩 나눠 보여주기: 목록 끝 '더 보기'
+function moreBtn(list) {
+  const left = list.length - state.shown;
+  return left > 0 ? `<div class="more" style="grid-column:1/-1"><button class="btn" id="moreBtn">다음 ${Math.min(300, left)}건 더 보기 <span class="mute">(남은 ${left.toLocaleString()}건)</span></button></div>` : '';
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('#moreBtn')) return;
+  const list = state.view, from = state.shown, to = Math.min(from + 300, list.length);
+  e.target.closest('.more').remove();
+  state.shown = to;
+  $('#list').insertAdjacentHTML('beforeend', list.slice(from, to).map(card).join('') + moreBtn(list));
+  hookLand();
+});
+
 function render() {
   if (!state.data) return;
   const isR = state.tab === 'result';
@@ -1511,7 +1527,7 @@ function render() {
   const soon = list.filter(i => { const d = daysLeft(i.end); return d != null && d >= 0 && d <= 7; }).length;
   $('#stats').innerHTML = `
     <div class="stat">검색 결과<b>${list.length}건</b></div>
-    <div class="stat">평균 최저가율<b>${avgR}%</b></div>
+    <div class="stat">평균 최저가율<b>${avgR === '-' ? '-' : avgR + '%'}</b></div>
     <div class="stat">7일 내 마감<b>${soon}건</b></div>
     <div class="stat">신규<b>${list.filter(isNew).length}건</b></div>
     ${state.data.priceMax ? `<div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>` : ''}`;
@@ -1525,7 +1541,8 @@ function render() {
     }
     $('#hint').innerHTML = hidden ? `<div class="hint">다른 조건 때문에 안 보이는 물건 <b>${hidden}건</b> <button class="btn sm" id="hintClear">조건 풀고 보기</button></div>` : '';
   }
-  $('#list').innerHTML = list.length ? list.slice(0, 300).map(card).join('') + (list.length > 300 ? `<div class="empty" style="grid-column:1/-1">결과가 많아 300건까지만 보여줍니다. 조건을 좁히거나 CSV로 내려받으세요.</div>` : '')
+  state.shown = Math.min(300, list.length);
+  $('#list').innerHTML = list.length ? list.slice(0, 300).map(card).join('') + moreBtn(list)
     : `<div class="empty" style="grid-column:1/-1">${state.tab === 'fav' ? (state.favs.size ? '진행 중인 관심물건이 없습니다. 마감된 물건은 위 표에서 볼 수 있어요.' : '아직 관심물건이 없습니다. 카드 오른쪽 위 ☆를 누르면 여기에 모입니다.') : '조건에 맞는 물건이 없습니다.'}</div>`;
   hookLand();
   save();
