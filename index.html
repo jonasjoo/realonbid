@@ -109,6 +109,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .tip::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 6px);background:#1f3b30;color:#fff;font-size:12.5px;font-weight:500;line-height:1.4;white-space:nowrap;padding:5px 9px;border-radius:7px;box-shadow:0 3px 10px rgba(0,0,0,.18);opacity:0;pointer-events:none;transform:translateY(3px);transition:opacity .15s,transform .15s;z-index:20}
 @media (hover:hover){.tip:hover::after{opacity:1;transform:none}}
 @media (hover:none){.tip::after{display:none}}
+.hint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eef6ff;border:1px solid #cfe0f7;color:#1f3b5c;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:13.5px}
 .memo{display:flex;gap:7px;margin:9px 0 2px;font-size:13.5px;line-height:1.5;background:#e9f8f3;border-left:4px solid #3fbf9b;color:#1f3b33;border-radius:8px;padding:7px 10px;cursor:pointer}
 .memo .mi{color:#2a9d7f;flex:0 0 auto}.memo .mt{white-space:pre-wrap;word-break:break-all}
 .memo-add{margin:9px 0 2px;border:1px dashed #9fd8c6;background:#f6fcfa;color:#23866b;font:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:6px 12px;cursor:pointer}
@@ -297,6 +298,7 @@ footer b{color:var(--green-deep)}
     </div>
     <div id="favDone"></div>
   </section>
+  <div id="hint"></div>
   <div class="grid" id="list"></div>
   <section id="results" style="display:none">
     <div class="panel">
@@ -850,10 +852,6 @@ function filtered() {
   const dl = +$('#deadline').value || null;
   const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const onlyNew = $('#onlyNew').checked, hideBatch = $('#hideBatch').checked;
-  // 물건번호(예: 2026-13067-001, 2026-13067)를 넣으면 탭·다른 조건과 상관없이 그 번호만 찾음
-  const idq = q.length === 1 && /^\d{4}-\d{4,5}(-\d{0,3})?$/.test(q[0]) ? q[0] : null;
-  state.idSearch = !!idq;
-  if (idq) return state.data.items.filter(it => it.id.includes(idq));
   let out = tabItems().filter(it => {
     if (sd && it.sido !== sd) return false;
     if (sg && it.sgg !== sg) return false;
@@ -1265,11 +1263,21 @@ function render() {
   const avgR = withRatio.length ? (withRatio.reduce((s,i)=>s+i.ratio,0) / withRatio.length).toFixed(1) : '-';
   const soon = list.filter(i => { const d = daysLeft(i.end); return d != null && d >= 0 && d <= 7; }).length;
   $('#stats').innerHTML = `
-    <div class="stat">검색 결과<b>${list.length}건</b>${state.idSearch ? '<small style="display:block;font-size:12.5px;color:var(--sub)">물건번호 검색 · 다른 조건 무시</small>' : ''}</div>
+    <div class="stat">검색 결과<b>${list.length}건</b></div>
     <div class="stat">평균 최저가율<b>${avgR}%</b></div>
     <div class="stat">7일 내 마감<b>${soon}건</b></div>
     <div class="stat">신규<b>${list.filter(isNew).length}건</b></div>
     ${state.data.priceMax ? `<div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>` : ''}`;
+  // 키워드는 맞는데 다른 조건(탭·시도·용도·가격 등) 때문에 안 보이는 물건 수
+  {
+    const qw = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let hidden = 0;
+    if (qw.length && state.tab !== 'fav') {
+      const seen = new Set(list.map(i => i.id));
+      hidden = state.data.items.filter(it => !seen.has(it.id) && qw.every(w => searchText(it).includes(w))).length;
+    }
+    $('#hint').innerHTML = hidden ? `<div class="hint">다른 조건 때문에 안 보이는 물건 <b>${hidden}건</b> <button class="btn sm" id="hintClear">조건 풀고 보기</button></div>` : '';
+  }
   $('#list').innerHTML = list.length ? list.slice(0, 300).map(card).join('') + (list.length > 300 ? `<div class="empty" style="grid-column:1/-1">결과가 많아 300건까지만 보여줍니다. 조건을 좁히거나 CSV로 내려받으세요.</div>` : '')
     : `<div class="empty" style="grid-column:1/-1">${state.tab === 'fav' ? (state.favs.size ? '진행 중인 관심물건이 없습니다. 마감된 물건은 위 표에서 볼 수 있어요.' : '아직 관심물건이 없습니다. 카드 오른쪽 위 ☆를 누르면 여기에 모입니다.') : '조건에 맞는 물건이 없습니다.'}</div>`;
   hookLand();
@@ -1342,6 +1350,16 @@ FILTER_IDS.filter(id => id !== 'sido').forEach(id => {
   } else {
     el.addEventListener('change', render);
   }
+});
+// 키워드만 남기고 다른 조건 모두 풀기
+document.addEventListener('click', e => {
+  if (!e.target.closest('#hintClear')) return;
+  const q = $('#q').value;
+  ['sido','sgg','maxPrice','maxRatio','minFails','deadline'].forEach(id => { const el = $('#' + id); el.value = el.tagName === 'SELECT' ? (el.querySelector('option') ? el.querySelector('option').value : '') : ''; });
+  ['onlyNow','onlyNew','hideBatch','hidePvct'].forEach(id => $('#' + id).checked = false);
+  state.uses.clear(); updateSgg('');
+  $('#q').value = q;
+  setTab('all');
 });
 $('#reset').addEventListener('click', () => {
   FILTER_IDS.forEach(id => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = false; else el.value = id === 'sort' ? 'end' : id === 'minFails' ? '0' : ''; });
