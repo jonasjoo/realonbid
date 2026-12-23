@@ -435,7 +435,7 @@ const won = n => {
   return n.toLocaleString() + '원';
 };
 const pyeong = sqm => sqm ? (sqm * 0.3025) : null;
-const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDigits:2})}㎡\u00a0(${pyeong(sqm).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}평)` : '-';
+const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDigits:2})}㎡\u00a0(${pyeong(sqm).toLocaleString(undefined, { maximumFractionDigits: 1 })}평)` : '-';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const parseD = s => s ? new Date(s.replace(' ', 'T') + ':00+09:00') : null;
 const daysLeft = s => { const d = parseD(s); return d ? (d - Date.now()) / 864e5 : null; };
@@ -455,7 +455,7 @@ const reachOf = it => {
 const nsqLabel = (nsq, start, it) => nsq == null || nsq === '' ? '-' : (it && it.prpt !== '압류재산') ? nsq + '회차' : (start ? start.slice(2,4) + '년 ' : '') + nsq + '회';
 // 큰 금액은 '636억 7,041만'에서 억과 만 사이에서만 줄바꿈 (숫자와 '만'이 떨어지지 않게)
 const wonNw = v => String(won(v)).split(' ').map(t => `<span class="nw">${t}</span>`).join(' ');
-const py = sqm => (sqm * 0.3025).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const py = sqm => (sqm * 0.3025).toLocaleString(undefined, { maximumFractionDigits: 1 });
 const sqmTxt = v => `${Number(v).toLocaleString(undefined,{maximumFractionDigits:2})}㎡\u00a0(${py(v)}평)`;
 // 면적: 지분이면 지분면적·지분비율·전체면적, 아니면 전체면적
 // 집합건물(호실): 토지는 '대지권', 건물은 '전용'으로 표시
@@ -479,7 +479,7 @@ function areaLines(it) {
       const f = d && d.ratio ? fracOf(d.ratio) : null;
       let pct = f && f > 0 && f <= 1 ? f * 100 : (d && d.total ? area / d.total * 100 : null);
       if (pct != null && pct > 100) pct = null;
-      const pctTxt = pct ? (pct < 1 ? pct.toFixed(2) : pct.toFixed(1)) + '%' : '';
+      const pctTxt = pct ? String(+(pct < 1 ? pct.toFixed(2) : pct.toFixed(1))) + '%' : '';  // 50.0% → 50%, 33.3%는 그대로
       const den = d && d.ratio ? +String(d.ratio).split('/')[1] : 0;
       const frac = d && d.ratio && d.ratio.length <= 15 && !(den > 10000) ? d.ratio : '';
       const ratio = pctTxt ? ` · <span class="area-share">${pctTxt}</span>` : '';
