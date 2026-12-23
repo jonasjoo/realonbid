@@ -628,6 +628,10 @@ function vwMsg(o) {
 // 평당 금액: 1만 미만은 원, 10만 미만은 소수점 한 자리 만, 그 이상은 만 단위
 const pyWon = v => v < 1e4 ? Math.round(v).toLocaleString() + '원' : v < 1e5 ? (v / 1e4).toFixed(1) + '만' : won(Math.round(v));
 function landHtml(L, el) {
+  // 도시지역 주거·상업·공업지역 안의 농지는 농취증이 필요 없으므로 자동 표시를 숨김
+  if (L && L.zone && /주거|상업|공업/.test(L.zone) && el && el.closest) {
+    const c = el.closest('.card'); const f = c && c.querySelector('[data-farmauto]'); if (f) f.remove();
+  }
   if (!L) return '토지정보 없음';
   if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
   const road = L.road ? (/맹지/.test(L.road) ? `<span class="bad">${esc(L.road)}</span>` : esc(L.road)) : '';
@@ -822,9 +826,9 @@ function card(it) {
   if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
   if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
-  if (it.farm) chips.push('<span class="chip c-farm" title="농지취득자격증명이 있어야 소유권 이전 가능">농취증</span>');
-  // 상세 정보를 아직 못 받은 농지: 농취증 여부 미확인
-  else if (/^(전|답|과수원)$/.test(it.useS || '') && !it.pnu && !it.sqms) chips.push('<span class="chip c-farm" title="농지(전·답·과수원)는 대부분 농취증이 필요합니다. 온비드 공고에서 확인하세요">농취증</span>');
+  // 농취증: 온비드 공고에 명시 → 항상 표시 / 지목이 전·답·과수원 → 표시하되, 용도지역이 주거·상업·공업지역이면 토지정보를 받은 뒤 숨김(농취증 불필요)
+  if (it.farm) chips.push('<span class="chip c-farm" title="온비드 공고에 농지취득자격증명 필요로 적혀 있음">농취증</span>');
+  else if (/^(전|답|과수원)$/.test(it.useS || '')) chips.push('<span class="chip c-farm" data-farmauto="1" title="농지(전·답·과수원)라 농취증이 필요합니다. 주거·상업·공업지역이면 필요 없어요">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
   const rc = reachOf(it);
   if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
