@@ -107,8 +107,18 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .tip::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 6px);background:#1f3b30;color:#fff;font-size:12.5px;font-weight:500;line-height:1.4;white-space:nowrap;padding:5px 9px;border-radius:7px;box-shadow:0 3px 10px rgba(0,0,0,.18);opacity:0;pointer-events:none;transform:translateY(3px);transition:opacity .15s,transform .15s;z-index:20}
 @media (hover:hover){.tip:hover::after{opacity:1;transform:none}}
 @media (hover:none){.tip::after{display:none}}
-.memo{margin:8px 0 2px;font-size:13.5px;line-height:1.45;background:#f6fbe9;border:1px dashed #b9d98a;color:#3f5a1f;border-radius:9px;padding:6px 10px;cursor:pointer;white-space:pre-wrap;word-break:break-all}
-.memo.empty{background:none;border-color:var(--line);color:var(--mute)}
+.memo{display:flex;gap:7px;margin:9px 0 2px;font-size:13.5px;line-height:1.5;background:#e9f8f3;border-left:4px solid #3fbf9b;color:#1f3b33;border-radius:8px;padding:7px 10px;cursor:pointer}
+.memo .mi{color:#2a9d7f;flex:0 0 auto}.memo .mt{white-space:pre-wrap;word-break:break-all}
+.memo-add{margin:9px 0 2px;border:1px dashed #9fd8c6;background:#f6fcfa;color:#23866b;font:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:6px 12px;cursor:pointer}
+.memoedit{margin:9px 0 2px;background:#f2fbf8;border:1.5px solid #3fbf9b;border-radius:10px;padding:8px}
+.memoedit textarea{width:100%;box-sizing:border-box;border:1px solid #cfe9e0;border-radius:8px;padding:8px 10px;font:inherit;font-size:14.5px;line-height:1.5;resize:none;background:#fff;color:var(--ink);outline:none}
+.memoedit textarea:focus{border-color:#3fbf9b}
+.memoedit .mtags{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}
+.memoedit .mtags button{border:1px solid #bfe4d8;background:#fff;color:#1f6b57;font:inherit;font-size:12.5px;border-radius:999px;padding:3px 10px;cursor:pointer}
+.memoedit .mfoot{display:flex;align-items:center;gap:6px}
+.memoedit .mstate{flex:1;font-size:12.5px;color:var(--sub)}
+.memoedit .mdel,.memoedit .mdone{border:0;font:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:6px 12px;cursor:pointer}
+.memoedit .mdel{background:#eef2f1;color:var(--sub)}.memoedit .mdone{background:#2a9d7f;color:#fff}
 .star:hover{color:#e0b400}
 .tab .n.favn{color:#c9a400}
 .actions .btn.sm{flex:0 0 auto;padding:7px 9px}
@@ -830,6 +840,34 @@ function condHtml(it) {
     it.qual && !/없음/.test(it.qual) && `<span style="color:var(--red)">자격제한: ${esc(it.qual)}</span>`].filter(Boolean);
   return parts.length ? `<div class="cond">${parts.join(' · ')}</div>` : '';
 }
+// 메모: 카드 안에서 펼쳐 쓰는 입력칸, 쓰는 대로 자동 저장 (이 기기에만)
+const MEMO_TAGS = ['임장 필요', '입찰 예정', '공유자 연락', '보류', '패스'];
+function openMemo(anchor) {
+  const id = anchor.dataset.memo, cardEl = anchor.closest('.card');
+  const box = document.createElement('div'); box.className = 'memoedit';
+  box.innerHTML = `<textarea rows="3" maxlength="300" placeholder="예: 공유자 3명, 1층 거주 중 / 임장 12월 28일">${esc(memos[id] || '')}</textarea>
+    <div class="mtags">${MEMO_TAGS.map(t => `<button type="button" data-tag="${t}">${t}</button>`).join('')}</div>
+    <div class="mfoot"><span class="mstate">이 기기에 자동 저장</span><button type="button" class="mdel">지우기</button><button type="button" class="mdone">완료</button></div>`;
+  anchor.replaceWith(box);
+  const ta = box.querySelector('textarea'), st = box.querySelector('.mstate');
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 220) + 'px'; };
+  let timer;
+  const save = () => {
+    const t = ta.value.trim();
+    if (t) { memos[id] = t.slice(0, 300); if (!state.favs.has(id)) { state.favs.add(id); saveFavs(); updateFavCount(); } } else delete memos[id];
+    saveMemos(); st.textContent = '저장됨 ✓';
+  };
+  const close = () => { clearTimeout(timer); save(); const it = state.data.items.find(i => i.id === id); if (it && cardEl && document.body.contains(cardEl)) { cardEl.outerHTML = card(it); hookLand(); } };
+  ta.addEventListener('input', () => { fit(); st.textContent = '저장 중…'; clearTimeout(timer); timer = setTimeout(save, 500); });
+  box.addEventListener('click', e => {
+    e.stopPropagation();
+    const tg = e.target.closest('[data-tag]');
+    if (tg) { const v = ta.value.trim(); ta.value = v ? (v.includes(tg.dataset.tag) ? v : v + ', ' + tg.dataset.tag) : tg.dataset.tag; fit(); save(); ta.focus(); return; }
+    if (e.target.closest('.mdel')) { ta.value = ''; save(); close(); return; }
+    if (e.target.closest('.mdone')) close();
+  });
+  fit(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
 function card(it) {
   const fav = state.favs.has(it.id);
   const dl = daysLeft(it.end);
@@ -860,7 +898,7 @@ function card(it) {
       </div>
     </div>
     ${mktHtml(it)}
-    ${memos[it.id] ? `<div class="memo" data-memo="${esc(it.id)}" title="눌러서 메모 고치기">✎ ${esc(memos[it.id])}</div>` : fav ? `<div class="memo empty" data-memo="${esc(it.id)}">✎ 메모 남기기</div>` : ''}
+    ${memos[it.id] ? `<div class="memo" data-memo="${esc(it.id)}" title="눌러서 고치기"><span class="mi">✎</span><span class="mt">${esc(memos[it.id])}</span></div>` : fav ? `<button class="memo-add" data-memo="${esc(it.id)}">✎ 메모</button>` : ''}
     <div class="prices">
       <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>
       <div><div class="k">최저입찰가</div><div class="v low">${it.lowest != null ? won(it.lowest) : esc(it.lowestText || '-')}</div></div>
@@ -1234,16 +1272,7 @@ $('#list').addEventListener('click', e => {
     return;
   }
   const mm = e.target.closest('[data-memo]');
-  if (mm) {
-    const id = mm.dataset.memo, v = prompt('메모 (비우면 삭제) — 이 기기에만 저장됩니다', memos[id] || '');
-    if (v === null) return;
-    const t = v.trim();
-    if (t) { memos[id] = t.slice(0, 300); if (!state.favs.has(id)) { state.favs.add(id); saveFavs(); updateFavCount(); } } else delete memos[id];
-    saveMemos();
-    const it = state.data.items.find(i => i.id === id), cardEl = mm.closest('.card');
-    if (it && cardEl) { cardEl.outerHTML = card(it); hookLand(); }
-    return;
-  }
+  if (mm && !mm.closest('.memoedit')) { openMemo(mm); return; }
   const z = e.target.closest('[data-zoom]');
   if (z) {
     let lb = document.querySelector('.lb');
