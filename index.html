@@ -904,24 +904,26 @@ const exproLbl = (ex, up) => {
   if (!hit.length) return '';
   return hit.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
 };
-// 미보상 도로 (미불용지: 보상 안 된 채 도로로 쓰이는 개인 땅) — 아래 5가지를 모두 만족할 때만:
-//  ① 이 땅 전체가 도로(대로·중로·소로·광로) 안(포함) — 일부 저촉은 제외
+// 미보상 용지 (법률상 미지급용지, 실무에서 미불용지: 보상 안 된 채 도로로 쓰이는 개인 땅) — 아래 5가지를 모두 만족할 때만:
+//  ① 이 땅 전체가 도로(대로·중로·소로·광로)·공원·녹지 안(포함) — 일부 저촉은 제외
 //  ② 그 도로가 이미 만들어짐(집행완료)
-//  ③ 실제 이용상황이 '도로' (국토부 토지특성)
-//  ④ 지목은 아직 도로가 아님 (전·답·대 등으로 남아 있음 = 보상·분할이 안 됐을 가능성)
+//  ③ 실제 이용상황이 그 시설과 같음: 도로등 / 공원등 (국토부 토지특성)
+//  ④ 지목은 아직 도로·공원이 아님 (전·답·대 등으로 남아 있음 = 보상·분할이 안 됐을 가능성)
 //  ⑤ 나라·지자체 땅(국유·공유재산)이 아님
 const ROAD_FAC = /(대로|중로|소로|광로)/;
 const miburOf = it => {
   if (!it.pnu || /국유|공유/.test(it.prpt || '')) return '';
-  const L = landCache[it.pnu]; if (!L || L.none || !/도로/.test(L.sit || '')) return '';
+  const L = landCache[it.pnu]; if (!L || L.none || !L.sit) return '';
   const jm = (L.jimok && (JIMOK[L.jimok] || L.jimok)) || it.useS || '';
   if (!jm || /도로|구거|하천|철도|제방|유지|수도|공원/.test(jm)) return '';
-  const rd = exproOf({ uses: usesOf(it) }).filter(x => ROAD_FAC.test(x.n) && /포함/.test(x.c));
+  // 시설 종류와 실제 이용상황이 같아야 함: 도로 ↔ 도로등, 공원·녹지 ↔ 공원등
+  const sitOk = x => ROAD_FAC.test(x.n) ? /도로/.test(L.sit) : /공원|녹지/.test(x.n) ? /공원/.test(L.sit) : false;
+  const rd = exproOf({ uses: usesOf(it) }).filter(x => /포함/.test(x.c) && sitOk(x));
   if (!rd.length) return '';
-  return upisMine(rd, upisOf(it)).some(x => !/미/.test(x.e)) ? '미보상 도로' : '';
+  return upisMine(rd, upisOf(it)).some(x => !/미/.test(x.e)) ? '미보상 용지' : '';
 };
-const MIBUR_TIP = '도로가 이미 났는데 지목은 아직 도로가 아니고, 실제로 도로로 쓰이는 개인 땅: 보상 안 된 도로(미불용지)일 가능성이 높아요. 지자체 보상 이력·부당이득(사용료) 청구 가능 여부 확인';
-const miburChip = it => miburOf(it) ? `<span class="chip c-mibur" title="${MIBUR_TIP}">미보상 도로</span>` : '';
+const MIBUR_TIP = '도로·공원이 이미 만들어져 실제로 그렇게 쓰이는데 지목은 그대로인 개인 땅: 보상 안 된 땅(미보상 용지, 법률상 미지급용지)일 가능성이 높아요. 지자체 보상 이력·부당이득(사용료) 청구 가능 여부 확인';
+const miburChip = it => miburOf(it) ? `<span class="chip c-mibur" title="${MIBUR_TIP}">미보상 용지</span>` : '';
 const exproLblIt = it => exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it));
 const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음'};
 const exproChip = (ex, up) => { const l = exproLbl(ex, up); if (!l) return ''; return `<span class="chip c-expro" title="${EXPRO_TIP[l]}">${l}</span>`; };
@@ -1124,7 +1126,7 @@ function searchText(it) {
   const L = (it.pnu && landCache[it.pnu]) || null;
   const q = it.sqms || {};
   return [it.id, it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt, it.status,
-    it.pvct ? '수의계약' : '', miburOf(it) ? '미보상 도로 미보상도로 미보상용지 미불용지' : '', it.share ? '지분' : '단독', it.batch ? '일괄입찰' : '', /신탁/.test(it.prpt || '') ? '신탁' : '',
+    it.pvct ? '수의계약' : '', miburOf(it) ? '미보상 용지 미보상용지 미보상 토지 미불용지 미지급용지 미보상 도로' : '', it.share ? '지분' : '단독', it.batch ? '일괄입찰' : '', /신탁/.test(it.prpt || '') ? '신탁' : '',
     it.farm || /^(전|답|과수원)$/.test(it.useS || '') ? '농취증 농지' : '', saleKind(it) === 'bld' ? '건물만' : '',
     it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
     q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
@@ -1683,7 +1685,7 @@ async function prefetchUses() {
   const todo = order.filter(it => (!it.uses && !fresh(it.pnu) && (it.pnu || addrOf(it))) || needUp(it));
   const total = todo.length; let done = 0, found = 0;
   const prog = $('#usesProg');
-  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용/.test(exproLblIt(i))).length}건</b> · 미보상 도로 <b>${state.data.items.filter(i => miburOf(i)).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
+  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용/.test(exproLblIt(i))).length}건</b> · 미보상 용지 <b>${state.data.items.filter(i => miburOf(i)).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
   if (!total) { show(true); return; }
   show(false);
   const queue = todo.slice();
@@ -1701,7 +1703,7 @@ async function prefetchUses() {
         }
         // 도로 안 땅인데 이용상황을 아직 안 받았으면(예전 저장분) 토지특성만 다시 받기
         { const L = landCache[it.pnu];
-          if (L && !L.none && L.sit === undefined && L.pnu && exproOf({ uses: usesOf(it) }).some(x => ROAD_FAC.test(x.n) && /포함/.test(x.c))) { await addRoad(key, L.pnu, L); if (L.sit === undefined) L.sit = ''; saveLand(); } }
+          if (L && !L.none && L.sit === undefined && L.pnu && exproOf({ uses: usesOf(it) }).some(x => (ROAD_FAC.test(x.n) || /공원|녹지/.test(x.n)) && /포함/.test(x.c))) { await addRoad(key, L.pnu, L); if (L.sit === undefined) L.sit = ''; saveLand(); } }
         if (miburOf(it)) {
           const st = document.querySelector(`.star[data-fav="${CSS.escape(it.id)}"]`), chips = st && st.closest('.card').querySelector('.chips');
           if (chips && !chips.querySelector('.c-mibur')) chips.insertAdjacentHTML('beforeend', miburChip(it));
