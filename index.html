@@ -719,6 +719,8 @@ async function fetchLandUses(key, pnu) {
     return rows.map(r => ({ n: (r.prposAreaDstrcCodeNm || r.prposAreaDstrcNm || '').trim(), c: (r.cnflcAtNm || '').trim() })).filter(x => x.n);
   } catch (e) { return null; }
 }
+const USES = {};  // pnu → 서버에서 받은 토지이용계획 목록
+const stdPnu = p => (p && /^\d{19}$/.test(p) && /^[01]$/.test(p[10])) ? p.slice(0, 10) + String(+p[10] + 1) + p.slice(11) : p;
 // 수용 가능: 도시계획시설에 포함·저촉되었거나, 택지·도시개발 같은 사업구역에 들어간 경우 (접합 = 옆에 붙기만 한 것은 제외)
 function exproOf(L) {
   const u = (L && L.uses) || [];
@@ -729,6 +731,10 @@ function exproOf(L) {
 function showLand(el, L) {
   el.innerHTML = landHtml(L, el); el.classList.remove('loading');
   // 토지이용계획: 예전에 받은 토지정보에는 없으므로 따로 받아 붙임
+  if (L && !L.none && L.pnu && !L._srv) {
+    const su = USES[L.pnu] || USES[stdPnu(L.pnu)] || USES[el.dataset.pnu];
+    if (su) { L.uses = su; L._srv = 1; el.innerHTML = landHtml(L, el); }
+  }
   if (L && !L.none && L.pnu && L.uses === undefined && !L._usesLoading) {
     const key = vwKey();
     if (key) { L._usesLoading = true; fetchLandUses(key, L.pnu).then(u => { L.uses = u || []; delete L._usesLoading; saveLand(); document.querySelectorAll(`.landinfo[data-pnu]`).forEach(e => { if (landCache[e.dataset.pnu] === L) e.innerHTML = landHtml(L, e); }); }); }
@@ -833,6 +839,11 @@ async function load() {
     }
     state.data = data;
     // 압류재산: 감정가에서 10%씩 내려가므로 '최저가율'로 유찰 횟수를 거꾸로 계산 (온비드 값이 초기화된 경우 보완)
+    // 서버에서 미리 받은 토지이용계획(it.uses): 주소로 찾은 PNU 는 pnu 로, 필지별로 기억
+    data.items.forEach(it => {
+      if (!it.pnu && it.pnu2) it.pnu = it.pnu2;
+      if (it.uses && it.pnu) { USES[it.pnu] = it.uses; USES[stdPnu(it.pnu)] = it.uses; }
+    });
     data.items.forEach(it => {
       if (it.prpt === '압류재산' && it.ratio != null && it.ratio <= 100) {
         const est = Math.round((100 - it.ratio) / 10);
@@ -895,7 +906,7 @@ function searchText(it) {
     it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
     q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
     L && L.zone, L && L.jimok && (JIMOK[L.jimok] || L.jimok), L && L.road, L && L.height,
-    L && exproOf(L).length ? '수용 가능 수용' : '', L && (L.uses || []).map(x => x.n).join(' '),
+    exproOf({ uses: it.uses || (L && L.uses) }).length ? '수용 가능 수용' : '', (it.uses || (L && L.uses) || []).map(x => x.n).join(' '),
     (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
 }
 function filtered() {
@@ -1022,8 +1033,9 @@ function card(it) {
   // 농취증: 온비드 공고에 명시 → 항상 표시 / 지목이 전·답·과수원 → 표시하되, 용도지역이 주거·상업·공업지역이면 토지정보를 받은 뒤 숨김(농취증 불필요)
   if (saleKind(it) === 'bld') chips.push('<span class="chip c-bldonly" title="토지는 매각 대상이 아님. 땅 주인이 따로 있어 법정지상권·철거·지료 문제 확인 필요">건물만</span>');
   if (it.farm) chips.push('<span class="chip c-farm" title="온비드 공고에 농지취득자격증명 필요로 적혀 있음">농취증</span>');
-  else if (/^(전|답|과수원)$/.test(it.useS || '')) chips.push('<span class="chip c-farm" data-farmauto="1" title="농지(전·답·과수원)라 농취증이 필요합니다. 주거·상업·공업지역이면 필요 없어요">농취증</span>');
+  else if (/^(전|답|과수원)$/.test(it.useS || '') && !(it.uses || []).some(x => /(주거|상업|공업)지역$/.test(x.n))) chips.push('<span class="chip c-farm" data-farmauto="1" title="농지(전·답·과수원)라 농취증이 필요합니다. 주거·상업·공업지역이면 필요 없어요">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
+  if (exproOf({ uses: it.uses }).length) chips.push('<span class="chip c-expro" title="도시계획시설에 걸렸거나 개발사업 구역 안: 토지보상(수용) 가능성">수용 가능</span>');
   const rc = reachOf(it);
   if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
   const p = ppp(it);
