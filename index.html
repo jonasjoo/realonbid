@@ -127,7 +127,8 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .area-sub{color:var(--mute);font-size:12.5px}
 .caution{margin-top:7px;white-space:pre-line;color:var(--sub);font-size:13px;line-height:1.5}
 .caution b{color:var(--ink);margin-right:4px}
-.landinfo{font-size:13px;color:var(--sub);background:#f3f7fb;border-radius:8px;padding:5px 9px}
+.landinfo{font-size:13px;color:var(--sub);background:#f3f7fb;border-radius:8px;padding:6px 10px;line-height:1.6}
+.landinfo .l1,.landinfo .l2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .landinfo b{color:var(--ink)}
 .landinfo .bad{color:var(--red);font-weight:700}
 .landinfo.loading{color:var(--mute)}
@@ -649,17 +650,19 @@ function landHtml(L, el) {
   const road = roadTxt ? (/맹지/.test(roadTxt) ? `<span class="bad">${esc(roadTxt)}</span>` : esc(roadTxt)) : '';
   // 지형: 평지는 생략, 급경사·고지는 빨간색 강조
   const h = L.height && !/평지/.test(L.height) ? (/급경사|고지/.test(L.height) ? `<span class="bad">${esc(L.height)}</span>` : esc(L.height)) : '';
-  const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), h, road,
-    L.price && `공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡ (평당 ${pyWon(L.price * 3.3058)})`].filter(Boolean);
-  let html = parts.join(' · ');
-  // 공시지가 × (지분)면적 → 최저가와 비교
+  // 1줄: 용도지역 · 지목 · 지형 · 도로  /  2줄: 공시지가(평당) · 공시가 환산 · 최저가 비율
+  const line1 = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), h, road].filter(Boolean).join(' · ');
+  const m2 = L.price ? (L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()) + '원/㎡' : '';
+  const l2 = [];
+  if (L.price) l2.push(`<span title="${m2}">공시지가 평당 <b>${pyWon(L.price * 3.3058)}</b></span>`);
   const area = el ? parseFloat(el.dataset.area) : NaN, low = el ? parseFloat(el.dataset.low) : NaN;
   if (L.price && area > 0) {
     const val = L.price * area, x = low > 0 ? low / val : null;
     const col = x == null ? '' : x <= 1 ? 'color:var(--green-deep)' : x <= 1.5 ? 'color:var(--blue)' : 'color:var(--red)';
-    const xs = x == null ? '' : Math.round(x * 100) + '%';
-    html += `<br>${el.dataset.share ? '지분' : '토지'} 공시가 환산 <b>${won(Math.round(val))}</b>` + (xs ? ` · 최저가 <b style="${col}">${xs}</b>` : '');
+    l2.push(`환산 <b>${won(Math.round(val))}</b>`);
+    if (x != null) l2.push(`최저가 <b style="${col}">${Math.round(x * 100)}%</b>`);
   }
+  let html = `<div class="l1">${line1 || '-'}</div>` + (l2.length ? `<div class="l2">${l2.join(' · ')}</div>` : '');
   return html;
 }
 const landQueue = []; let landBusy = 0;
