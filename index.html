@@ -379,10 +379,21 @@ const nsqLabel = (nsq, start, it) => nsq == null || nsq === '' ? '-' : (it && it
 const py = sqm => (sqm * 0.3025).toFixed(1);
 const sqmTxt = v => `${Number(v).toLocaleString(undefined,{maximumFractionDigits:2})}㎡ (${py(v)}평)`;
 // 면적: 지분이면 지분면적·지분비율·전체면적, 아니면 전체면적
+// 집합건물(호실): 토지는 '대지권', 건물은 '전용'으로 표시
+const isUnit = it => /\d+\s*호(?!선)/.test(it.name || '') || /^(아파트|다세대주택|연립주택|도시형생활주택|오피스텔)$/.test(useOf(it));
+// 면적: 온비드가 전체 면적을 넣고 비율만 준 경우(예: 2103㎡, 25/2103)는 전체 × 비율로 계산
+function shareArea(d, fallback) {
+  const area = (d && d.area) || fallback;
+  const f = d && d.ratio ? fracOf(d.ratio) : null;
+  if (area && f && f < 1 && d.total && Math.abs(area - d.total) < 0.01) return d.total * f;
+  return area;
+}
 function areaLines(it) {
-  const one = (label, kind, fallback) => {
+  const unit = isUnit(it);
+  const one = (label0, kind, fallback) => {
+    const label = unit ? (kind === 'land' ? '대지권' : '전용') : label0;
     const d = it.sqms && it.sqms[kind];
-    const area = (d && d.area) || fallback;
+    const area = shareArea(d, fallback);
     if (!area) return `<div>${label} <b>-</b></div>`;
     if (it.share) {
       const pct = d && d.total ? area / d.total * 100 : null;
@@ -391,14 +402,14 @@ function areaLines(it) {
         ? ` · <span class="area-share">${esc(d.ratio)}${pctTxt ? ` (약 ${pctTxt})` : ''}</span>`
         : (pctTxt ? ` · <span class="area-share">약 ${pctTxt}</span>` : '');
       const total = d && d.total ? `<br><span class="area-sub">전체 ${sqmTxt(d.total)}</span>` : '';
-      return `<div style="grid-column:span 2">${label} 지분 <b>${sqmTxt(area)}</b>${ratio}${total}</div>`;
+      return `<div style="grid-column:span 2">${label}${unit ? '' : ' 지분'} <b>${sqmTxt(area)}</b>${ratio}${total}</div>`;
     }
-    return `<div>${label} 전체 <b>${sqmTxt(area)}</b></div>`;
+    return `<div>${label}${unit ? '' : ' 전체'} <b>${sqmTxt(area)}</b></div>`;
   };
   // 건물만 파는 물건: 토지는 '-' 대신 매각 제외로 표시
   // 매각 대상에 없는 쪽은 '-' 대신 '제외'로 통일 (건물만 → 토지 제외 / 토지만 → 건물 제외)
   const kind = saleKind(it);
-  const land = kind === 'bld' ? `<div>토지 <b style="color:var(--red)">제외</b></div>` : one('토지', 'land', it.landSqm);
+  const land = kind === 'bld' ? `<div>${unit ? '대지권' : '토지'} <b style="color:var(--red)">제외</b></div>` : one('토지', 'land', it.landSqm);
   const bld = kind === 'land' ? `<div>건물 <b>제외</b></div>` : one('건물', 'bld', it.bldSqm);
   return land + bld;
 }
@@ -770,7 +781,12 @@ function hookLand() {
   });
 }
 const reachDate = it => it.reach ? it.reach.start : it.start;
-const ppp = it => { const a = it.landSqm || it.bldSqm; return (it.lowest && a) ? it.lowest / pyeong(a) : null; };
+// 평당 최저가: 집합건물·건물만은 전용(건물) 면적, 그 밖은 토지(지분) 면적 기준
+const ppp = it => {
+  const q = it.sqms || {};
+  const a = (isUnit(it) || saleKind(it) === 'bld') ? shareArea(q.bld, it.bldSqm) : (shareArea(q.land, it.landSqm) || shareArea(q.bld, it.bldSqm));
+  return (it.lowest && a) ? it.lowest / pyeong(a) : null;
+};
 
 async function load() {
   try {
@@ -987,7 +1003,7 @@ function card(it) {
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
-    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}>토지정보 불러오는 중…</div>` : ''}
+    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}>토지정보 불러오는 중…</div>` : ''}
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
