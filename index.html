@@ -281,7 +281,7 @@ a.apsl{color:var(--blue);font-weight:600;text-decoration:none;font-size:13.5px}
 .mkt .mk4{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt .mk2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt+.mkt{margin-top:5px}
-.bldl{font-size:12.5px;color:var(--sub);margin-top:6px;padding:0 2px}
+.note{font-size:12.5px;color:var(--sub);line-height:1.5;padding:0 2px;word-break:keep-all}.bldl{font-size:12.5px;color:var(--sub);margin-top:6px;padding:0 2px}
 .bldl b{color:var(--ink)}.bldl .bad{color:var(--red)}
 .bldl.warn{background:#fdeef1;color:#7a2638;border-radius:8px;padding:5px 9px}.bldl.warn b{color:#b4233c}
 .mkt .mk-ok{color:var(--green-deep)}.mkt .mk-mid{color:var(--blue)}.mkt .mk-hi{color:var(--red)}
@@ -1272,6 +1272,22 @@ function histHtml(it) {
 const coOwn = it => { const r = (it.rgst || []).find(x => x[0] === '공유자'); return it.share && r ? r[1] : null; };
 // 등기 권리·점유 한 줄: 공유자 수, 압류·근저당 등 건수, 전입세대·임차인
 const RG_UNIT = t => /공유자|임차인|세대|소유자|채무자/.test(t) ? '명' : '건';
+function noteLine(it) {
+  const parts = [], tips = [];
+  const b = it.bld, kind = saleKind(it);
+  if (b && b.none && kind !== 'land') { parts.push('<b class="bad">건축물대장 없음</b>(무허가 가능)'); tips.push('매각 건물이 건축물대장에 없음: 무허가·미등재 건물일 수 있음'); }
+  else if (b && !b.none) {
+    const d = [b.use, b.up ? `${b.up}층` : '', b.yr && +b.yr >= 1920 ? `${b.yr}년` : ''].filter(Boolean).map(esc).join('·') + (b.n > 1 ? ` 외 ${b.n - 1}동` : '');
+    parts.push(kind === 'land' ? `<b class="bad">땅 위 건물 있음</b> ${d}` : `건물 ${d}`);
+    tips.push((kind === 'land' ? '토지만 매각: 땅 위 건물은 다른 사람 소유일 수 있음 → 법정지상권·지료 확인\n' : '') + bldDesc(b).replace(/<[^>]+>/g, ''));
+  }
+  const rg = (it.rgst || []).map(([t, n]) => `${esc(t)} ${n}${RG_UNIT(t)}`);
+  const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
+  const le = Object.entries(ls).map(([t, mvs]) => { const m = mvs.filter(Boolean).sort()[0]; return `${esc(t)} ${mvs.length}${RG_UNIT(t)}${m ? `(전입 ${esc(m.slice(2, 7).replace('-', '.'))})` : ''}`; });
+  if (rg.length) { parts.push(`등기 ${rg.join('·')}`); tips.push('온비드 공고의 등기부상 권리'); }
+  if (le.length) { parts.push(`<b>점유</b> ${le.join('·')}`); tips.push('온비드 공고의 임대차 정보'); }
+  return parts.length ? `<div class="note" title="${esc(tips.join('\\n'))}">${parts.join(' <span class="ls">|</span> ')}</div>` : '';
+}
 function rightsLine(it) {
   const rg = (it.rgst || []).map(([t, n]) => `${esc(t)} <b>${n}${RG_UNIT(t)}</b>`);
   const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
@@ -1342,11 +1358,8 @@ function rowsHtml(it) {
     ? (vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.batch ? '' : (it.lowest || '')}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}><div class="l1">토지정보 불러오는 중…</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div></div>` : '<div class="l1 na">⚙ 토지정보 설정에 브이월드 키를 넣으면 보여요</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div>')
     : '<div class="l1 na">지번을 몰라 토지정보 없음</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div>';
   R.push(crow('토지', landEl));
-  // 건물·권리는 내용이 있을 때만 칸을 만듦 (빈 칸은 의미 없음)
-  const bh = bldHtml(it), rh = rightsLine(it);
-  if (bh) R.push(crow('건물', bh));
-  if (rh) R.push(crow('권리', rh));
-  return `<div class="crows">${R.join('')}</div>`;
+  // 건물·등기·점유는 자료가 있는 물건만 칸 대신 짧은 한 줄로
+  return `<div class="crows">${R.join('')}</div>${noteLine(it)}`;
 }
 function card(it) {
   const fav = state.favs.has(it.id);
