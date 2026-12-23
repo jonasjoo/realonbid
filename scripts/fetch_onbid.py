@@ -565,10 +565,17 @@ def fetch_results(key, now):
     old = load_json(RESULTS_PATH, {})
     rows = {r["id"] + "|" + r["d"]: r for r in old.get("items", [])}
     days = 10 if rows else RESULT_FIRST_DAYS
-    start = (now - timedelta(days=days)).strftime("%Y%m%d")
-    end = (now - timedelta(days=1)).strftime("%Y%m%d")   # 종료일은 오늘 이전만 가능
+    windows = [((now - timedelta(days=days)).strftime("%Y%m%d"), (now - timedelta(days=1)).strftime("%Y%m%d"))]  # 종료일은 오늘 이전만 가능
+    # 1년치가 다 차기 전까지는 가장 오래된 기록 앞쪽 한 달씩 거슬러 받음 (낙찰 통계에서 6개월·1년 기간을 쓰기 위해)
+    if rows:
+        oldest = datetime.strptime(min(r["d"] for r in rows.values()), "%Y-%m-%d").replace(tzinfo=now.tzinfo)
+        limit = now - timedelta(days=RESULT_KEEP_DAYS)
+        if oldest > limit + timedelta(days=2):
+            bs = max(oldest - timedelta(days=30), limit)
+            windows.append((bs.strftime("%Y%m%d"), (oldest - timedelta(days=1)).strftime("%Y%m%d")))
+            print(f"  지난 낙찰결과 채우기: {windows[-1][0]} ~ {windows[-1][1]}")
     calls = 0
-    for label, extra in (("지분", {"alcYn": "Y"}), ("토지", {"cltrUsgMclsCtgrId": "10100"})):
+    for (start, end), (label, extra) in [(w, l) for w in windows for l in (("지분", {"alcYn": "Y"}), ("토지", {"cltrUsgMclsCtgrId": "10100"}))]:
         page = 1
         while True:
             params = {"pageNo": page, "numOfRows": 100, "resultType": "json", "cltrTypeCd": "0001",

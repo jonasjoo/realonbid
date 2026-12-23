@@ -989,7 +989,7 @@ function filtered() {
 function mktHtml(it) {
   const m = marketOf(it); if (!m) return '';
   const r = it.ratio, cls = r == null ? '' : r <= m.ra * 1.15 ? 'mk-ok' : r <= m.ra * 2 ? 'mk-mid' : 'mk-hi';
-  return `<div class="mkt"><div class="mk1">${esc(m.area)} ${m.kind === 'sh' ? '지분' : '토지'} 최근 3개월 낙찰 ${m.c}건</div>`
+  return `<div class="mkt"><div class="mk1">${esc(m.area)} ${m.kind === 'sh' ? '지분' : '토지'} 최근 ${m.per} 낙찰 ${m.c}건</div>`
     + `<div class="mk2">보통 감정가 <b>${pct(m.ra)}</b>에 낙찰${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''}</div></div>`;
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
@@ -1237,12 +1237,17 @@ function marketOf(it) {
   if (!RS.data) return null;
   const kind = it.share ? 'sh' : 'ld', key = kind + '|' + it.sido + '|' + it.sgg;
   if (key in mktCache) return mktCache[key];
-  const from = daysAgo(92), pool = RS.data.items.filter(x => x.d >= from && rKindOk(x, kind) && x.ra != null);
-  let a = pool.filter(x => x.sd === it.sido && x.sg === it.sgg), area = it.sgg;
-  // 3~4건은 한두 건에 크게 흔들려서, 시·군·구 5건 미만이면 시·도로 넓히고 그래도 5건 미만이면 안 보여줌
-  const MIN = 5;
-  if (a.length < MIN) { a = pool.filter(x => x.sd === it.sido); area = it.sido; }
-  const r = a.length >= MIN ? { area, c: a.length, ra: median(a.map(x => x.ra)), kind } : null;
+  // 지역 성격이 더 중요해서: 같은 시·군·구에서 기간을 3개월 → 6개월 → 1년으로 늘려 보고, 그래도 5건이 안 될 때만 시·도(3개월)
+  const MIN = 5, ok = x => rKindOk(x, kind) && x.ra != null;
+  let r = null;
+  for (const [days, lbl] of [[92, '3개월'], [183, '6개월'], [365, '1년']]) {
+    const from = daysAgo(days), a = RS.data.items.filter(x => x.d >= from && x.sd === it.sido && x.sg === it.sgg && ok(x));
+    if (a.length >= MIN) { r = { area: it.sgg, per: lbl, c: a.length, ra: median(a.map(x => x.ra)), kind }; break; }
+  }
+  if (!r) {
+    const from = daysAgo(92), a = RS.data.items.filter(x => x.d >= from && x.sd === it.sido && ok(x));
+    if (a.length >= MIN) r = { area: it.sido, per: '3개월', c: a.length, ra: median(a.map(x => x.ra)), kind };
+  }
   return (mktCache[key] = r);
 }
 
