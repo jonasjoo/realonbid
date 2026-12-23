@@ -318,7 +318,7 @@ footer b{color:var(--green-deep)}
   <section id="favbox" style="display:none">
     <div class="favtools">
       <div><b>입찰 기록장</b> <span>★ 누른 물건이 기록장으로 모여요. 특징 칸엔 ✎ 메모가, 결과는 목요일 오후에 자동으로 채워져요.</span></div>
-      <div class="ft-btns"><input id="addId" placeholder="물건관리번호로 추가 (예: 2026-15744-004)"><button class="btn" id="addBtn">추가</button><button class="btn primary" id="logCopy" title="복사한 뒤 쓰시던 엑셀의 빈 줄에서 Ctrl+V">📋 내 엑셀에 붙여넣기</button><button class="btn" id="logXlsx" title="기록장을 새 엑셀 파일로 내려받기">⬇ 엑셀 파일 받기</button></div>
+      <div class="ft-btns"><input id="addId" placeholder="물건번호로 추가"><button class="btn" id="addBtn">추가</button><button class="btn primary" id="logCopy" title="복사한 뒤 쓰시던 엑셀의 빈 줄에서 Ctrl+V">📋 내 엑셀에 붙여넣기</button><button class="btn" id="logXlsx" title="기록장을 새 엑셀 파일로 내려받기">⬇ 엑셀 파일 받기</button></div>
     </div>
     <div id="favDone"></div>
   </section>
@@ -1473,7 +1473,8 @@ function render() {
   if (!state.data) return;
   const isR = state.tab === 'result';
   document.querySelector('main > .panel').style.display = (isR || state.tab === 'fav') ? 'none' : '';
-  document.querySelector('main > .bar').style.display = isR ? 'none' : '';
+  // 관심물건 탭은 통계·CSV 대신 입찰 기록장이 바로 보이게
+  document.querySelector('main > .bar').style.display = (isR || state.tab === 'fav') ? 'none' : '';
   $('#list').style.display = isR ? 'none' : '';
   $('#results').style.display = isR ? '' : 'none';
   if (isR) $('#favbox').style.display = 'none';
