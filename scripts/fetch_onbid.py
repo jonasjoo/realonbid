@@ -380,7 +380,8 @@ def fetch_details(key, items, cache, now):
     today = now.strftime("%Y-%m-%d")
     stale = (now - timedelta(days=DETAIL_TTL_DAYS)).strftime("%Y-%m-%d")
     todo = [it for it in items if cache.get(it["id"], {}).get("at", "") < stale]
-    todo.sort(key=lambda it: (not it["share"], it["end"] or "9999"))  # 지분물건, 마감 빠른 것 먼저
+    # 지분물건 → 농지(전·답·과수원, 농취증 확인용) → 나머지, 같은 묶음 안에서는 마감 빠른 것 먼저
+    todo.sort(key=lambda it: (not it["share"], (it.get("useS") or "") not in ("전", "답", "과수원"), it["end"] or "9999"))
     todo = todo[:DETAIL_MAX]
     started = time.time()
     calls, fails, got = 0, 0, 0

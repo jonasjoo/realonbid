@@ -121,6 +121,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .c-new{background:var(--pink-soft);color:var(--pink)}
 .c-trust{background:#e6eaf7;color:#3f51a8}
 .c-farm{background:#eaf4e2;color:#4c7a2b}
+.c-farm2{background:#fff;color:#4c7a2b;border:1px dashed #a9cf8e}
 .area-share{color:var(--violet);font-weight:700}
 .area-sub{color:var(--mute);font-size:12.5px}
 .caution{margin-top:7px;white-space:pre-line;color:var(--sub);font-size:13px;line-height:1.5}
@@ -798,6 +799,8 @@ function card(it) {
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
   if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
   if (it.farm) chips.push('<span class="chip c-farm" title="농지취득자격증명이 있어야 소유권 이전 가능">농취증</span>');
+  // 상세 정보를 아직 못 받은 농지: 농취증 여부 미확인
+  else if (/^(전|답|과수원)$/.test(it.useS || '') && !it.pnu && !it.sqms) chips.push('<span class="chip c-farm2" title="상세 정보를 아직 받지 못했어요. 농지는 대부분 농취증이 필요합니다">농취증?</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
   const rc = reachOf(it);
   if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
