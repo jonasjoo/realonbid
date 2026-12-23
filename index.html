@@ -8,7 +8,7 @@
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <style>
 :root{
-  --bg:#f3f9f6; --card:#ffffff; --line:#dcebe3; --ink:#1f2d28; --sub:#5f7169; --mute:#8a9a93;
+  --bg:#f3f9f6; --card:#ffffff; --line:#dcebe3; --ink:#1f2d28; --sub:#3f5049; --mute:#5f6f68;
   --green:#2f9e6e; --green-soft:#d9f1e5; --green-deep:#1f7a53;
   --blue:#2f6fd0; --blue-soft:#e1ecfb;
   --violet:#6c5ce7; --violet-soft:#ebe8fd;
@@ -789,7 +789,7 @@ function card(it) {
       <div>
         <div class="chips" style="margin-bottom:5px">${chips.join('')}</div>
         <div class="name">${esc(it.name)}</div>
-        <div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>
+        ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
     ${mktHtml(it)}
