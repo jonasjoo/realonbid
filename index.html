@@ -673,7 +673,7 @@ function landHtml(L, el) {
     const val = L.price * area, x = low > 0 ? low / val : null;
     const col = x == null ? '' : x <= 1 ? 'color:var(--green-deep)' : x <= 1.5 ? 'color:var(--blue)' : 'color:var(--red)';
     const xs = x == null ? '' : Math.round(x * 100) + '%';
-    html += `<br><span class="seg">${el.dataset.share ? '지분' : '토지'} 공시가 환산&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가 환산">최저가 = 공시가의&nbsp;<b style="${col}">${xs}</b></span>` : '');
+    html += `<br><span class="seg" title="공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적">공시가&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가 환산">최저가 = 공시가의&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
   return html;
 }
