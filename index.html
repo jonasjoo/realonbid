@@ -673,7 +673,7 @@ function landHtml(L, el) {
     const val = L.price * area, x = low > 0 ? low / val : null;
     const col = x == null ? '' : x <= 1 ? 'color:var(--green-deep)' : x <= 1.5 ? 'color:var(--blue)' : 'color:var(--red)';
     const xs = x == null ? '' : Math.round(x * 100) + '%';
-    html += `<br><span class="seg" title="공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적">공시가&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가 환산">최저가 = 공시가의&nbsp;<b style="${col}">${xs}</b></span>` : '');
+    html += `<br><span class="seg" title="공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적${el.dataset.bld ? ' (건물값 빠짐, 주택공시가격 아님)' : ''}">${el.dataset.bld ? '토지분 공시가' : '공시가'}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가 환산">최저가 = 공시가의&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
   return html;
 }
@@ -911,7 +911,7 @@ function card(it) {
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
-    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}">토지정보 불러오는 중…</div>` : ''}
+    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}" data-bld="${it.bldSqm > 0 || !it.smallLand ? 1 : ''}">토지정보 불러오는 중…</div>` : ''}
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
