@@ -373,6 +373,47 @@ def _detail_one(key, cid):
     return rows
 
 
+DETAIL_VER = 3   # 상세에서 뽑는 항목이 늘면 올림 → 예전에 받은 물건도 차례로 다시 받음
+
+
+def _lst(v):
+    return v if isinstance(v, list) else ([v] if isinstance(v, dict) else [])
+
+
+def _ymd(v):
+    v = str(v or "").strip()
+    return f"{v[:4]}-{v[4:6]}-{v[6:8]}" if len(v) >= 8 and v[:8].isdigit() else ""
+
+
+def parse_extra(r):
+    """상세의 등기 권리·임대차·감정평가서·현황·사진"""
+    out = {"v": DETAIL_VER}
+    # 감정평가서: 가장 최근 것 (파일 주소)
+    ap = sorted(_lst(r.get("apslEvlClgList")), key=lambda x: str(x.get("apslEvlYmd") or ""), reverse=True)
+    if ap and ap[0].get("urlAdr"):
+        out["apsl"] = {"d": _ymd(ap[0].get("apslEvlYmd")), "org": (ap[0].get("apslEvlOrgNm") or "").strip(), "url": ap[0]["urlAdr"]}
+    # 등기 권리: 종류별 개수 (위임기관은 빼고)
+    cnt = {}
+    for x in _lst(r.get("rgstPrmrInfList")):
+        t = (x.get("irstDivNm") or "").strip()
+        if t and t != "위임기관":
+            cnt[t] = cnt.get(t, 0) + 1
+    if cnt:
+        out["rgst"] = sorted(cnt.items(), key=lambda kv: -kv[1])
+    # 임대차·전입: 종류와 전입일
+    lease = [{"t": (x.get("irstDivNm") or "").strip(), "mv": _ymd(x.get("mvinYmd"))} for x in _lst(r.get("leasInfList")) if x.get("irstDivNm")]
+    if lease:
+        out["lease"] = lease[:8]
+    for k, src, n in (("loc", "locVntyPscdCont", 400), ("usep", "utlzPscdCont", 200), ("dtbt", "dtbtRqrEdtmCont", 40)):
+        v = str(r.get(src) or "").strip()
+        if v:
+            out[k] = v[:n]
+    ph = [x.get("urlAdr") for x in _lst(r.get("potoUrlList")) if x.get("urlAdr")]
+    if ph:
+        out["photos"] = ph[:10]
+    return out
+
+
 def parse_batch(lst):
     """일괄입찰로 묶인 물건 목록 → 필지 수·토지/건물 면적 합계·용도별 개수"""
     if not lst:
@@ -386,8 +427,10 @@ def parse_batch(lst):
         u = x.get("cltrUsgSclsCtgrNm") or x.get("cltrUsgMclsCtgrNm") or ""
         if u:
             uses[u] = uses.get(u, 0) + 1
+    rows = [{"nm": (x.get("onbidCltrNm") or "").strip()[:60], "u": x.get("cltrUsgSclsCtgrNm") or "",
+             "a": _num(x.get("landSqms")), "b": _num(x.get("bldSqms")), "ap": _num(x.get("apslEvlAmt"))} for x in lst[:40]]
     return {"n": len(lst), "land": round(land, 2), "bld": round(bld, 2),
-            "uses": sorted(uses.items(), key=lambda kv: -kv[1])[:4]}
+            "uses": sorted(uses.items(), key=lambda kv: -kv[1])[:4], "rows": rows}
 
 
 def fetch_details(key, items, cache, now):
@@ -398,7 +441,8 @@ def fetch_details(key, items, cache, now):
     stale = (now - timedelta(days=DETAIL_TTL_DAYS)).strftime("%Y-%m-%d")
     # 일괄입찰인데 묶인 물건 목록(bat)을 아직 안 받은 것도 다시 받음
     need_bat = lambda it: it.get("batch") and "bat" not in cache.get(it["id"], {})
-    todo = [it for it in items if cache.get(it["id"], {}).get("at", "") < stale or need_bat(it)]
+    old_ver = lambda it: cache.get(it["id"], {}).get("v", 0) < DETAIL_VER
+    todo = [it for it in items if cache.get(it["id"], {}).get("at", "") < stale or need_bat(it) or old_ver(it)]
     # 일괄 목록 없는 것 → 지분물건 → 농지(전·답·과수원, 농취증 확인용) → 나머지, 같은 묶음 안에서는 마감 빠른 것 먼저
     todo.sort(key=lambda it: (not need_bat(it), not it["share"], (it.get("useS") or "") not in ("전", "답", "과수원"), it["end"] or "9999"))
     todo = todo[:DETAIL_MAX]
@@ -439,6 +483,7 @@ def fetch_details(key, items, cache, now):
                         "evict": r.get("evcRsbyTrgtCont") or None,
                         "caution": (r.get("pytnMtrsCont") or "").strip()[:600] or None,
                         "bat": parse_batch(r.get("batcBidCltrClgList")),
+                        **parse_extra(r),
                     }
             if calls % 50 == 0:
                 print(f"  상세 {calls}건 진행", flush=True)
@@ -690,6 +735,9 @@ def main():
         it["caution"] = d.get("caution")
         if d.get("bat"):
             it["bat"] = d["bat"]
+        for k in ("apsl", "rgst", "lease", "loc", "usep", "dtbt", "photos"):
+            if d.get(k):
+                it[k] = d[k]
 
     print("[입찰정보] 지난 회차 결과·전체 일정 조회")
     bidinfo = load_json(BIDINFO_PATH, {})

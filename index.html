@@ -199,6 +199,16 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rtable tr.click{cursor:pointer}.rtable tr.click:hover td{background:#f6fbf8}
 .rtable .nm{text-align:left;white-space:normal;min-width:220px;max-width:380px}
 .rtable .rm{display:none}
+.rounds table,.hist table{word-break:keep-all}
+.rounds th,.rounds td:first-child,.hist td:not(.bnm),.hist th{white-space:nowrap}
+@media (max-width:560px){.rounds table,.hist table{font-size:12.5px}.rounds td,.rounds th{padding-left:4px;padding-right:4px}}
+.head{position:relative}.star,.memo-ic{z-index:3}.pcnt{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px;pointer-events:none}
+.rgl{font-size:13px;color:var(--sub);background:#f4f6fb;border-radius:8px;padding:5px 9px;line-height:1.55}.rgl b{color:var(--ink)}.rgl .k{display:inline-block;min-width:30px;font-weight:700;color:#5b3cc4}
+a.apsl{color:var(--blue);font-weight:600;text-decoration:none;font-size:13.5px}
+.info{margin-top:8px;font-size:13px;color:var(--sub);line-height:1.55}.info div+div{margin-top:3px}.info b{color:var(--ink);margin-right:4px}
+.hist td.bnm{text-align:left;white-space:normal;max-width:180px}
+.lb .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);color:#fff;border:0;font-size:28px;width:44px;height:64px;border-radius:10px;cursor:pointer}
+.lb .nav.p{left:10px}.lb .nav.n{right:10px}.lb .cnt{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:#fff;font-size:14px}
 .batl{background:#eef4fb;border-radius:8px;padding:5px 9px;font-size:13px;color:var(--sub)}.batl b{color:var(--ink)}
 .more{text-align:center;padding:10px 0 4px}.more .btn{padding:10px 18px}.more .mute{color:var(--mute);font-size:13px}
 @media (max-width:560px){
@@ -755,7 +765,8 @@ async function fetchHousePrice(key, el, pnu) {
   return null;
 }
 // ───── 토지이용계획(브이월드 NED): 도시계획시설 저촉·사업구역 → 수용 가능성 ─────
-const EXPRO_FAC = /(대로|중로|소로|광로|도로|공원|녹지|광장|주차장|학교|유원지|철도|공공청사|공공공지|유수지|저수지|시장|체육시설|문화시설|도서관|운동장|정류장|폐기물|하수|수도|전기공급|방재|도시계획시설)/;
+// 실제로 땅을 사들이는(보상하는) 도시계획시설만: 도로·공원·녹지·광장·주차장·학교·철도 등 (상하수도·전기선 같은 선형 시설은 땅을 잘 안 사들여서 뺌)
+const EXPRO_FAC = /(대로|중로|소로|광로|도로|공원|녹지|광장|주차장|학교|유원지|철도|공공청사|공공공지|유수지|저수지|시장|체육시설|문화시설|도서관|운동장)/;
 const EXPRO_ZONE = /(택지개발|공공주택지구|도시개발구역|산업단지|정비구역|재개발|재건축|역세권개발|도시재생|국민임대|보금자리|개발예정|신도시|공공지원민간임대)/;
 async function fetchLandUses(key, pnu) {
   try {
@@ -779,9 +790,13 @@ const usesOf = it => it.uses || (it.pnu && (USES[stdPnu(it.pnu)] || USES[it.pnu]
 // 수용 가능: 도시계획시설에 포함·저촉되었거나, 택지·도시개발 같은 사업구역에 들어간 경우 (접합 = 옆에 붙기만 한 것은 제외)
 function exproOf(L) {
   const u = (L && L.uses) || [];
-  const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || (EXPRO_FAC.test(x.n) && !/접합/.test(x.c))) && !/지역$|지구단위/.test(x.n));
+  // 땅이 시설·사업구역 안에 '포함'되거나 '저촉'된 것만 (접합·접함 = 옆에 붙기만 한 것, 표시 없는 것은 뺌)
+  const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || EXPRO_FAC.test(x.n)) && /포함|저촉/.test(x.c) && !/지역$|지구단위/.test(x.n));
   const seen = new Set(); return hit.filter(x => !seen.has(x.n) && seen.add(x.n));
 }
+// 땅 전체가 시설·구역 안(포함)이면 '수용 가능', 일부만 걸리면(저촉) '일부 수용'
+const exproLbl = ex => ex.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
+const exproChip = ex => `<span class="chip c-expro" title="${exproLbl(ex) === '수용 가능' ? '땅이 도시계획시설·개발사업 구역 안에 포함' : '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음'}">${exproLbl(ex)}</span>`;
 // 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
 function showLand(el, L) {
   el.innerHTML = landHtml(L, el); el.classList.remove('loading');
@@ -811,7 +826,7 @@ function landHtml(L, el) {
   if (el && el.closest && !L.none) {
     const c = el.closest('.card'), chips = c && c.querySelector('.chips');
     const has = exproOf(L).length > 0, cur = chips && chips.querySelector('.c-expro');
-    if (chips && has && !cur) chips.insertAdjacentHTML('beforeend', '<span class="chip c-expro" title="도시계획시설에 걸렸거나 개발사업 구역 안: 토지보상(수용) 가능성">수용 가능</span>');
+    if (chips && has && !cur) chips.insertAdjacentHTML('beforeend', exproChip(exproOf(L)));
     if (cur && !has) cur.remove();
   }
   if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
@@ -844,7 +859,7 @@ function landHtml(L, el) {
     html += `<br><span class="lseg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="lseg" title="최저입찰가 ÷ 공시가">최저가 =&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
   const ex = exproOf(L);
-  if (ex.length) html += `<div class="expro"><b>수용 가능</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}</div>`;
+  if (ex.length) html += `<div class="expro"><b>${exproLbl(ex)}</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}</div>`;
   return html;
 }
 const landQueue = []; let landBusy = 0;
@@ -971,7 +986,8 @@ function searchText(it) {
     it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
     q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
     L && L.zone, L && L.jimok && (JIMOK[L.jimok] || L.jimok), L && L.road, L && L.height,
-    exproOf({ uses: usesOf(it) }).length ? '수용 가능 수용' : '',
+    exproOf({ uses: usesOf(it) }).length ? '수용 가능 일부 수용 ' + exproLbl(exproOf({ uses: usesOf(it) })) : '',
+    (it.rgst || []).map(x => x[0]).join(' '), (it.lease || []).map(x => x.t).join(' '), it.usep, it.loc,
     it.bld && !it.bld.none ? [it.bld.use, it.bld.nm, saleKind(it) === 'land' ? '건물 있음' : ''].join(' ') : (it.bld && saleKind(it) !== 'land' ? '대장 없음' : ''), (usesOf(it) || []).map(x => x.n).join(' '),
     (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
 }
@@ -1043,6 +1059,16 @@ function batchLine(it) {
   const uses = (b.uses || []).map(([u, n]) => `${esc(u)} ${n}`).join(', ');
   return `<div class="batl" style="grid-column:span 2">일괄 <b>${b.n}건</b> 합계${parts ? ' · ' + parts : ''}${uses ? `<br><span class="area-sub">${uses}${b.n > (b.uses || []).reduce((s, [, n]) => s + n, 0) ? ' 등' : ''}</span>` : ''}</div>`;
 }
+// 사진 크게 보기: 원본을 먼저, 안 되면 썸네일
+function lbShow(lb, i) {
+  const L = lb._list, n = L.length; i = (i + n) % n; lb._i = i;
+  const img = lb.querySelector('img'), thumb = L[i];
+  img.referrerPolicy = 'no-referrer';
+  img.onerror = () => { img.onerror = null; img.src = thumb; };
+  img.src = thumb.replace(/([?&])downloadImageKind=THNL_NM&?/, '$1').replace(/[?&]$/, '');
+  lb.querySelectorAll('.nav').forEach(b => b.style.display = n > 1 ? '' : 'none');
+  lb.querySelector('.cnt').textContent = n > 1 ? `${i + 1} / ${n}` : '';
+}
 function bldDesc(b) {
   const fl = b.up ? `지상${b.up}층${b.dn ? `·지하${b.dn}층` : ''}` : '';
   return [b.use, b.st, fl, b.yr && +b.yr >= 1920 && `${b.yr}년 사용승인`].filter(Boolean).map(esc).join(' · ');
@@ -1083,6 +1109,28 @@ function histHtml(it) {
   const sum = Object.entries(cnt).map(([k, v]) => `${esc(k)} ${v}회`).join(' · ');
   const rows = h.slice(0, 12).map(x => `<tr><td>${esc(nsqLabel(x.nsq, x.d, it))}</td><td>${esc((x.d || '').slice(2, 10))}</td><td class="st-${x.st === '유찰' ? 'f' : x.st === '취소' ? 'c' : 'o'}">${esc(x.st)}</td><td>${x.lo ? won(x.lo) : '-'}</td></tr>`).join('');
   return `<div class="hist"><b>지난 회차 결과</b> <span>${sum}</span><table><tr><th>회차</th><th>개찰일</th><th>결과</th><th>최저가</th></tr>${rows}</table>${h.length > 12 ? `<div class="more">최근 12개만 표시 (전체 ${h.length}개)</div>` : ''}</div>`;
+}
+// 등기 권리·점유 한 줄: 공유자 수, 압류·근저당 등 건수, 전입세대·임차인
+const RG_UNIT = t => /공유자|임차인|세대|소유자|채무자/.test(t) ? '명' : '건';
+function rightsLine(it) {
+  const rg = (it.rgst || []).map(([t, n]) => `${esc(t)} <b>${n}${RG_UNIT(t)}</b>`);
+  const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
+  const le = Object.entries(ls).map(([t, mvs]) => { const m = mvs.filter(Boolean).sort()[0]; return `${esc(t)} <b>${mvs.length}${RG_UNIT(t)}</b>${m ? ` (전입 ${esc(m.slice(2, 7).replace('-', '.'))})` : ''}`; });
+  if (!rg.length && !le.length) return '';
+  return `<div class="rgl" style="grid-column:span 2" title="온비드 공고의 등기부상 권리·임대차 정보 (이름은 가려져 있음)">${rg.length ? `<span class="k">등기</span> ${rg.join(' · ')}` : ''}${rg.length && le.length ? '<br>' : ''}${le.length ? `<span class="k">점유</span> ${le.join(' · ')}` : ''}</div>`;
+}
+// 회차표 펼침: 위치·이용 현황, 배분요구 종기
+function infoHtml(it) {
+  const rows = [it.usep && ['이용 현황', it.usep], it.loc && ['위치·부근', it.loc], it.dtbt && ['배분요구 종기', it.dtbt]].filter(Boolean);
+  return rows.length ? `<div class="info">${rows.map(([k, v]) => `<div><b>${k}</b> ${esc(v)}</div>`).join('')}</div>` : '';
+}
+// 회차표 펼침: 일괄입찰로 묶인 물건 목록
+function batchTable(it) {
+  const r = it.batch && it.bat && it.bat.rows; if (!r || !r.length) return '';
+  const tot = r.reduce((s, x) => s + (x.ap || 0), 0);
+  return `<div class="hist"><b>일괄로 묶인 물건 ${it.bat.n}건</b>${it.bat.n > r.length ? ` <span>(앞 ${r.length}건)</span>` : ''}<table><tr><th>물건</th><th>용도</th><th>면적</th><th>감정가</th></tr>`
+    + r.map(x => `<tr><td class="bnm">${esc(x.nm.replace(/^\S+\s+\S+\s+/, ''))}</td><td>${esc(x.u)}</td><td>${x.a ? Math.round(x.a).toLocaleString() + '㎡' : x.b ? Math.round(x.b).toLocaleString() + '㎡(건물)' : '-'}</td><td>${x.ap ? won(x.ap) + (tot ? ` <span class="area-sub">${x.ap / tot < 0.01 ? '1% 미만' : Math.round(x.ap / tot * 100) + '%'}</span>` : '') : '-'}</td></tr>`).join('')
+    + `</table></div>`;
 }
 // 입찰 조건: 보증금·잔금·차순위·공동입찰·자격
 function condHtml(it) {
@@ -1138,7 +1186,7 @@ function card(it) {
   if (it.farm) chips.push('<span class="chip c-farm" title="온비드 공고에 농지취득자격증명 필요로 적혀 있음">농취증</span>');
   else if (/^(전|답|과수원)$/.test(it.useS || '') && !(usesOf(it) || []).some(x => /(주거|상업|공업)지역$/.test(x.n))) chips.push('<span class="chip c-farm" data-farmauto="1" title="농지(전·답·과수원)라 농취증이 필요합니다. 주거·상업·공업지역이면 필요 없어요">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
-  if (exproOf({ uses: usesOf(it) }).length) chips.push('<span class="chip c-expro" title="도시계획시설에 걸렸거나 개발사업 구역 안: 토지보상(수용) 가능성">수용 가능</span>');
+  if (exproOf({ uses: usesOf(it) }).length) chips.push(exproChip(exproOf({ uses: usesOf(it) })));
   const rc = reachOf(it);
   if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
   const p = ppp(it);
@@ -1148,7 +1196,7 @@ function card(it) {
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
     ${fav && !memos[it.id] ? `<button class="memo-ic" data-memo="${esc(it.id)}" title="메모 쓰기">✎</button>` : ''}
     <div class="head ${it.thumb ? '' : 'nothumb'}">
-      ${it.thumb ? `<img class="thumb" data-zoom="1" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">` : ''}
+      ${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
         <div class="chips" style="margin-bottom:9px">${chips.join('')}</div>
         <div class="name">${esc(it.name)}</div>
@@ -1169,11 +1217,13 @@ function card(it) {
       <div>유찰 <b>${it.fails}회</b></div>
       <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b>${it.batch ? ` <span class="area-sub" title="${it.bat ? '묶인 물건 면적 합계로 계산' : '여러 물건을 한 번에 입찰하는 일괄입찰이라 가격이 합계입니다'}">(일괄)</span>` : ''}</div>
       ${batchLine(it)}
+      ${rightsLine(it)}
       <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${esc((it.start||'미정').slice(0,10))} ~ ${esc((it.end||'미정').slice(0,10))}` : `입찰 <b>${esc(it.start || '미정')} ~ ${esc(it.end || '미정')}</b>`}</div>
       <div style="grid-column:span 2">${esc(it.prpt)} · ${esc(it.org)}</div>
+      ${it.apsl ? `<div style="grid-column:span 2"><a class="apsl" href="${esc(it.apsl.url)}" target="_blank" rel="noopener">감정평가서 보기 ↗</a> <span class="area-sub">${esc((it.apsl.d || '').slice(2))}${it.apsl.org ? ' · ' + esc(it.apsl.org.replace(/감정평가(사)?(사무소|법인)?|주식회사|㈜|\(주\)/g, '').trim()) : ''}</span></div>` : ''}
       <div class="mng" style="grid-column:span 2">물건관리번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span></div>
     </div>
-    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${histHtml(it)}${condHtml(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
+    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
       <a class="btn sm" href="https://map.naver.com/p/search/${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="네이버 지도에서 위치·거리뷰·지적편집도 보기">지도</a>
@@ -1468,7 +1518,7 @@ async function prefetchUses() {
         if (exproOf({ uses: usesOf(it) }).length) {
           found++;
           const st = document.querySelector(`.star[data-fav="${CSS.escape(it.id)}"]`), chips = st && st.closest('.card').querySelector('.chips');
-          if (chips && !chips.querySelector('.c-expro')) chips.insertAdjacentHTML('beforeend', '<span class="chip c-expro" title="도시계획시설에 걸렸거나 개발사업 구역 안: 토지보상(수용) 가능성">수용 가능</span>');
+          if (chips && !chips.querySelector('.c-expro')) chips.insertAdjacentHTML('beforeend', exproChip(exproOf({ uses: usesOf(it) })));
         }
       } catch (e) {}
       done++; if (done % 10 === 0) show(false);
@@ -1665,12 +1715,23 @@ $('#list').addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]');
   if (z) {
     let lb = document.querySelector('.lb');
-    if (!lb) { lb = document.createElement('div'); lb.className = 'lb'; lb.innerHTML = '<span class="x">✕</span><img alt="">'; document.body.appendChild(lb); lb.addEventListener('click', () => lb.classList.remove('open')); }
-    const img = lb.querySelector('img'), thumb = z.src;
-    // 원본 크기 사진을 먼저 시도하고, 안 되면 썸네일을 크게 보여줌
-    img.onerror = () => { img.onerror = null; img.src = thumb; };
-    img.referrerPolicy = 'no-referrer';
-    img.src = thumb.replace(/([?&])downloadImageKind=THNL_NM&?/, '$1').replace(/[?&]$/, '');
+    if (!lb) {
+      lb = document.createElement('div'); lb.className = 'lb';
+      lb.innerHTML = '<span class="x">✕</span><button class="nav p" aria-label="이전 사진">‹</button><img alt=""><button class="nav n" aria-label="다음 사진">›</button><div class="cnt"></div>';
+      document.body.appendChild(lb);
+      lb.addEventListener('click', ev => {
+        if (ev.target.closest('.nav')) { ev.stopPropagation(); lbShow(lb, lb._i + (ev.target.closest('.p') ? -1 : 1)); return; }
+        lb.classList.remove('open');
+      });
+      document.addEventListener('keydown', ev => { if (lb.classList.contains('open') && /Arrow(Left|Right)/.test(ev.key)) lbShow(lb, lb._i + (ev.key === 'ArrowLeft' ? -1 : 1)); });
+      let sx = null;
+      lb.addEventListener('touchstart', ev => { sx = ev.touches[0].clientX; }, { passive: true });
+      lb.addEventListener('touchend', ev => { if (sx == null) return; const dx = ev.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { lbShow(lb, lb._i + (dx > 0 ? -1 : 1)); lb._swiped = true; setTimeout(() => lb._swiped = false, 300); } });
+      lb.addEventListener('click', ev => { if (lb._swiped) { ev.stopImmediatePropagation(); } }, true);
+    }
+    const it = state.data.items.find(x => x.id === z.dataset.zoom);
+    lb._list = (it && it.photos && it.photos.length) ? it.photos : [z.src];
+    lbShow(lb, Math.max(0, lb._list.findIndex(u => u === z.src)));
     lb.classList.add('open');
     return;
   }
