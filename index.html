@@ -829,6 +829,18 @@ function updateSgg(keep) {
   fillSelect($('#sgg'), list, keep);
 }
 
+// 키워드 검색 대상: 카드에 보이는 글자 전부 + 토지정보(불러온 것) + 메모
+function searchText(it) {
+  const L = (it.pnu && landCache[it.pnu]) || null;
+  const q = it.sqms || {};
+  return [it.id, it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt, it.status,
+    it.pvct ? '수의계약' : '', it.share ? '지분' : '단독', it.batch ? '일괄입찰' : '', /신탁/.test(it.prpt || '') ? '신탁' : '',
+    it.farm || /^(전|답|과수원)$/.test(it.useS || '') ? '농취증 농지' : '', saleKind(it) === 'bld' ? '건물만' : '',
+    it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
+    q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
+    L && L.zone, L && L.jimok && (JIMOK[L.jimok] || L.jimok), L && L.road, L && L.height,
+    (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
+}
 function filtered() {
   const sd = $('#sido').value, sg = $('#sgg').value;
   const maxP = parseFloat($('#maxPrice').value) * 1e4 || null;
@@ -851,7 +863,7 @@ function filtered() {
     if ($('#hidePvct').checked && it.pvct) return false;
     if (hideBatch && it.batch) return false;
     if (q.length) {
-      const hay = [it.id, it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt, it.pvct ? '수의계약' : '', it.share ? '지분' : '', memos[it.id] || ''].join(' ').toLowerCase();
+      const hay = searchText(it);
       if (!q.every(w => hay.includes(w))) return false;
     }
     return true;
