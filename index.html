@@ -212,6 +212,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rtable tr.click{cursor:pointer}.rtable tr.click:hover td{background:#f6fbf8}
 .rtable .nm{text-align:left;white-space:normal;min-width:220px;max-width:380px}
 .rtable .rm{display:none}
+.reachline .rsub{font-size:12.5px;opacity:.85}
 .crows{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fbfdfc}
 .crow{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:7px 10px;border-top:1px solid #eaf2ee;align-items:start}
 .crow:first-child{border-top:0}
@@ -1332,7 +1333,8 @@ function card(it) {
   const rc = reachOf(it);
   if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
   const p = ppp(it);
-  const reachLine = rc ? `<div class="reachline"><b>${esc(nsqLabel(rc.nsq, rc.start, it))} (${esc((rc.start||'').slice(5,10))}~)</b>에 최저가 <b>${won(rc.lowest)}</b>으로 내려옵니다 · 지금 회차는 ${won(it.lowest)}</div>` : '';
+  // 두 줄로 딱 나눔: 1줄 언제 얼마로 내려오는지 / 2줄 지금 회차 가격
+  const reachLine = rc ? `<div class="reachline"><div class="l1"><b>${esc(nsqLabel(rc.nsq, rc.start, it))} (${esc((rc.start||'').slice(5,10))}~)</b> 최저가 <b>${won(rc.lowest)}</b>으로 내려와요</div><div class="l1 rsub">지금 회차 ${won(it.lowest)}</div></div>` : '';
   const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (rc && r.nsq === rc.nsq && r.start === rc.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
   return `<article class="card ${fav ? 'fav' : ''}">
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
