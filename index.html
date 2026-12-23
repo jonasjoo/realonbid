@@ -163,7 +163,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .name .nw{white-space:nowrap}.name{font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .head{min-height:74px}
 @media (max-width:600px){.name{font-size:14.5px}}
-@media (min-width:601px){.areas{min-height:5.7em}}
+@media (min-width:601px){.areas{min-height:2.9em}}.aline .a1.a2{white-space:normal}
 .aline .a1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aline .area-sub{display:block;word-break:keep-all}
 @media (max-width:420px){.crow{grid-template-columns:28px minmax(0,1fr);gap:6px;padding:7px 8px}.card{padding:12px}}
 /* 배지: 카드 전체 폭 한 줄, 넘치면 옆으로 밀어 보기 (두 줄로 내려가 아래가 밀리지 않게) */
@@ -455,8 +455,9 @@ const reachOf = it => {
 const nsqLabel = (nsq, start, it) => nsq == null || nsq === '' ? '-' : (it && it.prpt !== '압류재산') ? nsq + '회차' : (start ? start.slice(2,4) + '년 ' : '') + nsq + '회';
 // 큰 금액은 '636억 7,041만'에서 억과 만 사이에서만 줄바꿈 (숫자와 '만'이 떨어지지 않게)
 const wonNw = v => String(won(v)).split(' ').map(t => `<span class="nw">${t}</span>`).join(' ');
-const py = sqm => (sqm * 0.3025).toLocaleString(undefined, { maximumFractionDigits: 1 });
-const sqmTxt = v => `${Number(v).toLocaleString(undefined,{maximumFractionDigits:2})}㎡\u00a0(${py(v)}평)`;
+// 1,000 이상은 소수점 생략 (9,540.89㎡ → 9,541㎡): 큰 땅도 한 줄에
+const py = sqm => (sqm * 0.3025).toLocaleString(undefined, { maximumFractionDigits: sqm * 0.3025 >= 1000 ? 0 : 1 });
+const sqmTxt = v => `${Number(v).toLocaleString(undefined,{maximumFractionDigits: v >= 1000 ? 0 : 2})}㎡\u00a0(${py(v)}평)`;
 // 면적: 지분이면 지분면적·지분비율·전체면적, 아니면 전체면적
 // 집합건물(호실): 토지는 '대지권', 건물은 '전용'으로 표시
 const isUnit = it => /\d+\s*호(?!선)/.test(it.name || '') || /^(아파트|다세대주택|연립주택|도시형생활주택|오피스텔)$/.test(useOf(it));
@@ -500,7 +501,20 @@ function areaLines(it) {
   const kind = saleKind(it);
   if (kind === 'land') return line(one('토지', 'land', it.landSqm), '건물 제외');
   if (kind === 'bld') return line(one('건물', 'bld', it.bldSqm), `<b style="color:var(--red)">${unit ? '대지권' : '토지'} 제외</b>`);
-  return line(one('토지', 'land', it.landSqm)) + line(one('건물', 'bld', it.bldSqm));
+  // 토지+건물(아파트·빌라 지분 등): 두 줄로 통일 — 첫 줄 면적 둘, 둘째 줄 지분·전체
+  const lab = k => unit ? (k === 'land' ? '대지권' : '전용') : (k === 'land' ? '토지' : '건물');
+  const ar = k => shareArea(it.sqms && it.sqms[k], k === 'land' ? it.landSqm : it.bldSqm);
+  const a1 = ['land', 'bld'].map(k => `${lab(k)} <b>${ar(k) ? sqmTxt(ar(k)) : '-'}</b>`).join(' · ');
+  let sub = '';
+  if (it.share) {
+    // 집합건물은 전용 기준 지분(대지권 비율은 단지 전체 대비라 의미 없음), 그 외는 토지 기준
+    const k = unit ? 'bld' : 'land', o = one(lab(k), k, k === 'land' ? it.landSqm : it.bldSqm);
+    const d = it.sqms && it.sqms[k] || {};
+    const pct = (o.h.match(/area-share">([^<]+)</) || [])[1] || '';
+    const frac = (o.sub || '').match(/지분 ([^ ·]+)/);
+    sub = [frac ? `지분 ${frac[1]}` : '', pct, d.total && d.total >= (ar(k) || 0) ? `전체 ${lab(k)} ${sqmTxt(d.total)}` : ''].filter(Boolean).join(' · ');
+  }
+  return `<div class="aline" style="grid-column:span 2"><div class="a1 a2">${a1}</div>${sub ? `<div class="area-sub">${sub}</div>` : ''}</div>`;
 }
 // 토지이음: PNU(19자리)로 지번 검색값을 채워 바로 열기
 function eumLink(pnu) {
