@@ -121,7 +121,6 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .c-new{background:var(--pink-soft);color:var(--pink)}
 .c-trust{background:#e6eaf7;color:#3f51a8}
 .c-farm{background:#eaf4e2;color:#4c7a2b}
-.c-farm2{background:#fff;color:#4c7a2b;border:1px dashed #a9cf8e}
 .area-share{color:var(--violet);font-weight:700}
 .area-sub{color:var(--mute);font-size:12.5px}
 .caution{margin-top:7px;white-space:pre-line;color:var(--sub);font-size:13px;line-height:1.5}
@@ -413,6 +412,23 @@ function findRows(o) {  // 응답 구조가 달라도 '필드 객체 배열'을 
 }
 // 새 시도코드(전북 52, 강원 51)로 자료가 없으면 예전 코드(45, 42)로 다시 찾음
 const OLD_SIDO = { '52': '45', '51': '42' };
+// 상세 정보(필지번호)가 없는 물건: 브이월드 주소 검색으로 필지번호(PNU)를 찾음
+async function pnuByAddr(addr) {
+  const k = 'A:' + addr;
+  if (landCache[k]) return landCache[k].pnu || null;
+  const key = vwKey(); if (!key || !addr) return null;
+  let pnu = null;
+  try {
+    const d = await jsonp('https://api.vworld.kr/req/search?' + new URLSearchParams({ service: 'search', request: 'search', version: '2.0', crs: 'EPSG:4326',
+      size: '1', page: '1', query: addr, type: 'address', category: 'parcel', format: 'json', errorformat: 'json', key }), 10000);
+    const it = d && d.response && d.response.result && (d.response.result.items || [])[0];
+    const id = it && String(it.id || '');
+    // 검색 결과는 표준 PNU(일반 1 / 산 2) → 이 페이지가 쓰는 온비드 형식(일반 0 / 산 1)으로 맞춤
+    if (/^\d{19}$/.test(id) && /^[12]$/.test(id[10])) pnu = id.slice(0, 10) + String(+id[10] - 1) + id.slice(11);
+  } catch (e) { return null; }
+  landCache[k] = { pnu, v: 2 }; saveLand();
+  return pnu;
+}
 async function fetchLand(pnu) {
   const key = vwKey(); if (!key) return null;
   // 온비드 PNU는 11번째 자리가 일반 0 / 산 1 이라, 표준(일반 1 / 산 2)으로 바꿔 먼저 조회
@@ -634,6 +650,14 @@ const landQueue = []; let landBusy = 0;
 function pumpLand() {
   while (landBusy < 2 && landQueue.length) {
     const el = landQueue.shift(), pnu = el.dataset.pnu;
+    if (!pnu && el.dataset.addr) {
+      landBusy++;
+      pnuByAddr(el.dataset.addr).then(p => {
+        if (p) { el.dataset.pnu = p; const sb = el.closest('.card') && el.closest('.card').querySelector('[data-sat]'); if (sb) sb.dataset.sat = p; landQueue.unshift(el); }
+        else { el.textContent = '주소로 필지를 찾지 못해 토지정보를 불러오지 못했습니다'; el.classList.remove('loading'); }
+      }).finally(() => { landBusy--; pumpLand(); });
+      continue;
+    }
     if (landCache[pnu]) { el.innerHTML = landHtml(landCache[pnu], el); el.classList.remove('loading'); continue; }
     landBusy++;
     fetchLand(pnu).then(L => { if (L && !L.none) { landCache[pnu] = L; saveLand(); } document.querySelectorAll(`.landinfo[data-pnu="${pnu}"]`).forEach(e => { e.innerHTML = landHtml(L, e); e.classList.remove('loading'); }); })
@@ -800,7 +824,7 @@ function card(it) {
   if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
   if (it.farm) chips.push('<span class="chip c-farm" title="농지취득자격증명이 있어야 소유권 이전 가능">농취증</span>');
   // 상세 정보를 아직 못 받은 농지: 농취증 여부 미확인
-  else if (/^(전|답|과수원)$/.test(it.useS || '') && !it.pnu && !it.sqms) chips.push('<span class="chip c-farm2" title="상세 정보를 아직 받지 못했어요. 농지는 대부분 농취증이 필요합니다">농취증?</span>');
+  else if (/^(전|답|과수원)$/.test(it.useS || '') && !it.pnu && !it.sqms) chips.push('<span class="chip c-farm" title="농지(전·답·과수원)는 대부분 농취증이 필요합니다. 온비드 공고에서 확인하세요">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
   const rc = reachOf(it);
   if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
@@ -825,7 +849,7 @@ function card(it) {
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
-    ${it.pnu && vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu)}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}">토지정보 불러오는 중…</div>` : ''}
+    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}">토지정보 불러오는 중…</div>` : ''}
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
@@ -838,7 +862,7 @@ function card(it) {
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
       <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰·지적편집도 보기">지도</a>
-      ${it.pnu && vwKey() ? `<button class="btn sm" data-sat="${esc(it.pnu)}" data-title="${esc(addrOf(it))}" title="브이월드 위성사진에 필지 경계 표시">위성</button>` : ''}
+      ${vwKey() && (it.pnu || addrOf(it)) ? `<button class="btn sm" data-sat="${esc(it.pnu || '')}" data-addr="${esc(addrOf(it))}" data-title="${esc(addrOf(it))}" title="브이월드 위성사진에 필지 경계 표시">위성</button>` : ''}
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
     </div>
   </article>`;
@@ -1215,7 +1239,11 @@ $('#list').addEventListener('click', e => {
     return;
   }
   const sb = e.target.closest('[data-sat]');
-  if (sb) { openSat(sb.dataset.sat, sb.dataset.title); return; }
+  if (sb) {
+    if (sb.dataset.sat) { openSat(sb.dataset.sat, sb.dataset.title); return; }
+    pnuByAddr(sb.dataset.addr).then(p => { if (p) { sb.dataset.sat = p; openSat(p, sb.dataset.title); } else toast('주소로 필지를 찾지 못했습니다'); });
+    return;
+  }
   const u = e.target.closest('[data-eum]');
   if (u) {
     const addr = u.dataset.eum;
