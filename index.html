@@ -199,6 +199,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rtable tr.click{cursor:pointer}.rtable tr.click:hover td{background:#f6fbf8}
 .rtable .nm{text-align:left;white-space:normal;min-width:220px;max-width:380px}
 .rtable .rm{display:none}
+.batl{background:#eef4fb;border-radius:8px;padding:5px 9px;font-size:13px;color:var(--sub)}.batl b{color:var(--ink)}
 .more{text-align:center;padding:10px 0 4px}.more .btn{padding:10px 18px}.more .mute{color:var(--mute);font-size:13px}
 @media (max-width:560px){
   .rlist th,.rlist td{display:none}
@@ -880,8 +881,12 @@ const reachDate = it => it.reach ? it.reach.start : it.start;
 const ppp = it => {
   const q = it.sqms || {};
   const a = (isUnit(it) || saleKind(it) === 'bld') ? shareArea(q.bld, it.bldSqm) : (shareArea(q.land, it.landSqm) || shareArea(q.bld, it.bldSqm));
-  // 일괄입찰은 가격이 여러 물건 합계라 이 물건 면적으로 나누면 틀림
-  const v = (it.lowest && a && !it.batch) ? it.lowest / pyeong(a) : null;
+  // 일괄입찰: 가격이 묶음 전체 합계라 묶인 물건 면적 합계로 나눔 (목록을 아직 못 받았으면 계산 안 함)
+  let v;
+  if (it.batch) {
+    const b = it.bat, ba = b ? ((isUnit(it) || saleKind(it) === 'bld') ? (b.bld || b.land) : (b.land || b.bld)) : 0;
+    v = it.lowest && ba ? it.lowest / pyeong(ba) : null;
+  } else v = (it.lowest && a) ? it.lowest / pyeong(a) : null;
   // 평당 7억이 넘으면 여러 필지 중 일부 면적만 들어온 경우라 계산하지 않음
   return v && v > 7e8 ? null : v;
 };
@@ -1031,6 +1036,13 @@ function mktHtml(it) {
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
 // 건축물대장 한 줄: 건물 물건은 용도·구조·층수·연도, 토지만 물건은 '이 땅에 건물 있음'
+// 일괄입찰 묶음 한 줄: 필지 수 · 토지/건물 합계 · 용도별 개수
+function batchLine(it) {
+  const b = it.batch && it.bat; if (!b) return '';
+  const parts = [b.land ? `토지 ${sqmTxt(b.land)}` : '', b.bld ? `건물 ${sqmTxt(b.bld)}` : ''].filter(Boolean).join(' · ');
+  const uses = (b.uses || []).map(([u, n]) => `${esc(u)} ${n}`).join(', ');
+  return `<div class="batl" style="grid-column:span 2">일괄 <b>${b.n}건</b> 합계${parts ? ' · ' + parts : ''}${uses ? `<br><span class="area-sub">${uses}${b.n > (b.uses || []).reduce((s, [, n]) => s + n, 0) ? ' 등' : ''}</span>` : ''}</div>`;
+}
 function bldDesc(b) {
   const fl = b.up ? `지상${b.up}층${b.dn ? `·지하${b.dn}층` : ''}` : '';
   return [b.use, b.st, fl, b.yr && +b.yr >= 1920 && `${b.yr}년 사용승인`].filter(Boolean).map(esc).join(' · ');
@@ -1155,7 +1167,8 @@ function card(it) {
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
-      <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b>${it.batch ? ' <span class="area-sub" title="여러 물건을 한 번에 입찰하는 일괄입찰이라 가격이 합계입니다">(일괄)</span>' : ''}</div>
+      <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b>${it.batch ? ` <span class="area-sub" title="${it.bat ? '묶인 물건 면적 합계로 계산' : '여러 물건을 한 번에 입찰하는 일괄입찰이라 가격이 합계입니다'}">(일괄)</span>` : ''}</div>
+      ${batchLine(it)}
       <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${esc((it.start||'미정').slice(0,10))} ~ ${esc((it.end||'미정').slice(0,10))}` : `입찰 <b>${esc(it.start || '미정')} ~ ${esc(it.end || '미정')}</b>`}</div>
       <div style="grid-column:span 2">${esc(it.prpt)} · ${esc(it.org)}</div>
       <div class="mng" style="grid-column:span 2">물건관리번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span></div>

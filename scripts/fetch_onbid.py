@@ -373,15 +373,34 @@ def _detail_one(key, cid):
     return rows
 
 
+def parse_batch(lst):
+    """일괄입찰로 묶인 물건 목록 → 필지 수·토지/건물 면적 합계·용도별 개수"""
+    if not lst:
+        return None
+    if isinstance(lst, dict):
+        lst = [lst]
+    land = sum(_num(x.get("landSqms")) or 0 for x in lst)
+    bld = sum(_num(x.get("bldSqms")) or 0 for x in lst)
+    uses = {}
+    for x in lst:
+        u = x.get("cltrUsgSclsCtgrNm") or x.get("cltrUsgMclsCtgrNm") or ""
+        if u:
+            uses[u] = uses.get(u, 0) + 1
+    return {"n": len(lst), "land": round(land, 2), "bld": round(bld, 2),
+            "uses": sorted(uses.items(), key=lambda kv: -kv[1])[:4]}
+
+
 def fetch_details(key, items, cache, now):
     """상세(면적상세, PNU, 유의사항)를 새 물건 위주로 4건씩 동시에 받아 cache 에 저장. 호출 수 반환."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
     today = now.strftime("%Y-%m-%d")
     stale = (now - timedelta(days=DETAIL_TTL_DAYS)).strftime("%Y-%m-%d")
-    todo = [it for it in items if cache.get(it["id"], {}).get("at", "") < stale]
-    # 지분물건 → 농지(전·답·과수원, 농취증 확인용) → 나머지, 같은 묶음 안에서는 마감 빠른 것 먼저
-    todo.sort(key=lambda it: (not it["share"], (it.get("useS") or "") not in ("전", "답", "과수원"), it["end"] or "9999"))
+    # 일괄입찰인데 묶인 물건 목록(bat)을 아직 안 받은 것도 다시 받음
+    need_bat = lambda it: it.get("batch") and "bat" not in cache.get(it["id"], {})
+    todo = [it for it in items if cache.get(it["id"], {}).get("at", "") < stale or need_bat(it)]
+    # 일괄 목록 없는 것 → 지분물건 → 농지(전·답·과수원, 농취증 확인용) → 나머지, 같은 묶음 안에서는 마감 빠른 것 먼저
+    todo.sort(key=lambda it: (not need_bat(it), not it["share"], (it.get("useS") or "") not in ("전", "답", "과수원"), it["end"] or "9999"))
     todo = todo[:DETAIL_MAX]
     started = time.time()
     calls, fails, got = 0, 0, 0
@@ -419,6 +438,7 @@ def fetch_details(key, items, cache, now):
                         "farm": "농지취득자격증명" in str(r.get("purrQlfcCont") or ""),
                         "evict": r.get("evcRsbyTrgtCont") or None,
                         "caution": (r.get("pytnMtrsCont") or "").strip()[:600] or None,
+                        "bat": parse_batch(r.get("batcBidCltrClgList")),
                     }
             if calls % 50 == 0:
                 print(f"  상세 {calls}건 진행", flush=True)
@@ -668,6 +688,8 @@ def main():
         it["farm"] = d.get("farm", False)
         it["evict"] = d.get("evict")
         it["caution"] = d.get("caution")
+        if d.get("bat"):
+            it["bat"] = d["bat"]
 
     print("[입찰정보] 지난 회차 결과·전체 일정 조회")
     bidinfo = load_json(BIDINFO_PATH, {})
