@@ -27,6 +27,7 @@ APIS = {
 }
 KIND_NAME = {"land": "토지", "apt": "아파트", "rh": "연립·다세대", "sh": "단독·다가구", "offi": "오피스텔", "nrg": "상가·업무", "indu": "공장·창고"}
 DAILY_CAP = 900          # 자료별 하루 최대 호출
+TIME_BUDGET = 12 * 60    # 실거래 단계 전체 시간 상한(초): 넘으면 다음 수집에 이어서
 RUN_CAP = 450            # 한 번 수집에서 자료별 최대 호출 (하루 2번 이상 돌아도 한도 안쪽)
 MONTHS = 12              # 최근 12개월
 REFRESH_DAYS = 6         # 최근 2개월은 6일마다 다시 받음 (늦게 신고되는 거래 반영)
@@ -99,7 +100,7 @@ def parse(kind, xml_text):
     return rows, total
 
 
-def _get(url, timeout=40):
+def _get(url, timeout=20):
     with urllib.request.urlopen(url, timeout=timeout) as r:
         return r.read().decode("utf-8", "replace")
 
@@ -168,6 +169,7 @@ def collect(key, items, now, code_path):
             need.setdefault(category(it), set()).add(c)
     yms = months(now)
     calls_total = 0
+    t_end = time.time() + TIME_BUDGET
     for kind, lawds in need.items():
         run_calls, fails = 0, 0
         # 처음 받는 월부터, 최근 월 우선
@@ -182,7 +184,7 @@ def collect(key, items, now, code_path):
                 todo.append((ym_i, lawd, ym, p))
         todo.sort()
         for _, lawd, ym, p in todo:
-            if run_calls >= RUN_CAP or counter.get(kind, 0) >= DAILY_CAP or fails >= 8:
+            if run_calls >= RUN_CAP or counter.get(kind, 0) >= DAILY_CAP or fails >= 8 or time.time() > t_end:
                 break
             try:
                 rows, n = fetch_month(key, kind, lawd, ym)
