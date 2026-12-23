@@ -137,7 +137,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .c-new{background:var(--pink-soft);color:var(--pink)}
 .c-trust{background:#e6eaf7;color:#3f51a8}
 .c-farm{background:#eaf4e2;color:#4c7a2b}
-.c-expro{background:#ede7ff;color:#5b3cc4;font-weight:700}.c-expro.c-done{background:#eef1f4;color:#4b5563}
+.c-expro{background:#ede7ff;color:#5b3cc4;font-weight:700}
 .usesprog{display:block;color:#5b3cc4;margin-bottom:2px}.usesprog:empty{display:none}
 .landinfo .expro{margin-top:4px;padding-top:4px;border-top:1px dashed #d9d2f3;color:#4a3a8a}
 .landinfo .expro b{color:#5b3cc4}
@@ -871,38 +871,42 @@ function ensureUpis(L) {
   fetchUpis(key, L).then(u => { L.upis = u; delete L._upisLoading; upisStore[sp] = { t: Date.now(), u }; saveUpis(); reLand(L); });
 }
 const upisOf = it => { const c = it.pnu && upisStore[stdPnu(it.pnu)]; return c ? c.u : null; };
-// 결정 후 20년이 지나도 집행 안 하면 실효(도시계획시설 일몰): 남은 해 계산
-function upisNote(u) {
-  if (!u || !u.length) return '';
-  const yr = new Date().getFullYear();
-  return u.map(x => {
-    const y = x.d ? +x.d.slice(0, 4) : 0, age = y ? yr - y : null;
-    const st = /미집행|미개설/.test(x.e) ? `<b class="ue-n">${esc(x.e)}</b>` : x.e ? `<b class="ue-y">${esc(x.e)}</b> <span class="area-sub">· 보상 여부 확인</span>` : '';
-    const warn = /미집행|미개설/.test(x.e) && age != null && age >= 15 ? ` <span class="ue-w">${age}년째 · 실효(20년) 여부 확인</span>` : '';
-    return `${esc(x.n || '시설')}${st ? ' ' + st : ''}${x.d ? ` <span class="area-sub">결정 ${esc(x.d)}</span>` : ''}${warn}`;
-  }).join('<br>');
+// 시설 이름 정리: '중로2류/(중로2-812)', '중로3류(폭 12m~15m)', '기타 주차장시설/133(주차장)' → 기본 이름
+const facBase = n => String(n || '').split('/')[0].replace(/\(.*$/, '').replace(/\s+/g, '').trim();
+// 주변 네모 범위로 받아 온 시설 중 이 땅의 토지이용계획에 실제로 있는 것만 남김 (옆 필지 도로 제외)
+const upisMine = (ex, up) => {
+  const names = (ex || []).map(x => facBase(x.n)).filter(Boolean);
+  return (up || []).filter(x => x.e && names.some(a => { const b = facBase(x.n); return b && (a.includes(b) || b.includes(a)); }));
+};
+// 결정 후 20년이 지나도 집행 안 하면 실효(도시계획시설 일몰): 오래된 미집행만 경고
+function facStatus(name, mine) {
+  const a = facBase(name), m = mine.find(x => { const b = facBase(x.n); return a.includes(b) || b.includes(a); });
+  if (!m) return '';
+  if (/미집행|미개설/.test(m.e)) {
+    const y = m.d ? +m.d.slice(0, 4) : 0, age = y ? new Date().getFullYear() - y : null;
+    return ` <b class="ue-n">미집행</b>${age != null && age >= 15 ? ` <span class="ue-w">${age}년째·실효 확인</span>` : ''}`;
+  }
+  return ` <span class="ue-y">집행완료</span>`;
 }
 
 // 땅 전체가 시설·구역 안(포함)이면 '수용 가능', 일부만 걸리면(저촉) '일부 수용'
 // 배지 기준 (빈 문자열이면 배지 없음):
 //  · 진행형 사업구역(정비구역·도시개발구역·공공주택지구·예정지구·도로구역) 안 → 수용 가능
 //  · 큰 시설(대로·중로·공원·학교 등)이 '미집행'으로 확인 → 포함이면 수용 가능, 일부만 걸리면 일부 수용
-//  · 걸린 시설이 모두 이미 만들어짐(집행완료) → 시설 완료 (새 수용 대상 아님, 미보상 여부 확인)
+//  · 이미 만들어진 시설(집행완료)은 새 수용 대상이 아니라 배지 없음 (토지 칸에 '집행완료'로만)
 //  · 집행 여부를 모르거나 소로뿐이면 → 배지 없음 (토지정보 칸에 참고로만)
 const exproLbl = (ex, up) => {
   if (!ex || !ex.length) return '';
   if (ex.some(x => EXPRO_ZONE.test(x.n))) return '수용 가능';
   const maj = ex.filter(x => FAC_MAJOR.test(x.n) && !/소로/.test(x.n));
-  const ups = (up || []).filter(x => x.e);
-  if (!ups.length) return '';
-  const open = ups.filter(x => /미집행|미개설/.test(x.e) && !/소로/.test(x.n || ''));
-  if (open.length && maj.length) return maj.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
-  if (ups.every(x => !/미/.test(x.e))) return '시설 완료';
-  return '';
+  const openNames = upisMine(ex, up).filter(x => /미집행|미개설/.test(x.e)).map(x => facBase(x.n));
+  const hit = maj.filter(x => { const a = facBase(x.n); return openNames.some(b => a.includes(b) || b.includes(a)); });
+  if (!hit.length) return '';
+  return hit.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
 };
 const exproLblIt = it => exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it));
-const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음', '시설 완료': '걸린 시설이 이미 만들어짐(집행완료): 새 수용 대상은 아니고, 도로 등으로 쓰는데 보상 안 된 땅인지 확인' };
-const exproChip = (ex, up) => { const l = exproLbl(ex, up); if (!l) return ''; return `<span class="chip c-expro${l === '시설 완료' ? ' c-done' : ''}" title="${EXPRO_TIP[l]}">${l}</span>`; };
+const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음'};
+const exproChip = (ex, up) => { const l = exproLbl(ex, up); if (!l) return ''; return `<span class="chip c-expro" title="${EXPRO_TIP[l]}">${l}</span>`; };
 // 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
 function showLand(el, L) {
   el.innerHTML = landHtml(L, el); el.classList.remove('loading');
@@ -970,12 +974,17 @@ function landHtml(L, el) {
     const xs = x == null ? '' : Math.round(x * 100) + '%';
     const tip = hval ? `${H.year}년 주택공시가격 ${won(H.price)}${el.dataset.share ? ' × 지분' : ''}` : `공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적${landOnlyRef ? ' (건물값 빠짐, 참고용)' : ''}`;
     const lbl = hval ? '주택 공시가' : landOnlyRef ? '토지분 공시가(건물 제외)' : '토지 공시가';
-    l3 = `<span title="${tip}">${lbl} <b>${won(Math.round(val))}</b></span>${xs ? ` · <span title="최저입찰가 ÷ 공시가">최저가 = <b style="${col}">${xs}</b></span>` : ''}`;
+    l3 = `<span title="${tip}">${lbl} <b>${won(Math.round(val))}</b></span>${xs ? ` · <span title="최저입찰가 ÷ 공시가">최저가는 <b style="${col}">${xs}</b></span>` : ''}`;
   }
   // 세 줄 고정: 없는 줄은 비워서 카드마다 같은 높이
   let html = `<div class="l1" title="${tipOf(l1)}">${l1}</div><div class="l1">${l2}</div><div class="l1">${l3 || '&nbsp;'}</div>`;
   const ex = exproOf(L);
-  if (ex.length) html += `<div class="expro"><b>${exproLbl(ex, L.upis) || (L.upis === undefined ? '도시계획 확인 중' : '도시계획(참고)')}</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}${L.upis && L.upis.length ? `<div class="upis">${upisNote(L.upis)}</div>` : ''}</div>`;
+  if (ex.length) {
+    const mine = upisMine(ex, L.upis), lb = exproLbl(ex, L.upis);
+    const tip = ex.map(x => x.n + (x.c ? `(${x.c})` : '')).join(', ');
+    const list = ex.slice(0, 3).map(x => esc(facBase(x.n) || x.n) + (x.c ? `(${esc(x.c)})` : '') + facStatus(x.n, mine)).join(', ');
+    html += `<div class="expro upis" title="${esc(tip)}"><b>${lb || '도시계획'}</b> · ${list}${ex.length > 3 ? ` 외 ${ex.length - 3}` : ''}${L.upis === undefined && vwKey() ? ' <span class="area-sub">· 확인 중</span>' : ''}</div>`;
+  }
   return html;
 }
 const landQueue = []; let landBusy = 0;
@@ -1162,7 +1171,7 @@ function filtered() {
 
 // 지난 회차 결과(물건상세 입찰정보): 유찰·취소 등
 // 지역 낙찰 시세 두 줄: ① 어디·몇 건  ② 보통 몇 %에 낙찰 · 이 물건 지금 몇 %
-const SIDO_SHORT = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원특별자치도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전라남도': '전남', '전남광주통합특별시': '전남광주', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
+const SIDO_SHORT = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원특별자치도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전라북도': '전북', '강원도': '강원', '제주도': '제주', '전라남도': '전남', '전남광주통합특별시': '전남광주', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
 const shortArea = a => SIDO_SHORT[a] || a;
 // 물건명 앞의 시·도 이름을 줄여 주소가 두 줄 안에 들어가게 ('전북특별자치도 군산시 …' → '전북 군산시 …')
 const shortName = (n, use) => {
@@ -1363,7 +1372,7 @@ function card(it) {
     </div>
     ${rowsHtml(it)}
     <div class="meta tail">
-      <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${esc((it.start||'미정').slice(0,10))} ~ ${esc((it.end||'미정').slice(0,10))}` : `입찰 <b>${esc(shortDt(it.start))} ~ ${esc(shortDt(it.end))}</b>`}</div>
+      <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${(() => { const a = (it.start || '').slice(2, 10), b = (it.end || '').slice(2, 10); return esc(!a ? (b || '미정') : !b || a === b ? a : a + ' ~ ' + b); })()}` : `입찰 <b>${esc(shortDt(it.start))} ~ ${esc(shortDt(it.end))}</b>`}</div>
       <div class="l1" style="grid-column:span 2" title="${esc(it.prpt)} · ${esc(it.org)}">${esc(it.prpt)} · ${esc(it.org)}</div>
       <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span>${it.apsl ? ` · <a class="apsl" href="${esc(it.apsl.url)}" target="_blank" rel="noopener" title="감정평가서 ${esc(it.apsl.d || '')} ${esc(it.apsl.org || '')}">감정평가서 ↗</a>` : ''}</div>
     </div>
