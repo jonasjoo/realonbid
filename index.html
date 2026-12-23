@@ -71,7 +71,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:9px;transition:box-shadow .15s}
 .card.fav{border-color:#9ccfb6;box-shadow:0 0 0 1px #9ccfb6 inset}
 .head{display:grid;grid-template-columns:112px 1fr;gap:12px;align-items:start;padding-right:28px}
-.head.nothumb{grid-template-columns:1fr}
+.head.nothumb{grid-template-columns:1fr;min-height:0!important}
 .thumb{width:112px;height:74px;border-radius:10px;object-fit:cover;background:#eef4f1;display:block;cursor:zoom-in}
 @media (max-width:600px){ .head{grid-template-columns:84px 1fr;gap:10px;min-height:64px} .thumb{width:84px;height:64px} }
 .lb{position:fixed;inset:0;background:rgba(20,30,26,.82);display:none;align-items:center;justify-content:center;z-index:20;cursor:zoom-out;padding:20px}
@@ -224,6 +224,8 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .crows .rgl .k{min-width:0;margin-right:4px}
 .crow .na{color:var(--mute);font-size:12.5px}
 .l1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 시세 줄: 숫자 부분은 끝까지 보이고, 넘치면 뒤쪽 출처(지역·건수)만 … 처리 */
+.l1.lf{display:flex;align-items:baseline}.l1.lf>.lm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.l1.lf>.ls{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:5px}
 .crow .lk{display:inline-block;min-width:44px;color:var(--sub);font-size:12.5px;font-weight:700;margin-right:4px}
 .crow .ls{color:var(--mute);font-size:12px;margin-left:2px}
 .crows .landinfo .expro{white-space:normal}
@@ -966,7 +968,8 @@ function landHtml(L, el) {
   if (L && L.zone && /주거|상업|공업/.test(L.zone) && el && el.closest) {
     const c = el.closest('.card'); const f = c && c.querySelector('[data-farmauto]'); if (f) f.remove();
   }
-  const none3 = t => `<div class="l1 na">${t}</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div>`;
+  // 정보가 없으면 빈 줄 없이 한 줄만 (자세한 이유는 마우스 설명)
+  const none3 = (t, tip) => `<div class="l1 na"${tip ? ` title="${tip}"` : ''}>${t}</div>`;
   if (!L) return none3('토지정보 없음');
   // 수용 가능 배지: 카드 배지 줄에 붙이거나 뗌
   if (el && el.closest && !L.none) {
@@ -976,7 +979,7 @@ function landHtml(L, el) {
     if (chips && has && !cur) chips.insertAdjacentHTML('beforeend', exproChip(exproOf(L), L.upis));
     if (cur && !has) cur.remove();
   }
-  if (L.none) return none3('토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)'));
+  if (L.none) return none3(L.msg ? '토지정보 없음 (브이월드 응답 오류)' : '토지정보 없음 (브이월드에 자료 없음)', L.msg ? '브이월드: ' + esc(L.msg) : '');
   // 도로접면 괄호 풀어쓰기: (가) 자동차 통행 가능 / (불) 자동차 통행 불가
   const roadTxt = (/지정되지\s*않음/.test(L.road || '') ? '' : (L.road || '')).replace(/\(\s*가\s*\)/, '(차량 가능)').replace(/\(\s*불\s*\)/, '(차량 불가)');
   const road = roadTxt ? (/맹지/.test(roadTxt) ? `<span class="bad">${esc(roadTxt)}</span>` : esc(roadTxt)) : '';
@@ -1029,7 +1032,7 @@ function pumpLand() {
       landBusy++;
       pnuByAddr(el.dataset.addr).then(p => {
         if (p) { el.dataset.pnu = p; const sb = el.closest('.card') && el.closest('.card').querySelector('[data-sat]'); if (sb) sb.dataset.sat = p; landQueue.unshift(el); }
-        else { el.innerHTML = '<div class="l1 na">주소로 필지를 못 찾아 토지정보 없음</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div>'; el.classList.remove('loading'); }
+        else { el.innerHTML = '<div class="l1 na">주소로 필지를 못 찾아 토지정보 없음</div>'; el.classList.remove('loading'); }
       }).finally(() => { landBusy--; pumpLand(); });
       continue;
     }
@@ -1227,7 +1230,7 @@ function mktHtml(it) {
   if (!m) return `<div class="l1"><b class="lk">낙찰</b><span class="na">비교 자료 없음</span></div>`;
   const r = it.ratio, cls = r == null ? '' : r <= m.ra * 1.15 ? 'mk-ok' : r <= m.ra * 2 ? 'mk-mid' : 'mk-hi';
   const src = `${shortArea(m.area)} ${m.lbl} ${m.per} ${m.c}건`;
-  return `<div class="l1" title="${esc(m.area)} ${esc(m.lbl)} 최근 ${m.per} ${m.c}건 낙찰가율(감정가 대비) 가운데값\n이 물건: 지금 최저가율"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''} <span class="ls">${esc(src)}</span></div>`;
+  return `<div class="l1 lf" title="${esc(m.area)} ${esc(m.lbl)} 최근 ${m.per} ${m.c}건 낙찰가율(감정가 대비) 가운데값\n이 물건: 지금 최저가율"><span class="lm"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''}</span><span class="ls">${esc(src)}</span></div>`;
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
 // 건축물대장 한 줄: 건물 물건은 용도·구조·층수·연도, 토지만 물건은 '이 땅에 건물 있음'
@@ -1268,8 +1271,8 @@ function tradeHtml(it) {
   // 1~2건: 평균 대신 거래 내역
   if (t.n < 3) {
     const rs = (t.recent || []).slice(0, t.n);
-    const segs = rs.map((r, i) => `${esc([i > 0 && r.u === rs[0].u ? '' : r.u, r.jb].filter(Boolean).join(' '))}${r.u || r.jb ? ' ' : ''}${r.a}㎡${r.s ? ' 지분' : ''} ${i === 0 ? '평당 ' : ''}<b>${won(r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0)) || '-'}</b>`).join(' · ');
-    return `<div class="l1" title="${esc(src)}\n${esc(tip)}"><b class="lk">실거래</b>${segs} <span class="ls">${esc(src)} · ${esc((rs[0] || {}).ym || '')}</span></div>`;
+    const segs = rs.map((r, i) => `${esc([i > 0 && r.u === rs[0].u ? '' : r.u, r.jb].filter(Boolean).join(' '))}${r.u || r.jb ? ' ' : ''}${(+r.a).toLocaleString()}㎡${r.s ? ' 지분' : ''} ${i === 0 ? '평당 ' : ''}<b>${won(r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0)) || '-'}</b>`).join(' · ');
+    return `<div class="l1 lf" title="${esc(src)}\n${esc(tip)}"><span class="lm"><b class="lk">실거래</b>${segs}</span><span class="ls">${esc(src)} · ${esc((rs[0] || {}).ym || '')}</span></div>`;
   }
   const x = t.mine && !t.ref && !it.batch && t.mine <= 7e8 ? t.mine / t.med : null;
   const cls = x == null ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
@@ -1277,7 +1280,7 @@ function tradeHtml(it) {
   const conv = x != null && it.lowest ? Math.round(t.med * (it.lowest / t.mine) / 1e4) * 1e4 : null;
   const who = it.share ? '이 지분' : saleKind(it) === 'land' ? '이 땅' : '이 물건';
   const tip2 = conv ? `\n${who} 시세 환산 ${won(conv)} = 평당 ${won(t.med)} × 면적 (땅 전체 시세 기준${it.share ? ', 지분은 실제로는 할인돼 거래' : ''})\n평당 최저가 ${won(t.mine)}` : '';
-  return `<div class="l1" title="${esc(src)}${esc(tip2)}\n${esc(tip)}"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${conv ? ` · ${who} 환산 <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : ''} <span class="ls">${esc(src)}</span></div>`;
+  return `<div class="l1 lf" title="${esc(src)}${esc(tip2)}\n${esc(tip)}"><span class="lm"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${conv ? ` · 환산 <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : ''}</span><span class="ls">${esc(src)}</span></div>`;
 }
 function histHtml(it) {
   const h = (it.hist || []).filter(x => x.d).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
@@ -1373,8 +1376,8 @@ function rowsHtml(it) {
   const R = [];
   R.push(crow('시세', mktHtml(it) + tradeHtml(it)));
   const landEl = (it.pnu || addrOf(it))
-    ? (vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.batch ? '' : (it.lowest || '')}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}><div class="l1">토지정보 불러오는 중…</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div></div>` : '<div class="l1 na">⚙ 토지정보 설정에 브이월드 키를 넣으면 보여요</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div>')
-    : '<div class="l1 na">지번을 몰라 토지정보 없음</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div>';
+    ? (vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.batch ? '' : (it.lowest || '')}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}><div class="l1">토지정보 불러오는 중…</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div></div>` : '<div class="l1 na">⚙ 토지정보 설정에 브이월드 키를 넣으면 보여요</div>')
+    : '<div class="l1 na">지번을 몰라 토지정보 없음</div>';
   R.push(crow('토지', landEl));
   // 건물·등기·점유는 자료가 있는 물건만 칸 대신 짧은 한 줄로
   return `<div class="crows">${R.join('')}</div>${noteLine(it)}`;
@@ -1407,7 +1410,7 @@ function card(it) {
     ${fav && !memos[it.id] ? `<button class="memo-ic" data-memo="${esc(it.id)}" title="메모 쓰기">✎</button>` : ''}
     <div class="chips crow1">${chips.join('')}</div>
     <div class="head ${it.thumb ? '' : 'nothumb'}">
-      ${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
+      ${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="const h=this.parentElement;h.classList.add('nothumb');h.querySelectorAll('.pcnt').forEach(e=>e.remove());this.remove()">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
         <div class="name" title="${esc(it.name)}">${nameHtml(shortName(it.name, it.useS))}</div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
