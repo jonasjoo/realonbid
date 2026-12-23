@@ -137,7 +137,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .c-new{background:var(--pink-soft);color:var(--pink)}
 .c-trust{background:#e6eaf7;color:#3f51a8}
 .c-farm{background:#eaf4e2;color:#4c7a2b}
-.c-expro{background:#ede7ff;color:#5b3cc4;font-weight:700}
+.c-expro{background:#ede7ff;color:#5b3cc4;font-weight:700}.c-mibur{background:#e0f2f1;color:#0f766e;font-weight:700}
 .usesprog{display:block;color:#5b3cc4;margin-bottom:2px}.usesprog:empty{display:none}
 .landinfo .expro{margin-top:4px;padding-top:4px;border-top:1px dashed #d9d2f3;color:#4a3a8a}
 .landinfo .expro b{color:#5b3cc4}
@@ -574,7 +574,7 @@ async function addRoad(key, pnu, L) {
       const d = await jsonp('https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams({ key, domain: location.origin, pnu, stdrYear: String(yr), format: 'json', numOfRows: '1', pageNo: '1' }), 8000);
       const r = (findRows(d) || [])[0];
       const nz = v => (v && !/지정되지\s*않음/.test(v)) ? v : '';  // 조사 안 된 항목은 비워 둠
-      if (r) { L.road = nz(r.roadSideCodeNm); L.height = nz(r.tpgrphHgCodeNm); if (!L.zone) L.zone = [r.prposArea1Nm, r.prposArea2Nm].filter(v => v && v !== '지정되지않음').join(', '); return; }
+      if (r) { L.sit = nz(r.ladUseSittnNm) || ''; L.road = nz(r.roadSideCodeNm); L.height = nz(r.tpgrphHgCodeNm); if (!L.zone) L.zone = [r.prposArea1Nm, r.prposArea2Nm].filter(v => v && v !== '지정되지않음').join(', '); return; }
     } catch (e) {}
   }
 }
@@ -904,6 +904,24 @@ const exproLbl = (ex, up) => {
   if (!hit.length) return '';
   return hit.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
 };
+// 미불용지 의심 (보상 안 된 채 도로로 쓰이는 개인 땅) — 아래 5가지를 모두 만족할 때만:
+//  ① 이 땅 전체가 도로(대로·중로·소로·광로) 안(포함) — 일부 저촉은 제외
+//  ② 그 도로가 이미 만들어짐(집행완료)
+//  ③ 실제 이용상황이 '도로' (국토부 토지특성)
+//  ④ 지목은 아직 도로가 아님 (전·답·대 등으로 남아 있음 = 보상·분할이 안 됐을 가능성)
+//  ⑤ 나라·지자체 땅(국유·공유재산)이 아님
+const ROAD_FAC = /(대로|중로|소로|광로)/;
+const miburOf = it => {
+  if (!it.pnu || /국유|공유/.test(it.prpt || '')) return '';
+  const L = landCache[it.pnu]; if (!L || L.none || !/도로/.test(L.sit || '')) return '';
+  const jm = (L.jimok && (JIMOK[L.jimok] || L.jimok)) || it.useS || '';
+  if (!jm || /도로|구거|하천|철도|제방|유지|수도|공원/.test(jm)) return '';
+  const rd = exproOf({ uses: usesOf(it) }).filter(x => ROAD_FAC.test(x.n) && /포함/.test(x.c));
+  if (!rd.length) return '';
+  return upisMine(rd, upisOf(it)).some(x => !/미/.test(x.e)) ? '미불용지 의심' : '';
+};
+const MIBUR_TIP = '도로가 이미 났는데 지목은 아직 도로가 아니고, 실제로 도로로 쓰이는 개인 땅: 보상 안 된 도로(미불용지)일 수 있어요. 지자체 보상 이력·부당이득(사용료) 청구 가능 여부 확인';
+const miburChip = it => miburOf(it) ? `<span class="chip c-mibur" title="${MIBUR_TIP}">미불용지 의심</span>` : '';
 const exproLblIt = it => exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it));
 const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음'};
 const exproChip = (ex, up) => { const l = exproLbl(ex, up); if (!l) return ''; return `<span class="chip c-expro" title="${EXPRO_TIP[l]}">${l}</span>`; };
@@ -1106,7 +1124,7 @@ function searchText(it) {
   const L = (it.pnu && landCache[it.pnu]) || null;
   const q = it.sqms || {};
   return [it.id, it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt, it.status,
-    it.pvct ? '수의계약' : '', it.share ? '지분' : '단독', it.batch ? '일괄입찰' : '', /신탁/.test(it.prpt || '') ? '신탁' : '',
+    it.pvct ? '수의계약' : '', miburOf(it) ? '미불용지 미불' : '', it.share ? '지분' : '단독', it.batch ? '일괄입찰' : '', /신탁/.test(it.prpt || '') ? '신탁' : '',
     it.farm || /^(전|답|과수원)$/.test(it.useS || '') ? '농취증 농지' : '', saleKind(it) === 'bld' ? '건물만' : '',
     it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
     q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
@@ -1340,6 +1358,7 @@ function card(it) {
   else if (/^(전|답|과수원)$/.test(it.useS || '') && !(usesOf(it) || []).some(x => /(주거|상업|공업)지역$/.test(x.n))) chips.push('<span class="chip c-farm" data-farmauto="1" title="농지(전·답·과수원)라 농취증이 필요합니다. 주거·상업·공업지역이면 필요 없어요">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
   if (exproLblIt(it)) chips.push(exproChip(exproOf({ uses: usesOf(it) }), upisOf(it)));
+  if (miburOf(it)) chips.push(miburChip(it));
   const rc = reachOf(it);
   if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
   const p = ppp(it);
@@ -1660,7 +1679,7 @@ async function prefetchUses() {
   const todo = order.filter(it => (!it.uses && !fresh(it.pnu) && (it.pnu || addrOf(it))) || needUp(it));
   const total = todo.length; let done = 0, found = 0;
   const prog = $('#usesProg');
-  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용/.test(exproLblIt(i))).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
+  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용/.test(exproLblIt(i))).length}건</b> · 미불용지 의심 <b>${state.data.items.filter(i => miburOf(i)).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
   if (!total) { show(true); return; }
   show(false);
   const queue = todo.slice();
@@ -1675,6 +1694,13 @@ async function prefetchUses() {
           let L = landCache[it.pnu];
           if (!L || L.none || !L.geom) { L = await fetchLand(it.pnu); if (L && !L.none) { landCache[it.pnu] = L; saveLand(); } }
           if (L && !L.none && L.geom) { const u = await fetchUpis(key, L); L.upis = u; upisStore[stdPnu(it.pnu)] = { t: Date.now(), u }; saveUpis(); }
+        }
+        // 도로 안 땅인데 이용상황을 아직 안 받았으면(예전 저장분) 토지특성만 다시 받기
+        { const L = landCache[it.pnu];
+          if (L && !L.none && L.sit === undefined && L.pnu && exproOf({ uses: usesOf(it) }).some(x => ROAD_FAC.test(x.n) && /포함/.test(x.c))) { await addRoad(key, L.pnu, L); if (L.sit === undefined) L.sit = ''; saveLand(); } }
+        if (miburOf(it)) {
+          const st = document.querySelector(`.star[data-fav="${CSS.escape(it.id)}"]`), chips = st && st.closest('.card').querySelector('.chips');
+          if (chips && !chips.querySelector('.c-mibur')) chips.insertAdjacentHTML('beforeend', miburChip(it));
         }
         if (exproLblIt(it)) {
           found++;
