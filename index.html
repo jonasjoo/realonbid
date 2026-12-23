@@ -73,7 +73,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .head{display:grid;grid-template-columns:112px 1fr;gap:12px;align-items:start;padding-right:28px}
 .head.nothumb{grid-template-columns:1fr}
 .thumb{width:112px;height:74px;border-radius:10px;object-fit:cover;background:#eef4f1;display:block;cursor:zoom-in}
-@media (max-width:600px){ .head{grid-template-columns:80px 1fr;gap:10px} .thumb{width:80px;height:54px} }
+@media (max-width:600px){ .head{grid-template-columns:84px 1fr;gap:10px;min-height:64px} .thumb{width:84px;height:64px} }
 .lb{position:fixed;inset:0;background:rgba(20,30,26,.82);display:none;align-items:center;justify-content:center;z-index:20;cursor:zoom-out;padding:20px}
 .lb.open{display:flex}
 .satbox{position:fixed;inset:0;background:rgba(20,30,26,.6);display:none;align-items:center;justify-content:center;z-index:30;padding:14px}
@@ -160,7 +160,8 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .reachline{font-size:13.5px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
 .reachline b{color:var(--blue)}
 .rounds tr.tgt td{color:var(--blue);font-weight:700}
-.name{font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:3em}
+.name{font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.head{min-height:74px}
 @media (max-width:600px){.name{font-size:14.5px}}
 @media (min-width:601px){.areas{min-height:5.7em}}
 .aline .a1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aline .area-sub{display:block;word-break:keep-all}
@@ -429,7 +430,7 @@ const won = n => {
   if (n == null) return '-';
   if (n >= 1e8) { const e = Math.floor(n/1e8), m = Math.round((n%1e8)/1e4); return e.toLocaleString() + '억' + (m ? ' ' + m.toLocaleString() + '만' : ''); }
   if (n >= 1e4) return Math.round(n/1e4).toLocaleString() + '만';
-  return n.toLocaleString();
+  return n.toLocaleString() + '원';
 };
 const pyeong = sqm => sqm ? (sqm * 0.3025) : null;
 const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDigits:2})}㎡ (${pyeong(sqm).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}평)` : '-';
@@ -1162,7 +1163,18 @@ function filtered() {
 const SIDO_SHORT = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원특별자치도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전라남도': '전남', '전남광주통합특별시': '전남광주', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
 const shortArea = a => SIDO_SHORT[a] || a;
 // 물건명 앞의 시·도 이름을 줄여 주소가 두 줄 안에 들어가게 ('전북특별자치도 군산시 …' → '전북 군산시 …')
-const shortName = n => { const m = /^(\S+)\s/.exec(n || ''); return m && SIDO_SHORT[m[1]] ? SIDO_SHORT[m[1]] + (n || '').slice(m[1].length) : (n || ''); };
+const shortName = (n, use) => {
+  n = n || '';
+  const m = /^(\S+)\s/.exec(n);
+  if (m && SIDO_SHORT[m[1]]) n = SIDO_SHORT[m[1]] + n.slice(m[1].length);
+  // 끝에 붙은 용도·지목('산72(임야)', '… 답', '[토지]')은 배지에 이미 있으니 떼기
+  const words = new Set(['토지', ...Object.keys(JIMOK), ...Object.values(JIMOK), use || ''].filter(Boolean));
+  for (let i = 0; i < 2; i++) {
+    const t = /\s*[\(\[]?\s*([가-힣]+)\s*[\)\]]?\s*$/.exec(n);
+    if (t && words.has(t[1]) && n.length - t[0].length > 6) n = n.slice(0, n.length - t[0].length); else break;
+  }
+  return n;
+};
 function mktHtml(it) {
   const m = marketOf(it);
   if (!m) return `<div class="l1"><b class="lk">낙찰</b><span class="na">비교 자료 없음</span></div>`;
@@ -1329,7 +1341,7 @@ function card(it) {
     <div class="head ${it.thumb ? '' : 'nothumb'}">
       ${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
-        <div class="name" title="${esc(it.name)}">${esc(shortName(it.name))}</div>
+        <div class="name" title="${esc(it.name)}">${esc(shortName(it.name, it.useS))}</div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
