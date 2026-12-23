@@ -843,7 +843,7 @@ function condHtml(it) {
   return parts.length ? `<div class="cond">${parts.join(' · ')}</div>` : '';
 }
 // 메모: 카드 안에서 펼쳐 쓰는 입력칸, 쓰는 대로 자동 저장 (이 기기에만)
-const MEMO_TAGS = ['임장 필요', '입찰 예정', '등기부 확인', '공유자 확인', '채무자 거주'];
+const MEMO_TAGS = ['임장 필요', '입찰 예정', '공유자 거주', '소유자 거주'];
 function openMemo(anchor) {
   const id = anchor.dataset.memo, cardEl = anchor.closest('.card');
   const box = document.createElement('div'); box.className = 'memoedit';
