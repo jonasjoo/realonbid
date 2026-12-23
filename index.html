@@ -140,6 +140,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .usesprog{display:block;color:#5b3cc4;margin-bottom:2px}.usesprog:empty{display:none}
 .landinfo .expro{margin-top:4px;padding-top:4px;border-top:1px dashed #d9d2f3;color:#4a3a8a}
 .landinfo .expro b{color:#5b3cc4}
+.landinfo .upis{margin-top:3px;font-size:12.5px;line-height:1.55}.upis .ue-n{color:#0e7490}.upis .ue-y{color:var(--sub);font-weight:600}.upis .ue-w{color:var(--red);font-size:12.5px}
 .c-bldonly{background:#fde8ec;color:#b4234a;font-weight:700}
 .area-share{color:var(--violet);font-weight:700}
 .area-sub{color:var(--mute);font-size:12.5px}
@@ -317,6 +318,7 @@ footer b{color:var(--green-deep)}
         <option value="pyeong">평당 최저가 낮은순</option>
         <option value="reach">기준가 진입 빠른순</option>
         <option value="new">신규 등록순</option>
+        <option value="coown">공유자 적은순 (지분)</option>
       </select></div>
       <div class="f fq" style="grid-column:span 2"><label>키워드</label><input id="q" type="search" placeholder="예: 2026-19820-003, 도곡리, 수용"></div>
     </div>
@@ -475,7 +477,7 @@ function eumLink(pnu) {
 const vwKey = () => { try { return localStorage.getItem('realgongmae-vworld') || ''; } catch (e) { return ''; } };
 let landCache = {};
 try { landCache = JSON.parse(localStorage.getItem('realgongmae-land') || '{}'); for (const k in landCache) if (landCache[k].none || landCache[k].v !== 2) delete landCache[k]; } catch (e) {}
-const saveLand = () => { try { localStorage.setItem('realgongmae-land', JSON.stringify(landCache)); } catch (e) {} };
+const saveLand = () => { try { localStorage.setItem('realgongmae-land', JSON.stringify(landCache, (k, v) => k.startsWith('_') ? undefined : v)); } catch (e) {} };  // 불러오는 중 표시(_로 시작)는 저장 안 함
 let jsonpN = 0;
 function jsonp(url, ms = 9000) {
   return new Promise((ok, fail) => {
@@ -794,6 +796,51 @@ function exproOf(L) {
   const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || EXPRO_FAC.test(x.n)) && /포함|저촉/.test(x.c) && !/지역$|지구단위/.test(x.n));
   const seen = new Set(); return hit.filter(x => !seen.has(x.n) && seen.add(x.n));
 }
+// ───── 도시계획시설 자세히: 필지에 걸린 시설의 집행 여부·결정 연도 (브이월드 도시계획 레이어) ─────
+const UPIS_KEY = 'realgongmae-upis';
+let upisStore = {}; try { upisStore = JSON.parse(localStorage.getItem(UPIS_KEY) || '{}'); } catch (e) {}
+const saveUpis = () => { try { localStorage.setItem(UPIS_KEY, JSON.stringify(upisStore)); } catch (e) {} };
+async function fetchUpis(key, L) {
+  const g = L.geom; if (!g || !g.length) return [];
+  let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+  g.forEach(r => r.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }));
+  const out = [];
+  for (const lay of ['LT_C_UPISUQ151', 'LT_C_UPISUQ152', 'LT_C_UPISUQ153', 'LT_C_UPISUQ155']) {
+    try {
+      const fs = vwFeatures(await vwData(key, { data: lay, geomFilter: `BOX(${x0},${y0},${x1},${y1})`, geometry: 'false', attribute: 'true', size: '20' }));
+      fs.forEach(f => {
+        const p = f.properties || {}, vals = Object.entries(p).map(([k, v]) => [k, String(v ?? '').trim()]);
+        const name = (vals.find(([k, v]) => EXPRO_FAC.test(v) && v.length < 40) || [])[1] || '';
+        const exe = (vals.find(([k, v]) => /^(미집행|집행|일부집행|미개설|개설)/.test(v)) || [])[1] || '';
+        const dates = vals.map(([k, v]) => v.replace(/[^0-9]/g, '')).filter(v => /^(19[5-9]\d|20[0-3]\d)(0[1-9]|1[0-2])\d{2}$/.test(v)).sort();
+        if (name || exe) out.push({ n: name, e: exe, d: dates[0] ? `${dates[0].slice(0, 4)}-${dates[0].slice(4, 6)}` : '' });
+      });
+    } catch (e) {}
+  }
+  const seen = new Set(); return out.filter(x => { const k = x.n + x.e + x.d; return !seen.has(k) && seen.add(k); }).slice(0, 6);
+}
+// 수용 후보면 걸린 시설의 집행 여부·결정 연도도 받아 둠 (30일 기억)
+const reLand = L => document.querySelectorAll('.landinfo[data-pnu]').forEach(e => { if (landCache[e.dataset.pnu] === L) e.innerHTML = landHtml(L, e); });
+function ensureUpis(L) {
+  if (!L || L.none || !L.geom || !L.pnu || !exproOf(L).length || L.upis !== undefined || L._upisLoading) return;
+  const sp = stdPnu(L.pnu), c = upisStore[sp];
+  if (c && Date.now() - c.t < 30 * 864e5) { L.upis = c.u; reLand(L); return; }
+  const key = vwKey(); if (!key) return;
+  L._upisLoading = true;
+  fetchUpis(key, L).then(u => { L.upis = u; delete L._upisLoading; upisStore[sp] = { t: Date.now(), u }; saveUpis(); reLand(L); });
+}
+// 결정 후 20년이 지나도 집행 안 하면 실효(도시계획시설 일몰): 남은 해 계산
+function upisNote(u) {
+  if (!u || !u.length) return '';
+  const yr = new Date().getFullYear();
+  return u.map(x => {
+    const y = x.d ? +x.d.slice(0, 4) : 0, age = y ? yr - y : null;
+    const st = /미집행|미개설/.test(x.e) ? `<b class="ue-n">${esc(x.e)}</b>` : x.e ? `<b class="ue-y">${esc(x.e)}</b>` : '';
+    const warn = /미집행|미개설/.test(x.e) && age != null && age >= 15 ? ` <span class="ue-w">${age}년째 · 실효(20년) 여부 확인</span>` : '';
+    return `${esc(x.n || '시설')}${st ? ' ' + st : ''}${x.d ? ` <span class="area-sub">결정 ${esc(x.d)}</span>` : ''}${warn}`;
+  }).join('<br>');
+}
+
 // 땅 전체가 시설·구역 안(포함)이면 '수용 가능', 일부만 걸리면(저촉) '일부 수용'
 const exproLbl = ex => ex.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
 const exproChip = ex => `<span class="chip c-expro" title="${exproLbl(ex) === '수용 가능' ? '땅이 도시계획시설·개발사업 구역 안에 포함' : '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음'}">${exproLbl(ex)}</span>`;
@@ -805,9 +852,10 @@ function showLand(el, L) {
     const su = USES[L.pnu] || USES[stdPnu(L.pnu)] || USES[el.dataset.pnu];
     if (su) { L.uses = su; L._srv = 1; el.innerHTML = landHtml(L, el); }
   }
+  ensureUpis(L);
   if (L && !L.none && L.pnu && L.uses === undefined && !L._usesLoading) {
     const key = vwKey();
-    if (key) { L._usesLoading = true; fetchLandUses(key, stdPnu(L.pnu)).then(u => { L.uses = u || []; delete L._usesLoading; saveLand(); document.querySelectorAll(`.landinfo[data-pnu]`).forEach(e => { if (landCache[e.dataset.pnu] === L) e.innerHTML = landHtml(L, e); }); }); }
+    if (key) { L._usesLoading = true; fetchLandUses(key, stdPnu(L.pnu)).then(u => { L.uses = u || []; delete L._usesLoading; saveLand(); ensureUpis(L); document.querySelectorAll(`.landinfo[data-pnu]`).forEach(e => { if (landCache[e.dataset.pnu] === L) e.innerHTML = landHtml(L, e); }); }); }
   }
   if (!el.dataset.htype || !L || L.none || !L.pnu) return;
   const k = `H:${L.pnu}:${el.dataset.htype}:${el.dataset.dong || ''}:${el.dataset.ho || ''}`;
@@ -859,7 +907,7 @@ function landHtml(L, el) {
     html += `<br><span class="lseg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="lseg" title="최저입찰가 ÷ 공시가">최저가 =&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
   const ex = exproOf(L);
-  if (ex.length) html += `<div class="expro"><b>${exproLbl(ex)}</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}</div>`;
+  if (ex.length) html += `<div class="expro"><b>${exproLbl(ex)}</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}${L.upis && L.upis.length ? `<div class="upis">${upisNote(L.upis)}</div>` : ''}</div>`;
   return html;
 }
 const landQueue = []; let landBusy = 0;
@@ -1035,6 +1083,8 @@ function filtered() {
     fails: then((a,b) => b.fails - a.fails, byLow),
     pyeong: (a,b) => (ppp(a)??big) - (ppp(b)??big),
     new: (a,b) => (b.firstSeen||'').localeCompare(a.firstSeen||''),
+    // 등기상 공유자 수가 적은 지분 물건 먼저 (모르는 것은 뒤로)
+    coown: (a,b) => (coOwn(a) ?? 999) - (coOwn(b) ?? 999) || byEnd(a, b),
     reach: (a,b) => (!!b.reach - !!a.reach) || (reachDate(a)||'9999').localeCompare(reachDate(b)||'9999') || byLow(a,b),
   }[s];
   // 입찰 기간이 지난 물건(수의계약만 남은 것 등)은 어떤 정렬이든 뒤로
@@ -1110,6 +1160,7 @@ function histHtml(it) {
   const rows = h.slice(0, 12).map(x => `<tr><td>${esc(nsqLabel(x.nsq, x.d, it))}</td><td>${esc((x.d || '').slice(2, 10))}</td><td class="st-${x.st === '유찰' ? 'f' : x.st === '취소' ? 'c' : 'o'}">${esc(x.st)}</td><td>${x.lo ? won(x.lo) : '-'}</td></tr>`).join('');
   return `<div class="hist"><b>지난 회차 결과</b> <span>${sum}</span><table><tr><th>회차</th><th>개찰일</th><th>결과</th><th>최저가</th></tr>${rows}</table>${h.length > 12 ? `<div class="more">최근 12개만 표시 (전체 ${h.length}개)</div>` : ''}</div>`;
 }
+const coOwn = it => { const r = (it.rgst || []).find(x => x[0] === '공유자'); return it.share && r ? r[1] : null; };
 // 등기 권리·점유 한 줄: 공유자 수, 압류·근저당 등 건수, 전입세대·임차인
 const RG_UNIT = t => /공유자|임차인|세대|소유자|채무자/.test(t) ? '명' : '건';
 function rightsLine(it) {
