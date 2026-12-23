@@ -97,6 +97,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .satpanel .pj-j{display:inline-block;vertical-align:2px;margin-left:0;background:#e7f5ef;color:#1f6b4c;font-weight:700;font-size:12.5px;border-radius:6px;padding:0 8px;line-height:1.7}
 .satpanel .pj-j.pj-w{background:#f3e8ff;color:#7e22ce}
 .satpanel .pj-a{color:var(--sub);font-size:12.5px;margin-top:2px}
+.satpanel .pj-l{margin-top:5px}.satpanel .pj-l a{color:var(--blue);font-weight:600;text-decoration:none}
 .satpanel .pj-n{color:#7e22ce;font-size:12.5px;margin-top:3px}
 .satpanel .leaflet-popup-content{margin:9px 12px}
 .lb img{max-width:min(92vw,900px);max-height:86vh;border-radius:12px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.35)}
@@ -200,6 +201,17 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rtable tr.click{cursor:pointer}.rtable tr.click:hover td{background:#f6fbf8}
 .rtable .nm{text-align:left;white-space:normal;min-width:220px;max-width:380px}
 .rtable .rm{display:none}
+.crows{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fbfdfc}
+.crow{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:7px 10px;border-top:1px solid #eaf2ee;align-items:start}
+.crow:first-child{border-top:0}
+.crow .rl{font-size:12.5px;font-weight:700;color:var(--green-deep);line-height:1.6}
+.crow .rc{min-width:0;font-size:13px;line-height:1.55}
+.crows .mkt,.crows .landinfo,.crows .rgl,.crows .bldl{background:none;padding:0;margin:0;border-radius:0;font-size:13px}
+.crows .mkt+.mkt{margin-top:5px;padding-top:5px;border-top:1px dashed #e3ece7}
+.crows .bldl.warn{background:none;color:#7a2638;padding:0}
+.crows .rgl .k{min-width:0;margin-right:4px}
+.crow .na{color:var(--mute);font-size:12.5px}
+.meta.tail{margin-top:0}
 .rounds table,.hist table{word-break:keep-all}
 .rounds th,.rounds td:first-child,.hist td:not(.bnm),.hist th{white-space:nowrap}
 @media (max-width:560px){.rounds table,.hist table{font-size:12.5px}.rounds td,.rounds th{padding-left:4px;padding-right:4px}}
@@ -685,6 +697,7 @@ async function openSat(pnu, title) {
           + (area ? `<div class="pj-m">면적 약 ${Math.round(area).toLocaleString()}㎡ (${py(area)}평)</div>` : '')
           + (pr.jiga ? `<div>공시지가 <b>${(+pr.jiga).toLocaleString()}원</b>/㎡ · 평당 <b>${pyWon(pr.jiga * 3.3058)}</b></div>` : '')
           + (upper ? `<div class="pj-a">${esc(upper)}</div>` : '')
+          + (pr.pnu && eumLink(pr.pnu) ? `<div class="pj-l"><a href="${esc(eumLink(pr.pnu))}" target="_blank" rel="noopener">토지이음에서 이 필지 보기 ↗</a></div>` : '')
           + (warn ? `<div class="pj-n">${name === '도로' ? '도로 — 국공유·사도 여부는 등기로 확인' : '공공용지 성격 — 점용허가 등 확인'}</div>` : '') + '</div>');
       } catch (err) { show(ll, '<div class="satpop">필지 정보를 불러오지 못했습니다</div>'); }
     });
@@ -1230,6 +1243,20 @@ function openMemo(anchor) {
   });
   fit(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
 }
+// 카드 가운데 '항목 줄': 시세 → 토지 → 건물 → 권리, 이름표가 왼쪽에 고정돼 카드마다 같은 자리에 같은 정보
+const crow = (l, c, cls = '') => `<div class="crow ${cls}"><span class="rl">${l}</span><div class="rc">${c}</div></div>`;
+function rowsHtml(it) {
+  const R = [];
+  const mk = mktHtml(it) + tradeHtml(it);
+  R.push(crow('시세', mk || '<span class="na">비교할 낙찰·실거래 자료 없음</span>'));
+  const landEl = (it.pnu || addrOf(it))
+    ? (vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.batch ? '' : (it.lowest || '')}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}>토지정보 불러오는 중…</div>` : '<span class="na">⚙ 토지정보 설정에 브이월드 키를 넣으면 보여요</span>')
+    : '<span class="na">지번을 몰라 토지정보 없음</span>';
+  R.push(crow('토지', landEl));
+  const b = bldHtml(it); if (b) R.push(crow('건물', b));
+  const r = rightsLine(it); if (r) R.push(crow('권리', r));
+  return `<div class="crows">${R.join('')}</div>`;
+}
 function card(it) {
   const fav = state.favs.has(it.id);
   const dl = daysLeft(it.end);
@@ -1262,7 +1289,6 @@ function card(it) {
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
-    ${mktHtml(it)}${tradeHtml(it)}${bldHtml(it)}
     ${memos[it.id] ? `<div class="memo" data-memo="${esc(it.id)}" title="눌러서 고치기"><span class="mi">✎</span><span class="mt">${esc(memos[it.id])}</span></div>` : '<div class="memo-slot"></div>'}
     <div class="prices">
       <div><div class="k">감정가</div><div class="v">${it.appraisal ? wonNw(it.appraisal) : '-'}</div></div>
@@ -1270,13 +1296,14 @@ function card(it) {
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
-    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.batch ? '' : (it.lowest || '')}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}>토지정보 불러오는 중…</div>` : ''}
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
       <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b>${it.batch ? ` <span class="area-sub" title="${it.bat ? '묶인 물건 면적 합계로 계산' : '여러 물건을 한 번에 입찰하는 일괄입찰이라 가격이 합계입니다'}">(일괄)</span>` : ''}</div>
       ${batchLine(it)}
-      ${rightsLine(it)}
+    </div>
+    ${rowsHtml(it)}
+    <div class="meta tail">
       <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${esc((it.start||'미정').slice(0,10))} ~ ${esc((it.end||'미정').slice(0,10))}` : `입찰 <b>${esc(it.start || '미정')} ~ ${esc(it.end || '미정')}</b>`}</div>
       <div style="grid-column:span 2">${esc(it.prpt)} · ${esc(it.org)}</div>
       ${it.apsl ? `<div style="grid-column:span 2"><a class="apsl" href="${esc(it.apsl.url)}" target="_blank" rel="noopener">감정평가서 보기 ↗</a> <span class="area-sub">${esc((it.apsl.d || '').slice(2))}${it.apsl.org ? ' · ' + esc(it.apsl.org.replace(/감정평가(사)?(사무소|법인)?|주식회사|㈜|\(주\)/g, '').trim()) : ''}</span></div>` : ''}
