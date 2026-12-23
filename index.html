@@ -850,6 +850,10 @@ function filtered() {
   const dl = +$('#deadline').value || null;
   const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const onlyNew = $('#onlyNew').checked, hideBatch = $('#hideBatch').checked;
+  // 물건번호(예: 2026-13067-001, 2026-13067)를 넣으면 탭·다른 조건과 상관없이 그 번호만 찾음
+  const idq = q.length === 1 && /^\d{4}-\d{4,5}(-\d{0,3})?$/.test(q[0]) ? q[0] : null;
+  state.idSearch = !!idq;
+  if (idq) return state.data.items.filter(it => it.id.includes(idq));
   let out = tabItems().filter(it => {
     if (sd && it.sido !== sd) return false;
     if (sg && it.sgg !== sg) return false;
@@ -1261,7 +1265,7 @@ function render() {
   const avgR = withRatio.length ? (withRatio.reduce((s,i)=>s+i.ratio,0) / withRatio.length).toFixed(1) : '-';
   const soon = list.filter(i => { const d = daysLeft(i.end); return d != null && d >= 0 && d <= 7; }).length;
   $('#stats').innerHTML = `
-    <div class="stat">검색 결과<b>${list.length}건</b></div>
+    <div class="stat">검색 결과<b>${list.length}건</b>${state.idSearch ? '<small style="display:block;font-size:12.5px;color:var(--sub)">물건번호 검색 · 다른 조건 무시</small>' : ''}</div>
     <div class="stat">평균 최저가율<b>${avgR}%</b></div>
     <div class="stat">7일 내 마감<b>${soon}건</b></div>
     <div class="stat">신규<b>${list.filter(isNew).length}건</b></div>
