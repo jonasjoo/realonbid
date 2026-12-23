@@ -609,8 +609,11 @@ async function openSat(pnu, title) {
     const poly = Lf.polygon(ll, { color: '#22d3ee', weight: 4, fillColor: '#22d3ee', fillOpacity: .25 }).addTo(satMap);
     const pin = Lf.divIcon({ className: 'satpin', iconSize: [30, 40], iconAnchor: [15, 38],
       html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39C15 39 3 24 3 14.5A12 12 0 0 1 27 14.5C27 24 15 39 15 39Z" fill="#0891b2" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14.5" r="5" fill="#fff"/></svg>' });
-    Lf.marker(poly.getBounds().getCenter(), { icon: pin, interactive: false, keyboard: false }).addTo(satMap);
-    satMap.fitBounds(poly.getBounds(), { maxZoom: 18, padding: [40, 40] });
+    // 핀은 필지 위쪽 끝에 세워서 작은 땅도 가리지 않게
+    const pb = poly.getBounds();
+    Lf.marker([pb.getNorth(), pb.getCenter().lng], { icon: pin, interactive: false, keyboard: false }).addTo(satMap);
+    // 작은 땅은 더 가까이 확대해서 열기
+    satMap.fitBounds(pb, { maxZoom: 20, padding: [60, 60] });
     msg.style.display = 'none';
     // 필지 면적(대략): 경위도 테두리로 계산
     const areaOf = rings => {
