@@ -1273,7 +1273,11 @@ function tradeHtml(it) {
   }
   const x = t.mine && !t.ref && !it.batch && t.mine <= 7e8 ? t.mine / t.med : null;
   const cls = x == null ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
-  return `<div class="l1" title="${esc(src)}\n${esc(tip)}"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${x != null ? ` · 이 물건 <b class="${cls}">${won(t.mine)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : ''} <span class="ls">${esc(src)}</span></div>`;
+  // 시세 환산: 실거래 평당 가운데값 × 이 물건 면적(지분이면 지분 면적) → 돈으로 바로 비교
+  const conv = x != null && it.lowest ? Math.round(t.med * (it.lowest / t.mine) / 1e4) * 1e4 : null;
+  const who = it.share ? '이 지분' : saleKind(it) === 'land' ? '이 땅' : '이 물건';
+  const tip2 = conv ? `\n${who} 시세 환산 ${won(conv)} = 평당 ${won(t.med)} × 면적 (땅 전체 시세 기준${it.share ? ', 지분은 실제로는 할인돼 거래' : ''})\n평당 최저가 ${won(t.mine)}` : '';
+  return `<div class="l1" title="${esc(src)}${esc(tip2)}\n${esc(tip)}"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${conv ? ` · ${who} 환산 <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : ''} <span class="ls">${esc(src)}</span></div>`;
 }
 function histHtml(it) {
   const h = (it.hist || []).filter(x => x.d).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
