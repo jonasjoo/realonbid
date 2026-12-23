@@ -652,15 +652,18 @@ function vwMsg(o) {
 const pyWon = v => v < 1e4 ? Math.round(v).toLocaleString() + '원' : v < 1e5 ? (v / 1e4).toFixed(1) + '만' : won(Math.round(v));
 // ───── 주택공시가격 (브이월드 NED): 단독·다가구 = 개별주택가격, 아파트·다세대·연립 = 공동주택가격(동·호) ─────
 function fracOf(r) { const m = /^([\d.]+)\/([\d.]+)$/.exec(r || ''); return m && +m[2] ? +m[1] / +m[2] : null; }
+// 매각 대상: land(토지만·대지권만) / both(토지+건물) / bld(건물만)
+const saleKind = it => { const l = (it.landSqm || 0) > 0, b = (it.bldSqm || 0) > 0; return l && b ? 'both' : b ? 'bld' : 'land'; };
 function houseAttrs(it) {
-  const u = useOf(it);
-  const type = /^(아파트|다세대주택|연립주택|도시형생활주택)$/.test(u) ? 'apt' : /^(단독주택|다가구주택|기타주거용건물)$/.test(u) ? 'indv' : '';
-  if (!type) return '';
+  const u = useOf(it), kind = saleKind(it);
+  if (kind !== 'both') return `data-kind="${kind}"`;
+  // 토지+건물: 아파트류는 공동주택가격, 그 밖은 개별주택가격을 찾아보고 없으면(상가 등) 땅값만 참고로
+  const type = /^(아파트|다세대주택|연립주택|도시형생활주택|오피스텔)$/.test(u) ? 'apt' : 'indv';
   const nm = it.name || '';
   const dm = /([0-9A-Za-z가-힣]+?)\s*동(?![가-힣])/.exec(nm.replace(/^.*?\d+(-\d+)?\s+/, ' '));      // 지번 뒤의 '101동', '가동'
   const hm = /(?:제\s*)?(\d{1,5})\s*호/.exec(nm);
   const q = it.sqms || {}, ratio = it.share ? (fracOf((q.bld && q.bld.ratio) || '') || fracOf((q.land && q.land.ratio) || '')) : 1;
-  return `data-htype="${type}" data-dong="${dm ? esc(dm[1].replace(/^제/, '')) : ''}" data-ho="${hm ? hm[1] : ''}" data-ratio="${ratio || ''}"`;
+  return `data-kind="both" data-htype="${type}" data-dong="${dm ? esc(dm[1].replace(/^제/, '')) : ''}" data-ho="${hm ? hm[1] : ''}" data-ratio="${ratio || ''}"`;
 }
 const digits = v => String(v || '').replace(/[^0-9A-Za-z가-힣]/g, '').replace(/^제/, '').replace(/(동|호)$/, '');
 async function fetchHousePrice(key, el, pnu) {
@@ -715,13 +718,18 @@ function landHtml(L, el) {
   const area = el ? parseFloat(el.dataset.area) : NaN, low = el ? parseFloat(el.dataset.low) : NaN;
   const H = el && el.dataset.hkey && landCache[el.dataset.hkey] && landCache[el.dataset.hkey].h;
   const hval = H ? H.price * (parseFloat(el.dataset.ratio) || 1) : 0;
-  if (hval || (L.price && area > 0)) {
-    const val = hval || L.price * area, x = low > 0 ? low / val : null;
+  const kind = el ? el.dataset.kind || 'land' : 'land';
+  // 건물만 팔리면 땅값 비교는 의미가 없어서 표시 안 함
+  if (kind !== 'bld' && (hval || (L.price && area > 0))) {
+    const val = hval || L.price * area;
+    // 토지+건물인데 주택공시가격이 없으면(상가·사무실 등) 땅값은 참고만, % 비교는 빼기
+    const landOnlyRef = kind === 'both' && !hval;
+    const x = !landOnlyRef && low > 0 ? low / val : null;
     const col = x == null ? '' : x <= 1 ? 'color:var(--green-deep)' : x <= 1.5 ? 'color:var(--blue)' : 'color:var(--red)';
     const xs = x == null ? '' : Math.round(x * 100) + '%';
-    const tip = hval ? `${H.year}년 주택공시가격 ${won(H.price)}${el.dataset.share ? ' × 지분' : ''}` : `공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적${el.dataset.bld ? ' (건물값 빠짐)' : ''}`;
-    const lbl = hval ? '공시가' : el.dataset.bld ? '토지분 공시가' : '공시가';
-    html += `<br><span class="seg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가 환산">최저가 = 공시가의&nbsp;<b style="${col}">${xs}</b></span>` : '');
+    const tip = hval ? `${H.year}년 주택공시가격 ${won(H.price)}${el.dataset.share ? ' × 지분' : ''}` : `공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적${landOnlyRef ? ' (건물값 빠짐, 참고용)' : ''}`;
+    const lbl = hval ? '주택 공시가' : landOnlyRef ? '토지분 공시가(건물 제외)' : '토지 공시가';
+    html += `<br><span class="seg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가">최저가 =&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
   return html;
 }
@@ -959,7 +967,7 @@ function card(it) {
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
-    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}" data-bld="${it.bldSqm > 0 || !it.smallLand ? 1 : ''}" ${houseAttrs(it)}>토지정보 불러오는 중…</div>` : ''}
+    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}>토지정보 불러오는 중…</div>` : ''}
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
