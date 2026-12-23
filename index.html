@@ -526,7 +526,11 @@ async function openSat(pnu, title) {
       try {
         const f = vwFeatures(await vwData(key, { data: 'LP_PA_CBND_BUBUN', geomFilter: `POINT(${ll.lng.toFixed(7)} ${ll.lat.toFixed(7)})`, geometry: 'true', attribute: 'true' }))[0];
         if (!f) { show(ll, '<div class="satpop">이 위치의 필지를 찾지 못했습니다</div>'); return; }
-        const pr = f.properties || {}, parts = String(pr.jibun || '').trim().split(/\s+/), jm = parts.length > 1 ? parts.pop() : '';
+        // 지번 문자열이 '86 전'(띄움) / '25-1임'(붙임) / '산 25-1 임' 등 제각각이라 숫자와 지목을 나눔
+        const pr = f.properties || {};
+        const jm0 = /^\s*(산\s*)?([\d-]+)\s*([가-힣]*)\s*$/.exec(String(pr.jibun || ''));
+        const parts = jm0 ? [(jm0[1] ? '산' : '') + jm0[2]] : String(pr.jibun || '').trim().split(/\s+/);
+        const jm = jm0 ? jm0[3] : (parts.length > 1 ? parts.pop() : '');
         const name = JIMOK[jm] || jm, me = pr.pnu && (pr.pnu === g.pnu || pr.pnu === pnu);
         const warn = /^(도로|구거|하천|제방|유지|철도용지)$/.test(name);
         // 주소: '○○리 412'를 제목으로, 시·군·읍·면은 아래 작은 글씨로
