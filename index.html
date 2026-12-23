@@ -1226,8 +1226,8 @@ function mktHtml(it) {
   const m = marketOf(it);
   if (!m) return `<div class="l1"><b class="lk">낙찰</b><span class="na">비교 자료 없음</span></div>`;
   const r = it.ratio, cls = r == null ? '' : r <= m.ra * 1.15 ? 'mk-ok' : r <= m.ra * 2 ? 'mk-mid' : 'mk-hi';
-  const src = `${shortArea(m.area)} ${m.kind === 'sh' ? '지분' : '토지'} ${m.per} ${m.c}건`;
-  return `<div class="l1" title="${esc(m.area)} ${m.kind === 'sh' ? '지분' : '토지'} 최근 ${m.per} 낙찰 ${m.c}건의 감정가 대비 낙찰가율(가운데값)"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''} <span class="ls">${esc(src)}</span></div>`;
+  const src = `${shortArea(m.area)} ${m.lbl} ${m.per} ${m.c}건`;
+  return `<div class="l1" title="${esc(m.area)} ${esc(m.lbl)} 최근 ${m.per} 낙찰 ${m.c}건을 낙찰가÷감정가로 줄 세웠을 때 한가운데 값(보통 이 정도에 낙찰). 이 물건은 지금 최저가가 감정가의 몇 %인지"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''} <span class="ls">${esc(src)}</span></div>`;
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
 // 건축물대장 한 줄: 건물 물건은 용도·구조·층수·연도, 토지만 물건은 '이 땅에 건물 있음'
@@ -1556,20 +1556,28 @@ function renderResults() {
 }
 // 진행 물건 카드: 같은 시군구(없으면 시도) 최근 3개월 같은 종류 낙찰가율
 const mktCache = {};
+// 낙찰가율은 종류마다 크게 달라서(지분 토지 20%대, 아파트 지분은 훨씬 높음) 같은 종류끼리 비교
+const MK_SUB = [['아파트', /아파트|오피스텔/], ['빌라', /다세대|연립|도시형|빌라/], ['주택', /단독주택|다가구|상가주택|주거용건물/], ['상가', /근린생활|업무시설|빌딩|상가|판매|숙박/]];
+const MK_BLD = /(아파트|오피스텔|다세대|연립|도시형|빌라|단독주택|다가구|상가주택|주거용건물|근린생활|업무시설|빌딩|판매|숙박|창고시설|공장$)/;
+const mkSubOf = use => (MK_SUB.find(([, re]) => re.test(use || '')) || [''])[0];
+const mkIsBld = x => (x.bld > 0 && !/^(대지|전|답|임야|주차장|공장용지|창고용지)$/.test(x.use || '')) || MK_BLD.test(x.use || '');
 function marketOf(it) {
   if (!RS.data) return null;
-  const kind = it.share ? 'sh' : 'ld', key = kind + '|' + it.sido + '|' + it.sgg;
+  const sh = !!it.share, use = useOf(it);
+  const bld = MK_BLD.test(use) || isUnit(it) || saleKind(it) === 'bld';
+  const sub = bld ? mkSubOf(use) : '';
+  const key = [sh, bld, sub, it.sido, it.sgg].join('|');
   if (key in mktCache) return mktCache[key];
-  // 지역 성격이 더 중요해서: 같은 시·군·구에서 기간을 3개월 → 6개월 → 1년으로 늘려 보고, 그래도 5건이 안 될 때만 시·도(3개월)
-  const MIN = 5, ok = x => rKindOk(x, kind) && x.ra != null;
+  const MIN = 5;
+  const base = x => x.ra != null && !!x.sh === sh && (bld ? mkIsBld(x) : (x.ld && !mkIsBld(x)));
+  // 같은 세부 종류(아파트 등)를 먼저, 모자라면 건물 전체 / 지역은 시·군·구 → 시·도 → (건물은 낙찰이 적어) 전국
+  const preds = bld ? [...(sub ? [[x => base(x) && mkSubOf(x.use) === sub, sub]] : []), [base, '건물']] : [[base, '토지']];
+  const scopes = [['sgg', 92, '3개월'], ['sgg', 183, '6개월'], ['sgg', 365, '1년'], ['sido', 92, '3개월'], ['sido', 365, '1년'], ...(bld ? [['all', 365, '1년']] : [])];
   let r = null;
-  for (const [days, lbl] of [[92, '3개월'], [183, '6개월'], [365, '1년']]) {
-    const from = daysAgo(days), a = RS.data.items.filter(x => x.d >= from && x.sd === it.sido && x.sg === it.sgg && ok(x));
-    if (a.length >= MIN) { r = { area: it.sgg, per: lbl, c: a.length, ra: median(a.map(x => x.ra)), kind }; break; }
-  }
-  if (!r) {
-    const from = daysAgo(92), a = RS.data.items.filter(x => x.d >= from && x.sd === it.sido && ok(x));
-    if (a.length >= MIN) r = { area: it.sido, per: '3개월', c: a.length, ra: median(a.map(x => x.ra)), kind };
+  outer: for (const [sc, days, per] of scopes) for (const [pred, lbl] of preds) {
+    const from = daysAgo(days);
+    const a = RS.data.items.filter(x => x.d >= from && (sc === 'all' || x.sd === it.sido) && (sc !== 'sgg' || x.sg === it.sgg) && pred(x));
+    if (a.length >= MIN) { r = { area: sc === 'all' ? '전국' : sc === 'sido' ? it.sido : it.sgg, per, c: a.length, ra: median(a.map(x => x.ra)), lbl: lbl + (sh ? ' 지분' : '') }; break outer; }
   }
   return (mktCache[key] = r);
 }
