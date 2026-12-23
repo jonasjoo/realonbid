@@ -644,7 +644,9 @@ function landHtml(L, el) {
   }
   if (!L) return '토지정보 없음';
   if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
-  const road = L.road ? (/맹지/.test(L.road) ? `<span class="bad">${esc(L.road)}</span>` : esc(L.road)) : '';
+  // 도로접면 괄호 풀어쓰기: (가) 자동차 통행 가능 / (불) 자동차 통행 불가
+  const roadTxt = (L.road || '').replace(/\(\s*가\s*\)/, '(차량 가능)').replace(/\(\s*불\s*\)/, '(차량 불가)');
+  const road = roadTxt ? (/맹지/.test(roadTxt) ? `<span class="bad">${esc(roadTxt)}</span>` : esc(roadTxt)) : '';
   // 지형: 평지는 생략, 급경사·고지는 빨간색 강조
   const h = L.height && !/평지/.test(L.height) ? (/급경사|고지/.test(L.height) ? `<span class="bad">${esc(L.height)}</span>` : esc(L.height)) : '';
   const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), h, road,
