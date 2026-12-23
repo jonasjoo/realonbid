@@ -82,7 +82,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .satpanel .satpop{font-size:14px;line-height:1.6;color:#1d2b25}
 .satpanel .pj-t{font-size:16px;font-weight:700;color:#10241b;margin-bottom:2px}
 .satpanel .pj-m{color:#3a4a43}
-.satpanel .pj-j{display:inline-block;vertical-align:2px;margin-left:6px;background:#e7f5ef;color:#1f6b4c;font-weight:700;font-size:12.5px;border-radius:6px;padding:0 8px;line-height:1.7}
+.satpanel .pj-j{display:inline-block;vertical-align:2px;margin-left:0;background:#e7f5ef;color:#1f6b4c;font-weight:700;font-size:12.5px;border-radius:6px;padding:0 8px;line-height:1.7}
 .satpanel .pj-j.pj-w{background:#f3e8ff;color:#7e22ce}
 .satpanel .pj-a{color:#5b6b64;font-size:12.5px;margin-top:2px}
 .satpanel .pj-n{color:#7e22ce;font-size:12.5px;margin-top:3px}
@@ -534,10 +534,12 @@ async function openSat(pnu, title) {
         const name = JIMOK[jm] || jm, me = pr.pnu && (pr.pnu === g.pnu || pr.pnu === pnu);
         const warn = /^(도로|구거|하천|제방|유지|철도용지)$/.test(name);
         // 주소: '○○리 412'를 제목으로, 시·군·읍·면은 아래 작은 글씨로
-        const toks = String(pr.addr || '').trim().split(/\s+/).filter(Boolean);
-        const lot = parts.join(' ') || (toks.length ? toks[toks.length - 1] : '');
-        const dong = toks.length > 1 ? toks[toks.length - 2] : '';
-        const upper = toks.slice(0, Math.max(0, toks.length - 2)).join(' ');
+        // 주소 끝의 지번('412-3', '산 25-1', '산25-1')을 떼고, 남은 마지막 낱말이 리·동
+        const addrNoLot = String(pr.addr || '').trim().replace(/\s*(산\s*)?[\d-]+\s*[가-힣]?\s*$/, '');
+        const toks = addrNoLot.split(/\s+/).filter(Boolean);
+        const lot = parts.join(' ');
+        const dong = toks.length ? toks[toks.length - 1] : '';
+        const upper = toks.slice(0, -1).join(' ');
         if (pick) { satMap.removeLayer(pick); pick = null; }
         const rg = ringsOf(f.geometry);
         if (rg && !me) pick = Lf.layerGroup([
