@@ -198,6 +198,14 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .rtable th:first-child,.rtable td:first-child{text-align:left}
 .rtable tr.click{cursor:pointer}.rtable tr.click:hover td{background:#f6fbf8}
 .rtable .nm{text-align:left;white-space:normal;min-width:220px;max-width:380px}
+.rtable .rm{display:none}
+@media (max-width:560px){
+  .rlist th,.rlist td{display:none}
+  .rlist td.nm{display:table-cell;min-width:0;max-width:none;padding:10px 12px}
+  .rlist .rm{display:block;margin-top:5px;font-size:13px;color:var(--sub);line-height:1.55}
+  .rlist .rm b{color:var(--ink)}
+  .rlist .rmd{color:var(--mute);margin-right:4px}
+}
 .rtable .bar-c{display:inline-block;height:6px;border-radius:3px;background:var(--green);vertical-align:middle;margin-right:6px;opacity:.55}
 .rh{font-size:15px;margin:18px 2px 8px;color:var(--ink)}
 .favtools{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
@@ -422,12 +430,17 @@ function areaLines(it) {
     const area = shareArea(d, fallback);
     if (!area) return `<div>${label} <b>-</b></div>`;
     if (it.share) {
-      const pct = d && d.total ? area / d.total * 100 : null;
+      // 지분율: 공고의 지분 분수를 먼저 쓰고, 없으면 면적÷전체 (100%를 넘는 값은 자료가 어긋난 것이라 안 씀)
+      const f = d && d.ratio ? fracOf(d.ratio) : null;
+      let pct = f && f > 0 && f <= 1 ? f * 100 : (d && d.total ? area / d.total * 100 : null);
+      if (pct != null && pct > 100) pct = null;
       const pctTxt = pct ? (pct < 1 ? pct.toFixed(2) : pct.toFixed(1)) + '%' : '';
-      const ratio = d && d.ratio && d.ratio.length <= 15
+      const den = d && d.ratio ? +String(d.ratio).split('/')[1] : 0;
+      const ratio = d && d.ratio && d.ratio.length <= 15 && !(den > 10000)
         ? ` · <span class="area-share">${esc(d.ratio)}${pctTxt ? ` (약 ${pctTxt})` : ''}</span>`
         : (pctTxt ? ` · <span class="area-share">약 ${pctTxt}</span>` : '');
-      const total = d && d.total ? `<br><span class="area-sub">전체 ${sqmTxt(d.total)}</span>` : '';
+      // 전체 면적이 지분 면적보다 작으면(여러 필지 중 한 필지 값 등) 헷갈려서 안 보여줌
+      const total = d && d.total && d.total >= area ? `<br><span class="area-sub">전체 ${sqmTxt(d.total)}</span>` : '';
       return `<div style="grid-column:span 2">${label}${unit ? '' : ' 지분'} <b>${sqmTxt(area)}</b>${ratio}${total}</div>`;
     }
     return `<div>${label}${unit ? '' : ' 전체'} <b>${sqmTxt(area)}</b></div>`;
@@ -866,7 +879,9 @@ const reachDate = it => it.reach ? it.reach.start : it.start;
 const ppp = it => {
   const q = it.sqms || {};
   const a = (isUnit(it) || saleKind(it) === 'bld') ? shareArea(q.bld, it.bldSqm) : (shareArea(q.land, it.landSqm) || shareArea(q.bld, it.bldSqm));
-  return (it.lowest && a) ? it.lowest / pyeong(a) : null;
+  const v = (it.lowest && a) ? it.lowest / pyeong(a) : null;
+  // 평당 7억이 넘으면 여러 필지 중 일부 면적만 들어온 경우라 계산하지 않음
+  return v && v > 7e8 ? null : v;
 };
 
 async function load() {
@@ -881,6 +896,8 @@ async function load() {
     // 압류재산: 감정가에서 10%씩 내려가므로 '최저가율'로 유찰 횟수를 거꾸로 계산 (온비드 값이 초기화된 경우 보완)
     // 서버에서 미리 받은 토지이용계획(it.uses): 주소로 찾은 PNU 는 pnu 로, 필지별로 기억
     data.items.forEach(it => {
+      // 면적을 1㎡로 넣어 둔 신탁 물건 등: 면적 모름으로 처리 (평당가가 터무니없이 나오지 않게)
+      if (it.landSqm === 1 && (it.bldSqm === 1 || (it.lowest || 0) >= 1e8)) { it.landSqm = null; if (it.bldSqm === 1) it.bldSqm = null; it.sqms = null; }
       if (!it.pnu && it.pnu2) it.pnu = it.pnu2;
       if (it.uses && it.pnu) { USES[it.pnu] = it.uses; USES[stdPnu(it.pnu)] = it.uses; }
     });
@@ -1014,7 +1031,7 @@ function mktHtml(it) {
 // 건축물대장 한 줄: 건물 물건은 용도·구조·층수·연도, 토지만 물건은 '이 땅에 건물 있음'
 function bldDesc(b) {
   const fl = b.up ? `지상${b.up}층${b.dn ? `·지하${b.dn}층` : ''}` : '';
-  return [b.use, b.st, fl, b.yr && `${b.yr}년 사용승인`].filter(Boolean).map(esc).join(' · ');
+  return [b.use, b.st, fl, b.yr && +b.yr >= 1920 && `${b.yr}년 사용승인`].filter(Boolean).map(esc).join(' · ');
 }
 function bldHtml(it) {
   const b = it.bld; if (!b) return '';
@@ -1039,7 +1056,7 @@ function tradeHtml(it) {
     });
     return `<div class="mkt">${head}<div class="mk4">${segs.join('<span class="tsep"> · </span>')}${sameYm ? ` <span class="tseg">(${esc(rs[0].ym)})</span>` : ''}</div></div>`;
   }
-  const x = t.mine && !t.ref ? t.mine / t.med : null;
+  const x = t.mine && !t.ref && t.mine <= 7e8 ? t.mine / t.med : null;
   const cls = x == null ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
   const tip = (t.recent || []).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${won(r.amt * 1e4)} (${r.a}㎡${r.s ? '·지분' : ''})`).join('\n');
   return `<div class="mkt" title="최근 거래\n${esc(tip)}">${head}`
@@ -1261,7 +1278,10 @@ function renderResults() {
   const show = list.slice(0, 300);
   $('#rCnt').textContent = list.length > 300 ? `(${list.length}건 중 최근 300건)` : `(${list.length}건)`;
   $('#rList').innerHTML = `<tr><th>개찰일</th><th>물건명</th><th>용도</th><th>토지</th><th>회차</th><th>감정가</th><th>낙찰가</th><th>감정가 대비</th><th>최저가 대비</th><th>입찰자</th></tr>` +
-    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div class="rsub">${esc(x.pr || '')} · <span class="copy" data-copy="${esc(x.id)}" title="눌러서 복사">${esc(x.id)} ⧉</span></div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span class="rsub">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b>${x.bids ? (x.bids.length > 1 ? `<div class="b2">2등 ${won(x.bids[1])} (${gapTxt(x)})</div>` : '<div class="b2">단독</div>') : ''}</td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
+    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div class="rsub">${esc(x.pr || '')} · <span class="copy" data-copy="${esc(x.id)}" title="눌러서 복사">${esc(x.id)} ⧉</span></div>`
+      // 휴대폰: 옆으로 밀어야 보이던 낙찰 정보를 이름 아래 두 줄로
+      + `<div class="rm"><span class="rmd">${esc(x.d.slice(2))}</span> 낙찰 <b>${x.sold ? won(x.sold) : '-'}</b> · 감정가 대비 <b class="${rrCls(x.ra)}">${pct(x.ra)}</b> · ${(x.n === 1 || (x.bids && x.bids.length === 1)) ? '단독' : (x.n ?? '-') + '명'}`
+      + `${x.bids && x.bids.length > 1 ? `<br>2등 ${won(x.bids[1])} (${gapTxt(x)})` : ''}${x.ap ? `<br><span class="rsub">감정가 ${won(x.ap)} · 최저가 대비 ${pct(x.rl)}${x.land ? ` · 토지 ${Math.round(x.land).toLocaleString()}㎡` : ''}</span>` : ''}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span class="rsub">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b>${x.bids ? (x.bids.length > 1 ? `<div class="b2">2등 ${won(x.bids[1])} (${gapTxt(x)})</div>` : '<div class="b2">단독</div>') : ''}</td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
 }
 // 진행 물건 카드: 같은 시군구(없으면 시도) 최근 3개월 같은 종류 낙찰가율
 const mktCache = {};
