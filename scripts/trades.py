@@ -29,7 +29,7 @@ KIND_NAME = {"land": "토지", "apt": "아파트", "rh": "연립·다세대", "s
 DAILY_CAP = 900          # 자료별 하루 최대 호출
 TIME_BUDGET = 12 * 60    # 실거래 단계 전체 시간 상한(초): 넘으면 다음 수집에 이어서
 RUN_CAP = 450            # 한 번 수집에서 자료별 최대 호출 (하루 2번 이상 돌아도 한도 안쪽)
-MONTHS = 12              # 최근 12개월
+MONTHS = 24  # 지금 달 포함 25달(2년): 1년 안에 거래가 3건이 안 되는 곳만 2년치까지 씀
 REFRESH_DAYS = 6         # 최근 2개월은 6일마다 다시 받음 (늦게 신고되는 거래 반영)
 PY = 3.3058
 
@@ -246,52 +246,64 @@ def summarize(it, codes, now):
     lawd = codes.get(f"{it.get('sido')}|{it.get('sgg')}")
     if not lawd:
         return None
-    rows = []
+    def last(u):
+        return (u or "").split()[-1] if u else ""
+    rows_all = []
     for ym in months(now):
         p = _path(f"{kind}_{lawd}_{ym}.json")
         if os.path.exists(p):
             try:
-                rows += json.load(open(p, encoding="utf-8"))
+                rows_all += json.load(open(p, encoding="utf-8"))
             except Exception:
                 pass
-    cutoff = (now - timedelta(days=366)).strftime("%Y%m%d")
-    rows = [r for r in rows if f"{r['y']}{r['m']:02d}{r['d']:02d}" >= cutoff and not r.get("direct")]
-    if not rows:
+    def pick_for(days):
+        cutoff = (now - timedelta(days=days)).strftime("%Y%m%d")
+        rs = [r for r in rows_all if f"{r['y']}{r['m']:02d}{r['d']:02d}" >= cutoff and not r.get("direct")]
+        if not rs:
+            return None
+        name = it.get("name") or ""
+        if kind == "land":
+            jm = JIMOK.get(it.get("useS") or "", it.get("useS") or "")
+            rs = [r for r in rs if r.get("jimok") == jm]
+            label = it.get("useS") or "토지"
+        elif kind in ("apt", "rh", "offi"):
+            named = [r for r in rs if r.get("name") and len(r["name"]) >= 2 and r["name"] in name]
+            if len(named) >= 3:
+                rs = named
+            label = KIND_NAME[kind]
+        else:
+            label = KIND_NAME[kind]
+        if not rs:
+            return None
+        # 지역 좁히기: 리·동 → 읍·면 → 시·군·구
+        toks = name.split()
+        levels = []
+        dong = [r for r in rs if last(r["umd"]) and last(r["umd"]) in toks]
+        if dong:
+            levels.append((last(dong[0]["umd"]), dong))
+        emd = it.get("emd") or ""
+        if emd:
+            em = [r for r in rs if r["umd"].startswith(emd) or r["umd"] == emd]
+            if em:
+                levels.append((emd, em))
+        levels.append((it.get("sgg") or "", rs))
+        area_name, pick = next(((n, x) for n, x in levels if len(x) >= 3), levels[-1])
+        if it.get("share") and kind == "land":
+            sh = [r for r in pick if r.get("share")]
+            if len(sh) >= 3:
+                pick, label = sh, label + " 지분"
+        return area_name, pick, label
+
+    # 1년 안에 3건이 안 되면 2년까지 넓혀서
+    yr = 1
+    got = pick_for(366)
+    if not got or len(got[1]) < 3:
+        g2 = pick_for(731)
+        if g2 and len(g2[1]) > (len(got[1]) if got else 0):
+            got, yr = g2, 2
+    if not got:
         return None
-    name = it.get("name") or ""
-    if kind == "land":
-        jm = JIMOK.get(it.get("useS") or "", it.get("useS") or "")
-        same = [r for r in rows if r.get("jimok") == jm]
-        rows = same
-        label = it.get("useS") or "토지"
-    elif kind in ("apt", "rh", "offi"):
-        named = [r for r in rows if r.get("name") and len(r["name"]) >= 2 and r["name"] in name]
-        if len(named) >= 3:
-            rows = named
-        label = KIND_NAME[kind]
-    else:
-        label = KIND_NAME[kind]
-    if not rows:
-        return None
-    # 지역 좁히기: 리·동 → 읍·면 → 시·군·구
-    toks = name.split()
-    def last(u):
-        return (u or "").split()[-1] if u else ""
-    levels = []
-    dong = [r for r in rows if last(r["umd"]) and last(r["umd"]) in toks]
-    if dong:
-        levels.append((last(dong[0]["umd"]), dong))
-    emd = it.get("emd") or ""
-    if emd:
-        em = [r for r in rows if r["umd"].startswith(emd) or r["umd"] == emd]
-        if em:
-            levels.append((emd, em))
-    levels.append((it.get("sgg") or "", rows))
-    area_name, pick = next(((n, rs) for n, rs in levels if len(rs) >= 3), levels[-1])
-    if it.get("share") and kind == "land":
-        sh = [r for r in pick if r.get("share")]
-        if len(sh) >= 3:
-            pick, label = sh, label + " 지분"
+    area_name, pick, label = got
     per = sorted(r["amt"] * 1e4 / (r["area"] / PY) for r in pick if r["area"])
     if not per:
         return None
@@ -300,7 +312,7 @@ def summarize(it, codes, now):
     basis = item_basis(it, kind)
     mine = it["lowest"] / (basis / PY) if it.get("lowest") and basis else None
     return {
-        "k": kind, "area": area_name, "lbl": label, "n": len(pick), "med": round(med),
+        "k": kind, "area": area_name, "lbl": label, "n": len(pick), "yr": yr, "med": round(med),
         "mine": round(mine) if mine else None,
         # 건물만 파는 물건: 거래가에는 땅값이 들어 있어 비교는 참고만
         "ref": (it.get("landSqm") or 0) == 0 and (it.get("bldSqm") or 0) > 0,

@@ -981,7 +981,7 @@ function mktHtml(it) {
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
 function tradeHtml(it) {
   const t = it.trade; if (!t || !t.med) return '';
-  const head = `<div class="mk1">${esc(t.area)} ${esc(t.lbl)} 실거래 최근 1년 ${t.n}건</div>`;
+  const head = `<div class="mk1">${esc(t.area)} ${esc(t.lbl)} 실거래 최근 ${t.yr || 1}년 ${t.n}건</div>`;
   // 1~2건: 평균 비교 대신 거래 내역을 한 줄씩
   if (t.n < 3) {
     const lines = (t.recent || []).slice(0, t.n).map(r => `<div class="mk3">· ${esc([r.u, r.jb].filter(Boolean).join(' '))} ${r.a}㎡${r.s ? ' 지분' : ''} 평당 <b>${won(r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0)) || '-'}</b> (${esc(r.ym)})</div>`).join('');
