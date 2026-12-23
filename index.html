@@ -298,8 +298,8 @@ footer b{color:var(--green-deep)}
   </div>
   <section id="favbox" style="display:none">
     <div class="favtools">
-      <div><b>입찰 기록장</b> <span>관심물건을 기록장 형식(사건번호·주소·입찰기일·감정가·최저가·최저가율·특징·결과)으로 받습니다. 특징은 메모, 결과는 목요일 오후 수집 뒤 자동으로 채워져요.</span></div>
-      <div class="ft-btns"><input id="addId" placeholder="물건관리번호로 추가 (예: 2026-15744-004)"><button class="btn" id="addBtn">추가</button><button class="btn" id="logCopy">붙여넣기용 복사</button><button class="btn primary" id="logXlsx">기록장 엑셀</button></div>
+      <div><b>입찰 기록장</b> <span>★ 누른 물건이 기록장으로 모여요. 특징 칸엔 ✎ 메모가, 결과는 목요일 오후에 자동으로 채워져요.</span></div>
+      <div class="ft-btns"><input id="addId" placeholder="물건관리번호로 추가 (예: 2026-15744-004)"><button class="btn" id="addBtn">추가</button><button class="btn primary" id="logCopy" title="복사한 뒤 쓰시던 엑셀의 빈 줄에서 Ctrl+V">📋 내 엑셀에 붙여넣기</button><button class="btn" id="logXlsx" title="기록장을 새 엑셀 파일로 내려받기">⬇ 엑셀 파일 받기</button></div>
     </div>
     <div id="favDone"></div>
   </section>
@@ -1300,7 +1300,7 @@ function logRows() {
 function copyLog() {
   const rows = logRows(); if (!rows.length) { toast('관심물건(★)이 없습니다'); return; }
   const t = rows.map(r => [r.id, r.name, r.date, r.ap ?? '', r.lo ?? '', r.ap && r.lo ? (r.lo / r.ap * 100).toFixed(2) + '%' : '', r.memo.replace(/[\t\n]/g, ' '), r.result].join('\t')).join('\n');
-  const ok = () => toast(`${rows.length}줄 복사됨 → 기록장 빈 줄의 사건번호 칸(B)을 누르고 붙여넣기`);
+  const ok = () => toast(`${rows.length}줄 복사됐어요. 엑셀 빈 줄의 사건번호 칸을 클릭하고 Ctrl+V`);
   try { navigator.clipboard.writeText(t).then(ok, () => prompt('아래를 복사하세요', t)); } catch (e) { prompt('아래를 복사하세요', t); }
 }
 let xlsxP = null;
