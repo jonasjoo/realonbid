@@ -147,7 +147,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .caution b{color:var(--ink);margin-right:4px}
 .landinfo{font-size:13px;color:var(--sub);background:#f3f7fb;border-radius:8px;padding:5px 9px}
 .landinfo b{color:var(--ink)}
-.landinfo .seg{white-space:nowrap}
+.landinfo .lseg{white-space:nowrap}
 .landinfo .bad{color:var(--red);font-weight:700}
 .landinfo.loading{color:var(--mute)}
 .gear{border:1px solid var(--line);background:#ffffffb0;border-radius:9px;padding:4px 9px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--sub);margin-top:4px}
@@ -780,8 +780,8 @@ function landHtml(L, el) {
   // 1줄: 용도지역 · 지목 · 지형 · 도로 / 2줄: 공시지가(항상 새 줄에서 시작) / 3줄: 공시가 환산
   const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), h, road].filter(Boolean);
   // 항목 하나하나는 줄바꿈 안 되게 묶어서, 줄이 넘칠 때 ' · ' 자리에서만 넘어가도록
-  let html = parts.map((x, i) => `<span class="seg">${x}${i < parts.length - 1 ? ' ·' : ''}</span>`).join(' ');
-  if (L.price) html += (html ? '<br>' : '') + `<span class="seg">공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡ (평당 ${pyWon(L.price * 3.3058)})</span>`;
+  let html = parts.map((x, i) => `<span class="lseg">${x}${i < parts.length - 1 ? ' ·' : ''}</span>`).join(' ');
+  if (L.price) html += (html ? '<br>' : '') + `<span class="lseg">공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡ (평당 ${pyWon(L.price * 3.3058)})</span>`;
   // 공시지가 × (지분)면적 → 최저가와 비교
   const area = el ? parseFloat(el.dataset.area) : NaN, low = el ? parseFloat(el.dataset.low) : NaN;
   const H = el && el.dataset.hkey && landCache[el.dataset.hkey] && landCache[el.dataset.hkey].h;
@@ -798,7 +798,7 @@ function landHtml(L, el) {
     const xs = x == null ? '' : Math.round(x * 100) + '%';
     const tip = hval ? `${H.year}년 주택공시가격 ${won(H.price)}${el.dataset.share ? ' × 지분' : ''}` : `공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적${landOnlyRef ? ' (건물값 빠짐, 참고용)' : ''}`;
     const lbl = hval ? '주택 공시가' : landOnlyRef ? '토지분 공시가(건물 제외)' : '토지 공시가';
-    html += `<br><span class="seg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가">최저가 =&nbsp;<b style="${col}">${xs}</b></span>` : '');
+    html += `<br><span class="lseg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="lseg" title="최저입찰가 ÷ 공시가">최저가 =&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
   const ex = exproOf(L);
   if (ex.length) html += `<div class="expro"><b>수용 가능</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}</div>`;
