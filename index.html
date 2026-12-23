@@ -164,6 +164,10 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .prices{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;background:#f7fbf9;border-radius:10px;padding:9px 11px}
 .prices .k{font-size:12.5px;color:var(--mute)}
 .prices .v{font-weight:700;font-size:15px}
+.prices .v .nw{white-space:nowrap}
+.meta,.prices{word-break:keep-all;overflow-wrap:anywhere}
+.grid>*{min-width:0}
+.foldbtn{display:none}
 .prices .low{color:var(--blue)}
 .ratio{font-size:20px;font-weight:800;text-align:right;line-height:1}
 .ratio small{display:block;font-size:12.5px;color:var(--mute);font-weight:600;margin-top:2px}
@@ -243,6 +247,14 @@ footer b{color:var(--green-deep)}
   .tab .n{display:block;margin:1px 0 0}
   .tab .lg{display:none}
   .brand h1{font-size:21px}
+  .top{align-items:flex-start;flex-direction:column;gap:8px;padding:16px 0 12px}
+  .updated{text-align:left;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  .prices .v{font-size:14px}
+  /* 검색 조건 접기: 접혀 있으면 키워드만 보임 */
+  .foldbtn{display:flex;width:100%;justify-content:space-between;align-items:center;border:0;background:none;padding:2px 2px 10px;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
+  .foldbtn .fc{font-weight:600;color:var(--green-deep);font-size:13px}
+  .panel.folded .filters .f:not(.fq),.panel.folded #uses,.panel.folded .checks{display:none}
+  .panel.folded .foldbtn{padding-bottom:8px}
 }
 </style>
 </head>
@@ -268,6 +280,7 @@ footer b{color:var(--green-deep)}
 
 <main class="wrap">
   <section class="panel">
+    <button class="foldbtn" id="foldBtn" type="button"><span>검색 조건 <span class="fc" id="foldCnt"></span></span><span id="foldArr">펼치기 ▾</span></button>
     <div class="filters">
       <div class="f"><label>시·도</label><select id="sido"><option value="">전체</option></select></div>
       <div class="f"><label>시·군·구</label><select id="sgg"><option value="">전체</option></select></div>
@@ -286,7 +299,7 @@ footer b{color:var(--green-deep)}
         <option value="reach">기준가 진입 빠른순</option>
         <option value="new">신규 등록순</option>
       </select></div>
-      <div class="f" style="grid-column:span 2"><label>키워드</label><input id="q" type="search" placeholder="예: 2026-19820-003, 도곡리, 수용"></div>
+      <div class="f fq" style="grid-column:span 2"><label>키워드</label><input id="q" type="search" placeholder="예: 2026-19820-003, 도곡리, 수용"></div>
     </div>
     <div class="uses" id="uses"></div>
     <div class="checks">
@@ -365,12 +378,12 @@ const FILTER_IDS = ['sido','sgg','maxPrice','maxRatio','minFails','deadline','so
 
 const won = n => {
   if (n == null) return '-';
-  if (n >= 1e8) { const e = Math.floor(n/1e8), m = Math.round((n%1e8)/1e4); return e + '억' + (m ? ' ' + m.toLocaleString() + '만' : ''); }
+  if (n >= 1e8) { const e = Math.floor(n/1e8), m = Math.round((n%1e8)/1e4); return e.toLocaleString() + '억' + (m ? ' ' + m.toLocaleString() + '만' : ''); }
   if (n >= 1e4) return Math.round(n/1e4).toLocaleString() + '만';
   return n.toLocaleString();
 };
 const pyeong = sqm => sqm ? (sqm * 0.3025) : null;
-const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDigits:2})}㎡ (${pyeong(sqm).toFixed(1)}평)` : '-';
+const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDigits:2})}㎡ (${pyeong(sqm).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}평)` : '-';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const parseD = s => s ? new Date(s.replace(' ', 'T') + ':00+09:00') : null;
 const daysLeft = s => { const d = parseD(s); return d ? (d - Date.now()) / 864e5 : null; };
@@ -388,7 +401,9 @@ const reachOf = it => {
 };
 // 압류재산은 캠코 주간 공매 번호(연도별), 그 외는 물건별 회차
 const nsqLabel = (nsq, start, it) => nsq == null || nsq === '' ? '-' : (it && it.prpt !== '압류재산') ? nsq + '회차' : (start ? start.slice(2,4) + '년 ' : '') + nsq + '회';
-const py = sqm => (sqm * 0.3025).toFixed(1);
+// 큰 금액은 '636억 7,041만'에서 억과 만 사이에서만 줄바꿈 (숫자와 '만'이 떨어지지 않게)
+const wonNw = v => String(won(v)).split(' ').map(t => `<span class="nw">${t}</span>`).join(' ');
+const py = sqm => (sqm * 0.3025).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const sqmTxt = v => `${Number(v).toLocaleString(undefined,{maximumFractionDigits:2})}㎡ (${py(v)}평)`;
 // 면적: 지분이면 지분면적·지분비율·전체면적, 아니면 전체면적
 // 집합건물(호실): 토지는 '대지권', 건물은 '전용'으로 표시
@@ -981,7 +996,9 @@ function filtered() {
     new: (a,b) => (b.firstSeen||'').localeCompare(a.firstSeen||''),
     reach: (a,b) => (!!b.reach - !!a.reach) || (reachDate(a)||'9999').localeCompare(reachDate(b)||'9999') || byLow(a,b),
   }[s];
-  return out.sort(cmp);
+  // 입찰 기간이 지난 물건(수의계약만 남은 것 등)은 어떤 정렬이든 뒤로
+  const nowK = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' '), past = it => (it.end && it.end < nowK) ? 1 : 0;
+  return out.sort((a, b) => (past(a) - past(b)) || cmp(a, b));
 }
 
 // 지난 회차 결과(물건상세 입찰정보): 유찰·취소 등
@@ -1109,8 +1126,8 @@ function card(it) {
     ${mktHtml(it)}${tradeHtml(it)}${bldHtml(it)}
     ${memos[it.id] ? `<div class="memo" data-memo="${esc(it.id)}" title="눌러서 고치기"><span class="mi">✎</span><span class="mt">${esc(memos[it.id])}</span></div>` : '<div class="memo-slot"></div>'}
     <div class="prices">
-      <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>
-      <div><div class="k">최저입찰가</div><div class="v low">${it.lowest != null ? won(it.lowest) : esc(it.lowestText || '-')}</div></div>
+      <div><div class="k">감정가</div><div class="v">${it.appraisal ? wonNw(it.appraisal) : '-'}</div></div>
+      <div><div class="k">최저입찰가</div><div class="v low">${it.lowest != null ? wonNw(it.lowest) : esc(it.lowestText || '-')}</div></div>
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
@@ -1193,6 +1210,14 @@ async function loadResults() {
     const r = await fetch('data/results.json?t=' + Date.now());
     if (!r.ok) return;
     RS.data = await r.json();
+    // 물건명이 시·도로 시작하지 않는 경우(예: '고양 일산테크노밸리…', '경북 …') 시·도 이름 바로잡기
+    const SIDO_FIX = { 경북: '경상북도', 경남: '경상남도', 충북: '충청북도', 충남: '충청남도', 전북: '전북특별자치도', 전남: '전라남도', 강원: '강원특별자치도', 제주: '제주특별자치도',
+      고양: '경기도', 시흥: '경기도', 가평달전: '경기도', 진주: '경상남도', 내일동: '경상남도', 청양군: '충청남도', 서천군: '충청남도', 새만금: '전북특별자치도' };
+    RS.data.items.forEach(x => {
+      if (/(도|특별시|광역시|특별자치시)$/.test(x.sd || '')) return;
+      const fx = SIDO_FIX[x.sd] || (/밀양|^내이/.test(x.nm || '') ? '경상남도' : '');
+      if (fx) { x.sg = ''; x.sd = fx; } else { x.sd = '기타'; x.sg = ''; }
+    });
   } catch (e) { return; }
   $('#n-result').textContent = (RS.data.items || []).filter(x => x.d >= daysAgo(92)).length;
   const sel = $('#rSido'), sds = [...new Set(RS.data.items.map(x => x.sd).filter(Boolean))].sort();
@@ -1418,6 +1443,31 @@ async function prefetchUses() {
   if (($('#q').value || '').trim()) render();
 }
 
+// 휴대폰: 검색 조건 접기 (기본 접힘, 상태 기억)
+function activeFilterCount() {
+  let n = 0;
+  ['sido', 'sgg', 'maxPrice', 'maxRatio', 'deadline'].forEach(id => { if ($('#' + id).value) n++; });
+  if (+$('#minFails').value) n++;
+  if (state.uses && state.uses.size) n++;
+  ['onlyNow', 'onlyNew', 'hideBatch', 'hidePvct'].forEach(id => { if ($('#' + id).checked) n++; });
+  return n;
+}
+function updateFold() {
+  const pn = document.querySelector('main > .panel'), n = activeFilterCount();
+  $('#foldCnt').textContent = n ? `${n}개 적용 중` : '';
+  $('#foldArr').textContent = pn.classList.contains('folded') ? '펼치기 ▾' : '접기 ▴';
+}
+(() => {
+  const pn = document.querySelector('main > .panel');
+  let folded = true; try { folded = localStorage.getItem('realgongmae-fold') !== '0'; } catch (e) {}
+  if (folded) pn.classList.add('folded');
+  $('#foldBtn').addEventListener('click', () => {
+    const f = pn.classList.toggle('folded');
+    try { localStorage.setItem('realgongmae-fold', f ? '1' : '0'); } catch (e) {}
+    updateFold();
+  });
+})();
+
 function render() {
   if (!state.data) return;
   const isR = state.tab === 'result';
@@ -1431,6 +1481,7 @@ function render() {
   if (state.tab === 'fav') renderFavDone();
   updateUseChips();
   updateTabCounts();
+  updateFold();
   const list = filtered();
   state.view = list;
   const withRatio = list.filter(i => i.ratio != null);
