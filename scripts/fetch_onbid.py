@@ -675,6 +675,17 @@ def main():
     with open(BIDINFO_PATH, "w", encoding="utf-8") as f:
         json.dump(bidinfo, f, ensure_ascii=False, separators=(",", ":"))
 
+    # 실거래가: 물건 주변 최근 1년 시세 (자료별 하루 호출 한도 안에서 나눠 받음)
+    print("[실거래] 주변 실거래 시세")
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import trades
+        tcalls, codes = trades.collect(key, items, now, os.path.join(DATA_DIR, "sggcodes.json"))
+        calls += tcalls
+        print(f"  실거래 요약 붙은 물건 {trades.attach(items, codes, now)}건", flush=True)
+    except Exception as e:
+        print(f"  실거래 실패(다음에 다시): {e}", flush=True)
+
     # 처음 본 날짜 기록 -> 화면에서 '신규' 표시
     first_run = not os.path.exists(SEEN_PATH)
     seen = load_json(SEEN_PATH, {})

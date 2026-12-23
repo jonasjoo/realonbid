@@ -218,6 +218,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .mkt b{color:var(--ink)}
 .mkt .mk1{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt .mk2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mkt+.mkt{margin-top:5px}
 .mkt .mk-ok{color:var(--green-deep)}.mkt .mk-mid{color:var(--blue)}.mkt .mk-hi{color:var(--red)}
 .notice{background:#fff7f8;border:1px solid #f6d3d8;color:#8a2a35;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:14px}
 .sample{background:var(--blue-soft);border:1px solid #c7dbf6;color:#1d4e9a;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:12px}
@@ -917,6 +918,15 @@ function mktHtml(it) {
   return `<div class="mkt"><div class="mk1">${esc(m.area)} ${m.kind === 'sh' ? '지분' : '토지'} 최근 3개월 낙찰 ${m.c}건</div>`
     + `<div class="mk2">보통 감정가 <b>${pct(m.ra)}</b>에 낙찰${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''}</div></div>`;
 }
+// 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
+function tradeHtml(it) {
+  const t = it.trade; if (!t || !t.med) return '';
+  const x = t.mine && !t.ref ? t.mine / t.med : null;
+  const cls = x == null ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
+  const tip = (t.recent || []).map(r => `${r.ym} ${won(r.amt * 1e4)} (${r.a}㎡${r.s ? '·지분' : ''})`).join('\n');
+  return `<div class="mkt" title="최근 거래\n${esc(tip)}"><div class="mk1">${esc(t.area)} ${esc(t.lbl)} 실거래 최근 1년 ${t.n}건</div>`
+    + `<div class="mk2">평당 <b>${won(t.med)}</b>${x != null ? ` · 이 물건 <b class="${cls}">${won(t.mine)}</b>` : t.ref ? ' · <span style="color:var(--sub)">참고용(땅값 포함 거래)</span>' : ''}</div></div>`;
+}
 function histHtml(it) {
   const h = (it.hist || []).filter(x => x.d).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
   if (!h.length) return '';
@@ -995,7 +1005,7 @@ function card(it) {
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
-    ${mktHtml(it)}
+    ${mktHtml(it)}${tradeHtml(it)}
     ${memos[it.id] ? `<div class="memo" data-memo="${esc(it.id)}" title="눌러서 고치기"><span class="mi">✎</span><span class="mt">${esc(memos[it.id])}</span></div>` : '<div class="memo-slot"></div>'}
     <div class="prices">
       <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>

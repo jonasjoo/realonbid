@@ -28,6 +28,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      # 실거래 원본은 저장소에 올리지 않고 GitHub 캐시에 보관 (매 실행마다 새 이름으로 저장, 직전 것 복원)
+      - name: 실거래 캐시 복원
+        uses: actions/cache@v4
+        with:
+          path: .rtms
+          key: rtms-${{ github.run_id }}
+          restore-keys: rtms-
+
       - name: 온비드 데이터 받기
         env:
           ONBID_API_KEY: ${{ secrets.ONBID_API_KEY }}
@@ -40,7 +48,7 @@ jobs:
         run: |
           git config user.name "realgongmae-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/items.json data/seen.json data/details.json data/results.json data/bidinfo.json
+          git add data/items.json data/seen.json data/details.json data/results.json data/bidinfo.json data/sggcodes.json
           if git diff --cached --quiet; then
             echo "바뀐 내용 없음"
           else
