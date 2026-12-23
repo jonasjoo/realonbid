@@ -875,7 +875,7 @@ function card(it) {
     <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${histHtml(it)}${condHtml(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
-      <a class="btn sm" href="https://map.kakao.com/?q=${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="카카오맵에서 위치·로드뷰·지적편집도 보기">지도</a>
+      <a class="btn sm" href="https://map.naver.com/p/search/${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="네이버 지도에서 위치·거리뷰·지적편집도 보기">지도</a>
       ${vwKey() && (it.pnu || addrOf(it)) ? `<button class="btn sm" data-sat="${esc(it.pnu || '')}" data-addr="${esc(addrOf(it))}" data-title="${esc(addrOf(it))}" title="브이월드 위성사진에 필지 경계 표시">위성</button>` : ''}
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
     </div>
