@@ -164,7 +164,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .seg button.on{background:var(--green-soft);color:var(--green-deep)}
 .rnote{font-size:12px;color:var(--mute);margin-top:8px}
 .rbox{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-x:auto;margin-bottom:14px}
-.rtable{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+.rtable{width:100%;border-collapse:collapse;font-size:13.5px;white-space:nowrap;color:var(--ink)}
 .rtable th{background:#f1f8f4;color:var(--sub);font-weight:600;text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);position:sticky;top:0}
 .rtable td{padding:7px 10px;border-bottom:1px solid #eef5f1;text-align:right}
 .rtable th:first-child,.rtable td:first-child{text-align:left}
@@ -191,7 +191,9 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .st-f{color:var(--blue);font-weight:600}.st-c{color:var(--mute)}.st-o{color:var(--green-deep);font-weight:600}
 .cond{margin-top:8px;font-size:13px;color:var(--sub);background:#f6faf8;border-radius:8px;padding:6px 9px;line-height:1.55}
 .cond b{color:var(--ink)}
-.b2{font-size:11px;color:var(--mute);font-weight:400}
+.b2{font-size:12px;color:var(--sub);font-weight:500}
+.rsub{font-size:12px;color:var(--sub);margin-top:1px}
+.rsub .copy{cursor:pointer;font-weight:600;border-bottom:1px dashed var(--line)}
 .rh span{font-size:12px;color:var(--mute);font-weight:400}
 .rr-lo{color:var(--green-deep);font-weight:700}.rr-mid{color:var(--blue);font-weight:700}.rr-hi{color:var(--red);font-weight:700}
 .mkt{font-size:13px;color:var(--sub);background:#f4f8fd;border-radius:9px;padding:6px 10px;margin-top:6px}
@@ -928,7 +930,7 @@ function renderResults() {
   const show = list.slice(0, 300);
   $('#rCnt').textContent = list.length > 300 ? `(${list.length}건 중 최근 300건)` : `(${list.length}건)`;
   $('#rList').innerHTML = `<tr><th>개찰일</th><th>물건명</th><th>용도</th><th>토지</th><th>회차</th><th>감정가</th><th>낙찰가</th><th>감정가 대비</th><th>최저가 대비</th><th>입찰자</th></tr>` +
-    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div style="font-size:11px;color:var(--mute)">${esc(x.pr || '')} · ${esc(x.id)}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span style="color:var(--mute);font-size:11px">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b>${x.bids ? (x.bids.length > 1 ? `<div class="b2">2등 ${won(x.bids[1])} (${gapTxt(x)})</div>` : '<div class="b2">단독</div>') : ''}</td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
+    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div class="rsub">${esc(x.pr || '')} · <span class="copy" data-copy="${esc(x.id)}" title="눌러서 복사">${esc(x.id)} ⧉</span></div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span class="rsub">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b>${x.bids ? (x.bids.length > 1 ? `<div class="b2">2등 ${won(x.bids[1])} (${gapTxt(x)})</div>` : '<div class="b2">단독</div>') : ''}</td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ?? '-'}명</td></tr>`).join('');
 }
 // 진행 물건 카드: 같은 시군구(없으면 시도) 최근 3개월 같은 종류 낙찰가율
 const mktCache = {};
@@ -1167,6 +1169,12 @@ FILTER_IDS.filter(id => id !== 'sido').forEach(id => {
 $('#reset').addEventListener('click', () => {
   FILTER_IDS.forEach(id => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = false; else el.value = id === 'sort' ? 'end' : id === 'minFails' ? '0' : ''; });
   state.uses.clear(); updateSgg(''); render();
+});
+// 낙찰결과 표: 물건관리번호 눌러서 복사
+$('#rList').addEventListener('click', e => {
+  const c = e.target.closest('[data-copy]'); if (!c) return;
+  const v = c.dataset.copy, t = c.textContent, done = () => { c.textContent = '복사됨 ✓'; setTimeout(() => c.textContent = t, 1200); };
+  try { navigator.clipboard.writeText(v).then(done, () => prompt('물건관리번호', v)); } catch (err) { prompt('물건관리번호', v); }
 });
 $('#list').addEventListener('click', e => {
   const f = e.target.closest('[data-fav]');
