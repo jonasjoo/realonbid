@@ -136,7 +136,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .c-new{background:var(--pink-soft);color:var(--pink)}
 .c-trust{background:#e6eaf7;color:#3f51a8}
 .c-farm{background:#eaf4e2;color:#4c7a2b}
-.c-expro{background:#ede7ff;color:#5b3cc4;font-weight:700}
+.c-expro{background:#ede7ff;color:#5b3cc4;font-weight:700}.c-expro.done{background:#eef1f4;color:#4b5563}
 .usesprog{display:block;color:#5b3cc4;margin-bottom:2px}.usesprog:empty{display:none}
 .landinfo .expro{margin-top:4px;padding-top:4px;border-top:1px dashed #d9d2f3;color:#4a3a8a}
 .landinfo .expro b{color:#5b3cc4}
@@ -793,7 +793,8 @@ const usesOf = it => it.uses || (it.pnu && (USES[stdPnu(it.pnu)] || USES[it.pnu]
 function exproOf(L) {
   const u = (L && L.uses) || [];
   // 땅이 시설·사업구역 안에 '포함'되거나 '저촉'된 것만 (접합·접함 = 옆에 붙기만 한 것, 표시 없는 것은 뺌)
-  const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || EXPRO_FAC.test(x.n)) && /포함|저촉/.test(x.c) && !/지역$|지구단위/.test(x.n));
+  // 국립·도립·군립공원과 공원○○지구(자연공원법 지정 구역), 철도보호지구 같은 '보호지구'는 땅을 사들이는 게 아니라 빼고
+  const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || EXPRO_FAC.test(x.n)) && /포함|저촉/.test(x.c) && !/지역$|지구단위|국립공원|도립공원|군립공원|^공원.+지구|보호지구/.test(x.n));
   const seen = new Set(); return hit.filter(x => !seen.has(x.n) && seen.add(x.n));
 }
 // ───── 도시계획시설 자세히: 필지에 걸린 시설의 집행 여부·결정 연도 (브이월드 도시계획 레이어) ─────
@@ -829,21 +830,27 @@ function ensureUpis(L) {
   L._upisLoading = true;
   fetchUpis(key, L).then(u => { L.upis = u; delete L._upisLoading; upisStore[sp] = { t: Date.now(), u }; saveUpis(); reLand(L); });
 }
+const upisOf = it => { const c = it.pnu && upisStore[stdPnu(it.pnu)]; return c ? c.u : null; };
 // 결정 후 20년이 지나도 집행 안 하면 실효(도시계획시설 일몰): 남은 해 계산
 function upisNote(u) {
   if (!u || !u.length) return '';
   const yr = new Date().getFullYear();
   return u.map(x => {
     const y = x.d ? +x.d.slice(0, 4) : 0, age = y ? yr - y : null;
-    const st = /미집행|미개설/.test(x.e) ? `<b class="ue-n">${esc(x.e)}</b>` : x.e ? `<b class="ue-y">${esc(x.e)}</b>` : '';
+    const st = /미집행|미개설/.test(x.e) ? `<b class="ue-n">${esc(x.e)}</b>` : x.e ? `<b class="ue-y">${esc(x.e)}</b> <span class="area-sub">이미 시설로 쓰는 땅 · 보상 여부 확인</span>` : '';
     const warn = /미집행|미개설/.test(x.e) && age != null && age >= 15 ? ` <span class="ue-w">${age}년째 · 실효(20년) 여부 확인</span>` : '';
     return `${esc(x.n || '시설')}${st ? ' ' + st : ''}${x.d ? ` <span class="area-sub">결정 ${esc(x.d)}</span>` : ''}${warn}`;
   }).join('<br>');
 }
 
 // 땅 전체가 시설·구역 안(포함)이면 '수용 가능', 일부만 걸리면(저촉) '일부 수용'
-const exproLbl = ex => ex.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
-const exproChip = ex => `<span class="chip c-expro" title="${exproLbl(ex) === '수용 가능' ? '땅이 도시계획시설·개발사업 구역 안에 포함' : '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음'}">${exproLbl(ex)}</span>`;
+const exproLbl = (ex, up) => {
+  // 걸린 시설이 모두 이미 만들어졌으면(집행완료) 새로 수용될 땅이 아님 → 도로·시설로 쓰는데 보상 안 된 땅인지 확인 대상
+  if (up && up.length && up.some(x => x.e) && up.filter(x => x.e).every(x => /집행완료|^집행$|개설/.test(x.e) && !/미/.test(x.e))) return '시설 완료';
+  return ex.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
+};
+const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음', '시설 완료': '걸린 시설이 이미 만들어짐(집행완료): 새 수용 대상은 아니고, 도로 등으로 쓰는데 보상 안 된 땅인지 확인' };
+const exproChip = (ex, up) => { const l = exproLbl(ex, up); return `<span class="chip c-expro${l === '시설 완료' ? ' done' : ''}" title="${EXPRO_TIP[l]}">${l}</span>`; };
 // 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
 function showLand(el, L) {
   el.innerHTML = landHtml(L, el); el.classList.remove('loading');
@@ -874,7 +881,8 @@ function landHtml(L, el) {
   if (el && el.closest && !L.none) {
     const c = el.closest('.card'), chips = c && c.querySelector('.chips');
     const has = exproOf(L).length > 0, cur = chips && chips.querySelector('.c-expro');
-    if (chips && has && !cur) chips.insertAdjacentHTML('beforeend', exproChip(exproOf(L)));
+    if (cur && has) cur.outerHTML = exproChip(exproOf(L), L.upis);
+    if (chips && has && !cur) chips.insertAdjacentHTML('beforeend', exproChip(exproOf(L), L.upis));
     if (cur && !has) cur.remove();
   }
   if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
@@ -907,7 +915,7 @@ function landHtml(L, el) {
     html += `<br><span class="lseg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="lseg" title="최저입찰가 ÷ 공시가">최저가 =&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
   const ex = exproOf(L);
-  if (ex.length) html += `<div class="expro"><b>${exproLbl(ex)}</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}${L.upis && L.upis.length ? `<div class="upis">${upisNote(L.upis)}</div>` : ''}</div>`;
+  if (ex.length) html += `<div class="expro"><b>${exproLbl(ex, L.upis)}</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}${L.upis && L.upis.length ? `<div class="upis">${upisNote(L.upis)}</div>` : ''}</div>`;
   return html;
 }
 const landQueue = []; let landBusy = 0;
@@ -1034,7 +1042,7 @@ function searchText(it) {
     it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
     q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
     L && L.zone, L && L.jimok && (JIMOK[L.jimok] || L.jimok), L && L.road, L && L.height,
-    exproOf({ uses: usesOf(it) }).length ? '수용 가능 일부 수용 ' + exproLbl(exproOf({ uses: usesOf(it) })) : '',
+    exproOf({ uses: usesOf(it) }).length ? '수용 ' + exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it)) : '',
     (it.rgst || []).map(x => x[0]).join(' '), (it.lease || []).map(x => x.t).join(' '), it.usep, it.loc,
     it.bld && !it.bld.none ? [it.bld.use, it.bld.nm, saleKind(it) === 'land' ? '건물 있음' : ''].join(' ') : (it.bld && saleKind(it) !== 'land' ? '대장 없음' : ''), (usesOf(it) || []).map(x => x.n).join(' '),
     (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
@@ -1237,7 +1245,7 @@ function card(it) {
   if (it.farm) chips.push('<span class="chip c-farm" title="온비드 공고에 농지취득자격증명 필요로 적혀 있음">농취증</span>');
   else if (/^(전|답|과수원)$/.test(it.useS || '') && !(usesOf(it) || []).some(x => /(주거|상업|공업)지역$/.test(x.n))) chips.push('<span class="chip c-farm" data-farmauto="1" title="농지(전·답·과수원)라 농취증이 필요합니다. 주거·상업·공업지역이면 필요 없어요">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
-  if (exproOf({ uses: usesOf(it) }).length) chips.push(exproChip(exproOf({ uses: usesOf(it) })));
+  if (exproOf({ uses: usesOf(it) }).length) chips.push(exproChip(exproOf({ uses: usesOf(it) }), upisOf(it)));
   const rc = reachOf(it);
   if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
   const p = ppp(it);
