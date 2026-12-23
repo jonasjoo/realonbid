@@ -952,6 +952,14 @@ function buildUses() {
     g.list.map(u => `<button class="uchip" data-use="${esc(u)}">${esc(u)}<small></small></button>`).join('') + '</div></div>'
   ).join('') + `<div class="ugroup"><span class="gl"></span><div class="ulist"><button class="uchip" id="useAll">용도 전체 보기</button></div></div>`;
 }
+// 탭 숫자: 지금 걸린 조건(시·도, 가격, 용도, 키워드 등)에 맞는 개수. 관심물건·낙찰결과는 따로
+function updateTabCounts() {
+  const saved = state.tab; state.tab = 'all';
+  let base; try { base = filtered(); } finally { state.tab = saved; }
+  $('#n-all').textContent = base.length;
+  $('#n-share').textContent = base.filter(i => i.share).length;
+  $('#n-land').textContent = base.filter(i => i.smallLand).length;
+}
 function updateUseChips() {
   // 용도 선택만 빼고 나머지 조건(시·도, 가격, 키워드 등)을 모두 적용한 개수
   const counts = {}, saved = state.uses;
@@ -1174,6 +1182,7 @@ function render() {
   $('#favbox').style.display = state.tab === 'fav' ? '' : 'none';
   if (state.tab === 'fav') renderFavDone();
   updateUseChips();
+  updateTabCounts();
   const list = filtered();
   state.view = list;
   const withRatio = list.filter(i => i.ratio != null);
