@@ -1239,8 +1239,10 @@ function marketOf(it) {
   if (key in mktCache) return mktCache[key];
   const from = daysAgo(92), pool = RS.data.items.filter(x => x.d >= from && rKindOk(x, kind) && x.ra != null);
   let a = pool.filter(x => x.sd === it.sido && x.sg === it.sgg), area = it.sgg;
-  if (a.length < 3) { a = pool.filter(x => x.sd === it.sido); area = it.sido; }
-  const r = a.length >= 3 ? { area, c: a.length, ra: median(a.map(x => x.ra)), kind } : null;
+  // 3~4건은 한두 건에 크게 흔들려서, 시·군·구 5건 미만이면 시·도로 넓히고 그래도 5건 미만이면 안 보여줌
+  const MIN = 5;
+  if (a.length < MIN) { a = pool.filter(x => x.sd === it.sido); area = it.sido; }
+  const r = a.length >= MIN ? { area, c: a.length, ra: median(a.map(x => x.ra)), kind } : null;
   return (mktCache[key] = r);
 }
 
