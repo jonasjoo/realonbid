@@ -71,17 +71,21 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .satpanel{background:#fff;border-radius:14px;width:min(96vw,820px);height:min(82vh,640px);display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .sathead{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600;color:var(--green-deep)}
 .sathint{font-size:11px;font-weight:400;color:var(--mute);white-space:nowrap}
+@media (max-width:560px){.sathint{display:none}}
 .sattitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .satx{border:0;background:var(--green-soft);color:var(--green-deep);width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer}
 #satmap{flex:1;background:#dfe7e2}
 .satmsg{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);background:rgba(255,255,255,.95);padding:10px 14px;border-radius:10px;font-size:13px;color:var(--sub);z-index:500;text-align:center;max-width:80%}
 .satpanel .leaflet-control-layers{font-size:12px;border-radius:8px}
-.satpanel .sattag{background:#ff2d55;color:#fff;border:0;border-radius:6px;font-weight:700;font-size:12px;padding:3px 7px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.satpanel .sattag:before{display:none}
-.satpanel .satpop{font-size:13px;line-height:1.5;color:var(--ink)}
-.satpanel .pj-w{color:#2f7bff}
-.satpanel .pj-a{color:var(--sub);font-size:12px}
-.satpanel .pj-n{color:var(--sub);font-size:12px}
+.satpanel .satpin{background:none;border:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.satpanel .satpopup .leaflet-popup-content-wrapper{border-radius:12px}
+.satpanel .satpop{font-size:14px;line-height:1.6;color:#1d2b25}
+.satpanel .pj-t{font-size:16px;font-weight:700;color:#10241b;margin-bottom:2px}
+.satpanel .pj-m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:2px;color:#3a4a43}
+.satpanel .pj-j{background:#e7f5ef;color:#1f6b4c;font-weight:700;border-radius:6px;padding:1px 8px}
+.satpanel .pj-j.pj-w{background:#f3e8ff;color:#7e22ce}
+.satpanel .pj-a{color:#5b6b64;font-size:12.5px;margin-top:2px}
+.satpanel .pj-n{color:#7e22ce;font-size:12.5px;margin-top:3px}
 .satpanel .leaflet-popup-content{margin:9px 12px}
 .lb img{max-width:min(92vw,900px);max-height:86vh;border-radius:12px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.35)}
 .lb .x{position:absolute;top:14px;right:18px;color:#fff;font-size:28px;line-height:1}
@@ -475,7 +479,7 @@ async function openSat(pnu, title) {
   let box = document.querySelector('.satbox');
   if (!box) {
     box = document.createElement('div'); box.className = 'satbox';
-    box.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="sathint">주변 필지를 누르면 지번·지목</span><button class="satx" aria-label="닫기">✕</button></div><div id="satmap"></div><div class="satmsg"></div></div>';
+    box.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="sathint">주변 필지를 누르면 지번·지목·면적</span><button class="satx" aria-label="닫기">✕</button></div><div id="satmap"></div><div class="satmsg"></div></div>';
     document.body.appendChild(box);
     box.addEventListener('click', e => { if (e.target === box || e.target.closest('.satx')) box.classList.remove('open'); });
   }
@@ -494,34 +498,54 @@ async function openSat(pnu, title) {
     const names = Lf.tileLayer(base + '/Hybrid/{z}/{y}/{x}.png', { maxZoom: 19, maxNativeZoom: 19, minZoom: 6 });
     cad.addTo(satMap); names.addTo(satMap);
     Lf.control.layers(null, { '지적선(주변 필지)': cad, '도로·지명': names }, { collapsed: false, position: 'topright' }).addTo(satMap);
-    // 물건 필지: 주변 지적선(노란색)과 겹치지 않게 흰 테두리 + 빨간 굵은 선 + 반투명 빨강, 가운데 '이 필지'
+    // 물건 필지: 흰 테두리 + 하늘색(시안) 굵은 선, 가운데에 위치 핀
     const ll = g.geom.map(r => r.map(c => [c[1], c[0]]));
     Lf.polygon(ll, { color: '#ffffff', weight: 7, fill: false, interactive: false }).addTo(satMap);
-    const poly = Lf.polygon(ll, { color: '#ff2d55', weight: 4, fillColor: '#ff2d55', fillOpacity: .28 }).addTo(satMap);
-    poly.bindTooltip('이 필지', { permanent: true, direction: 'center', className: 'sattag' });
+    const poly = Lf.polygon(ll, { color: '#22d3ee', weight: 4, fillColor: '#22d3ee', fillOpacity: .25 }).addTo(satMap);
+    const pin = Lf.divIcon({ className: 'satpin', iconSize: [30, 40], iconAnchor: [15, 38],
+      html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39C15 39 3 24 3 14.5A12 12 0 0 1 27 14.5C27 24 15 39 15 39Z" fill="#0891b2" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14.5" r="5" fill="#fff"/></svg>' });
+    Lf.marker(poly.getBounds().getCenter(), { icon: pin, interactive: false, keyboard: false }).addTo(satMap);
     satMap.fitBounds(poly.getBounds(), { maxZoom: 18, padding: [40, 40] });
     msg.style.display = 'none';
-    // 주변 필지 누르면 지번·지목·공시지가 표시 (파란 테두리)
+    // 필지 면적(대략): 경위도 테두리로 계산
+    const areaOf = rings => {
+      let tot = 0;
+      rings.forEach((r, k) => {
+        const lat0 = r[0][1] * Math.PI / 180, kx = 111320 * Math.cos(lat0), ky = 110540;
+        let a = 0; for (let n = 0; n < r.length - 1; n++) a += (r[n][0] * kx) * (r[n + 1][1] * ky) - (r[n + 1][0] * kx) * (r[n][1] * ky);
+        tot += Math.abs(a) / 2;
+      });
+      return tot;
+    };
+    // 주변 필지 누르면 지번·지목·면적·공시지가 (보라색 테두리)
     let pick = null;
-    const show = (ll, html) => Lf.popup({ maxWidth: 260 }).setLatLng(ll).setContent(html).openOn(satMap);
+    const show = (ll, html) => Lf.popup({ maxWidth: 280, className: 'satpopup' }).setLatLng(ll).setContent(html).openOn(satMap);
     satMap.on('click', async e => {
       const ll = e.latlng;
-      show(ll, '<span class="satpop">필지 찾는 중…</span>');
+      show(ll, '<div class="satpop">필지 찾는 중…</div>');
       try {
         const f = vwFeatures(await vwData(key, { data: 'LP_PA_CBND_BUBUN', geomFilter: `POINT(${ll.lng.toFixed(7)} ${ll.lat.toFixed(7)})`, geometry: 'true', attribute: 'true' }))[0];
-        if (!f) { show(ll, '<span class="satpop">이 위치의 필지를 찾지 못했습니다</span>'); return; }
+        if (!f) { show(ll, '<div class="satpop">이 위치의 필지를 찾지 못했습니다</div>'); return; }
         const pr = f.properties || {}, parts = String(pr.jibun || '').trim().split(/\s+/), jm = parts.length > 1 ? parts.pop() : '';
         const name = JIMOK[jm] || jm, me = pr.pnu && (pr.pnu === g.pnu || pr.pnu === pnu);
         const warn = /^(도로|구거|하천|제방|유지|철도용지)$/.test(name);
-        const addr = (pr.addr || '').replace(/\s*\S+$/, '') || '';
+        // 주소: '○○리 412'를 제목으로, 시·군·읍·면은 아래 작은 글씨로
+        const toks = String(pr.addr || '').trim().split(/\s+/).filter(Boolean);
+        const lot = parts.join(' ') || (toks.length ? toks[toks.length - 1] : '');
+        const dong = toks.length > 1 ? toks[toks.length - 2] : '';
+        const upper = toks.slice(0, Math.max(0, toks.length - 2)).join(' ');
         if (pick) { satMap.removeLayer(pick); pick = null; }
         const rg = ringsOf(f.geometry);
-        if (rg && !me) pick = Lf.polygon(rg.map(r => r.map(c => [c[1], c[0]])), { color: '#2f7bff', weight: 3, fillColor: '#2f7bff', fillOpacity: .18, interactive: false }).addTo(satMap);
-        show(ll, `<div class="satpop">${me ? '<b style="color:#ff2d55">이 물건 필지</b><br>' : ''}<b>${esc(parts.join(' ') || '-')}</b> ${name ? `· <b class="${warn ? 'pj-w' : ''}">${esc(name)}</b>` : ''}`
-          + (pr.jiga ? `<br>공시지가 ${(+pr.jiga).toLocaleString()}원/㎡ (평당 ${pyWon(pr.jiga * 3.3058)})` : '')
-          + (addr ? `<br><span class="pj-a">${esc(addr)}</span>` : '')
-          + (warn ? `<br><span class="pj-n">${name === '도로' ? '도로 — 국공유·사도 여부는 등기로 확인' : '공공용지 성격 — 점용허가 등 확인'}</span>` : '') + '</div>');
-      } catch (err) { show(ll, '<span class="satpop">필지 정보를 불러오지 못했습니다</span>'); }
+        if (rg && !me) pick = Lf.layerGroup([
+          Lf.polygon(rg.map(r => r.map(c => [c[1], c[0]])), { color: '#ffffff', weight: 6, fill: false, interactive: false }),
+          Lf.polygon(rg.map(r => r.map(c => [c[1], c[0]])), { color: '#a855f7', weight: 3, fillColor: '#a855f7', fillOpacity: .2, interactive: false })]).addTo(satMap);
+        const area = rg ? areaOf(rg) : 0;
+        show(ll, `<div class="satpop"><div class="pj-t">${esc([dong, lot].filter(Boolean).join(' ') || '-')}</div>`
+          + `<div class="pj-m">${name ? `<span class="pj-j ${warn ? 'pj-w' : ''}">${esc(name)}</span>` : ''}${area ? `<span>면적 약 ${Math.round(area).toLocaleString()}㎡ (${py(area)}평)</span>` : ''}</div>`
+          + (pr.jiga ? `<div>공시지가 <b>${(+pr.jiga).toLocaleString()}원</b>/㎡ · 평당 <b>${pyWon(pr.jiga * 3.3058)}</b></div>` : '')
+          + (upper ? `<div class="pj-a">${esc(upper)}</div>` : '')
+          + (warn ? `<div class="pj-n">${name === '도로' ? '도로 — 국공유·사도 여부는 등기로 확인' : '공공용지 성격 — 점용허가 등 확인'}</div>` : '') + '</div>');
+      } catch (err) { show(ll, '<div class="satpop">필지 정보를 불러오지 못했습니다</div>'); }
     });
   } catch (err) { msg.textContent = err.message || '위성사진을 불러오지 못했습니다.'; }
 }
