@@ -953,8 +953,11 @@ function buildUses() {
   ).join('') + `<div class="ugroup"><span class="gl"></span><div class="ulist"><button class="uchip" id="useAll">용도 전체 보기</button></div></div>`;
 }
 function updateUseChips() {
-  const counts = {};
-  tabItems().forEach(it => { const u = useOf(it); counts[u] = (counts[u] || 0) + 1; });
+  // 용도 선택만 빼고 나머지 조건(시·도, 가격, 키워드 등)을 모두 적용한 개수
+  const counts = {}, saved = state.uses;
+  state.uses = new Set();
+  let base; try { base = filtered(); } finally { state.uses = saved; }
+  base.forEach(it => { const u = useOf(it); counts[u] = (counts[u] || 0) + 1; });
   document.querySelectorAll('.uchip[data-use]').forEach(b => {
     const u = b.dataset.use, n = counts[u] || 0;
     b.classList.toggle('on', state.uses.has(u));
