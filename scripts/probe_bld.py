@@ -1,26 +1,18 @@
-"""건축물대장(건축HUB) API 시험: 몇 필지 표제부를 받아 필드 확인"""
 import json, os, urllib.parse, urllib.request
 key = os.environ["ONBID_API_KEY"]
 BASE = "https://apis.data.go.kr/1613000/BldRgstHubService/"
-tests = ["1111015400101160004", "1168010400100760012", "1130510300104660153", "1159010700100980034"]
-for pnu in tests:
-    q = {"serviceKey": key, "sigunguCd": pnu[:5], "bjdongCd": pnu[5:10], "platGbCd": "1" if pnu[10] == "2" else "0",
-         "bun": pnu[11:15], "ji": pnu[15:19], "numOfRows": "5", "pageNo": "1", "_type": "json"}
-    for op in ("getBrTitleInfo", "getBrRecapTitleInfo"):
-        url = BASE + op + "?" + urllib.parse.urlencode(q, safe="%")
-        try:
-            with urllib.request.urlopen(url, timeout=30) as r:
-                txt = r.read().decode("utf-8", "replace")
-            print("==", pnu, op, len(txt))
-            try:
-                d = json.loads(txt)
-                body = d.get("response", {}).get("body", {})
-                print("  total", body.get("totalCount"), d.get("response", {}).get("header"))
-                items = (body.get("items") or {}).get("item") or []
-                if isinstance(items, dict): items = [items]
-                for it in items[:2]:
-                    print("  ", json.dumps(it, ensure_ascii=False)[:1500])
-            except Exception:
-                print("  raw", txt[:500])
-        except Exception as e:
-            print("==", pnu, op, "ERR", e)
+pnu = "1111015400101160004"
+q = {"serviceKey": key, "sigunguCd": pnu[:5], "bjdongCd": pnu[5:10], "platGbCd": "0", "bun": pnu[11:15], "ji": pnu[15:19], "numOfRows": "3", "pageNo": "1", "_type": "json"}
+for op in ("getBrTitleInfo", "getBrBasisOulnInfo", "getBrExposInfo", "getBrJijiguInfo"):
+    try:
+        with urllib.request.urlopen(BASE + op + "?" + urllib.parse.urlencode(q, safe="%"), timeout=30) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+        items = ((d["response"]["body"].get("items") or {}).get("item")) or []
+        if isinstance(items, dict): items = [items]
+        print("==", op, "total", d["response"]["body"].get("totalCount"))
+        if items:
+            ks = list(items[0].keys()); print("  keys:", ks)
+            print("  viol:", {k: v for k, v in items[0].items() if "viol" in k.lower() or "위반" in str(v)})
+            if op != "getBrTitleInfo": print("  ", json.dumps(items[0], ensure_ascii=False)[:600])
+    except Exception as e:
+        print("==", op, "ERR", e)
