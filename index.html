@@ -160,7 +160,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .reachline{font-size:13.5px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
 .reachline b{color:var(--blue)}
 .rounds tr.tgt td{color:var(--blue);font-weight:700}
-.name{font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.name .nw{white-space:nowrap}.name{font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .head{min-height:74px}
 @media (max-width:600px){.name{font-size:14.5px}}
 @media (min-width:601px){.areas{min-height:5.7em}}
@@ -185,7 +185,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .ratio small{display:block;font-size:12.5px;color:var(--mute);font-weight:600;margin-top:2px}
 .meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13.5px;color:var(--sub)}
 .meta b{color:var(--ink);font-weight:600}
-.actions{display:flex;gap:6px;margin-top:auto}
+.actions{display:flex;gap:6px}
 .actions .btn{flex:1;text-align:center;padding:7px 8px;font-size:13px}
 .actions .btn{white-space:nowrap}
 @media (max-width:420px){.actions{gap:4px}.actions .btn.sm{padding:7px 6px;font-size:12.5px}.actions .btn{padding-left:6px;padding-right:6px}}
@@ -228,7 +228,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .crow .ls{color:var(--mute);font-size:12px;margin-left:2px}
 .crows .landinfo .expro{white-space:normal}
 .crows .rgl .k{display:inline-block;min-width:28px}
-.meta.tail{margin-top:0}
+.meta.tail{margin-top:auto}
 .rounds table,.hist table{word-break:keep-all}
 .rounds th,.rounds td:first-child,.hist td:not(.bnm),.hist th{white-space:nowrap}
 @media (max-width:560px){.rounds table,.hist table{font-size:12.5px}.rounds td,.rounds th{padding-left:4px;padding-right:4px}}
@@ -904,7 +904,7 @@ const exproLbl = (ex, up) => {
   if (!hit.length) return '';
   return hit.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
 };
-// 미불용지 의심 (보상 안 된 채 도로로 쓰이는 개인 땅) — 아래 5가지를 모두 만족할 때만:
+// 미보상 도로 (미불용지: 보상 안 된 채 도로로 쓰이는 개인 땅) — 아래 5가지를 모두 만족할 때만:
 //  ① 이 땅 전체가 도로(대로·중로·소로·광로) 안(포함) — 일부 저촉은 제외
 //  ② 그 도로가 이미 만들어짐(집행완료)
 //  ③ 실제 이용상황이 '도로' (국토부 토지특성)
@@ -918,10 +918,10 @@ const miburOf = it => {
   if (!jm || /도로|구거|하천|철도|제방|유지|수도|공원/.test(jm)) return '';
   const rd = exproOf({ uses: usesOf(it) }).filter(x => ROAD_FAC.test(x.n) && /포함/.test(x.c));
   if (!rd.length) return '';
-  return upisMine(rd, upisOf(it)).some(x => !/미/.test(x.e)) ? '미불용지 의심' : '';
+  return upisMine(rd, upisOf(it)).some(x => !/미/.test(x.e)) ? '미보상 도로' : '';
 };
-const MIBUR_TIP = '도로가 이미 났는데 지목은 아직 도로가 아니고, 실제로 도로로 쓰이는 개인 땅: 보상 안 된 도로(미불용지)일 수 있어요. 지자체 보상 이력·부당이득(사용료) 청구 가능 여부 확인';
-const miburChip = it => miburOf(it) ? `<span class="chip c-mibur" title="${MIBUR_TIP}">미불용지 의심</span>` : '';
+const MIBUR_TIP = '도로가 이미 났는데 지목은 아직 도로가 아니고, 실제로 도로로 쓰이는 개인 땅: 보상 안 된 도로(미불용지)일 가능성이 높아요. 지자체 보상 이력·부당이득(사용료) 청구 가능 여부 확인';
+const miburChip = it => miburOf(it) ? `<span class="chip c-mibur" title="${MIBUR_TIP}">미보상 도로</span>` : '';
 const exproLblIt = it => exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it));
 const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음'};
 const exproChip = (ex, up) => { const l = exproLbl(ex, up); if (!l) return ''; return `<span class="chip c-expro" title="${EXPRO_TIP[l]}">${l}</span>`; };
@@ -1124,7 +1124,7 @@ function searchText(it) {
   const L = (it.pnu && landCache[it.pnu]) || null;
   const q = it.sqms || {};
   return [it.id, it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt, it.status,
-    it.pvct ? '수의계약' : '', miburOf(it) ? '미불용지 미불' : '', it.share ? '지분' : '단독', it.batch ? '일괄입찰' : '', /신탁/.test(it.prpt || '') ? '신탁' : '',
+    it.pvct ? '수의계약' : '', miburOf(it) ? '미보상 도로 미보상도로 미보상용지 미불용지' : '', it.share ? '지분' : '단독', it.batch ? '일괄입찰' : '', /신탁/.test(it.prpt || '') ? '신탁' : '',
     it.farm || /^(전|답|과수원)$/.test(it.useS || '') ? '농취증 농지' : '', saleKind(it) === 'bld' ? '건물만' : '',
     it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
     q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
@@ -1191,6 +1191,8 @@ function filtered() {
 // 지역 낙찰 시세 두 줄: ① 어디·몇 건  ② 보통 몇 %에 낙찰 · 이 물건 지금 몇 %
 const SIDO_SHORT = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원특별자치도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전라북도': '전북', '강원도': '강원', '제주도': '제주', '전라남도': '전남', '전남광주통합특별시': '전남광주', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
 const shortArea = a => SIDO_SHORT[a] || a;
+// 주소를 줄바꿈할 때 단어·지번('385-31', '산21-5', '외 45필지', '1205호')이 중간에 끊기지 않게 묶음
+const nameHtml = n => esc(n).replace(/(외\s*\d+\s*(?:필지|건)|산?\d+(?:-\d+)?(?:번지)?(?:,\s*\d+(?:-\d+)?)*(?:호|동|층)?)/g, '<span class="nw">$1</span>');
 // 물건명 앞의 시·도 이름을 줄여 주소가 두 줄 안에 들어가게 ('전북특별자치도 군산시 …' → '전북 군산시 …')
 const shortName = (n, use) => {
   n = n || '';
@@ -1273,7 +1275,7 @@ function rightsLine(it) {
   const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
   const le = Object.entries(ls).map(([t, mvs]) => { const m = mvs.filter(Boolean).sort()[0]; return `${esc(t)} <b>${mvs.length}${RG_UNIT(t)}</b>${m ? ` (전입 ${esc(m.slice(2, 7).replace('-', '.'))})` : ''}`; });
   if (!rg.length && !le.length) return '';
-  return `<div class="rgl" title="온비드 공고의 등기부상 권리·임대차 정보 (이름은 가려져 있음)"><div class="l1"><span class="k">등기</span> ${rg.length ? rg.join(' · ') : '<span class="na">-</span>'}</div><div class="l1"><span class="k">점유</span> ${le.length ? le.join(' · ') : '<span class="na">-</span>'}</div></div>`;
+  return `<div class="rgl" title="온비드 공고의 등기부상 권리·임대차 정보 (이름은 가려져 있음)">${rg.length ? `<div class="l1"><span class="k">등기</span> ${rg.join(' · ')}</div>` : ''}${le.length ? `<div class="l1"><span class="k">점유</span> ${le.join(' · ')}</div>` : ''}</div>`;
 }
 // 회차표 펼침: 위치·이용 현황, 배분요구 종기
 function infoHtml(it) {
@@ -1338,8 +1340,10 @@ function rowsHtml(it) {
     ? (vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.batch ? '' : (it.lowest || '')}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}><div class="l1">토지정보 불러오는 중…</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div></div>` : '<div class="l1 na">⚙ 토지정보 설정에 브이월드 키를 넣으면 보여요</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div>')
     : '<div class="l1 na">지번을 몰라 토지정보 없음</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div>';
   R.push(crow('토지', landEl));
-  R.push(crow('건물', bldHtml(it) || `<div class="l1 na">${saleKind(it) === 'land' ? '이 땅에 건축물대장 없음' : '-'}</div>`));
-  R.push(crow('권리', rightsLine(it) || '<div class="rgl"><div class="l1"><span class="k">등기</span> <span class="na">-</span></div><div class="l1"><span class="k">점유</span> <span class="na">-</span></div></div>'));
+  // 건물·권리는 내용이 있을 때만 칸을 만듦 (빈 칸은 의미 없음)
+  const bh = bldHtml(it), rh = rightsLine(it);
+  if (bh) R.push(crow('건물', bh));
+  if (rh) R.push(crow('권리', rh));
   return `<div class="crows">${R.join('')}</div>`;
 }
 function card(it) {
@@ -1372,7 +1376,7 @@ function card(it) {
     <div class="head ${it.thumb ? '' : 'nothumb'}">
       ${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
-        <div class="name" title="${esc(it.name)}">${esc(shortName(it.name, it.useS))}</div>
+        <div class="name" title="${esc(it.name)}">${nameHtml(shortName(it.name, it.useS))}</div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
@@ -1679,7 +1683,7 @@ async function prefetchUses() {
   const todo = order.filter(it => (!it.uses && !fresh(it.pnu) && (it.pnu || addrOf(it))) || needUp(it));
   const total = todo.length; let done = 0, found = 0;
   const prog = $('#usesProg');
-  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용/.test(exproLblIt(i))).length}건</b> · 미불용지 의심 <b>${state.data.items.filter(i => miburOf(i)).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
+  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용/.test(exproLblIt(i))).length}건</b> · 미보상 도로 <b>${state.data.items.filter(i => miburOf(i)).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
   if (!total) { show(true); return; }
   show(false);
   const queue = todo.slice();
