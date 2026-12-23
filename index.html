@@ -135,6 +135,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .c-new{background:var(--pink-soft);color:var(--pink)}
 .c-trust{background:#e6eaf7;color:#3f51a8}
 .c-farm{background:#eaf4e2;color:#4c7a2b}
+.c-bldonly{background:#fde8ec;color:#b4234a;font-weight:700}
 .area-share{color:var(--violet);font-weight:700}
 .area-sub{color:var(--mute);font-size:12.5px}
 .caution{margin-top:7px;white-space:pre-line;color:var(--sub);font-size:13px;line-height:1.5}
@@ -720,10 +721,11 @@ function landHtml(L, el) {
   const hval = H ? H.price * (parseFloat(el.dataset.ratio) || 1) : 0;
   const kind = el ? el.dataset.kind || 'land' : 'land';
   // 건물만 팔리면 땅값 비교는 의미가 없어서 표시 안 함
-  if (kind !== 'bld' && (hval || (L.price && area > 0))) {
+  // 건물만 / 토지+건물인데 주택공시가격이 없는 것(상가·사무실·근생·오피스텔)은 땅값 비교를 보여 주지 않음
+  if ((kind === 'land' && L.price && area > 0) || hval) {
     const val = hval || L.price * area;
     // 토지+건물인데 주택공시가격이 없으면(상가·사무실 등) 땅값은 참고만, % 비교는 빼기
-    const landOnlyRef = kind === 'both' && !hval;
+    const landOnlyRef = false;
     const x = !landOnlyRef && low > 0 ? low / val : null;
     const col = x == null ? '' : x <= 1 ? 'color:var(--green-deep)' : x <= 1.5 ? 'color:var(--blue)' : 'color:var(--red)';
     const xs = x == null ? '' : Math.round(x * 100) + '%';
@@ -940,6 +942,7 @@ function card(it) {
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
   if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
   // 농취증: 온비드 공고에 명시 → 항상 표시 / 지목이 전·답·과수원 → 표시하되, 용도지역이 주거·상업·공업지역이면 토지정보를 받은 뒤 숨김(농취증 불필요)
+  if (saleKind(it) === 'bld') chips.push('<span class="chip c-bldonly" title="토지는 매각 대상이 아님. 땅 주인이 따로 있어 법정지상권·철거·지료 문제 확인 필요">건물만</span>');
   if (it.farm) chips.push('<span class="chip c-farm" title="온비드 공고에 농지취득자격증명 필요로 적혀 있음">농취증</span>');
   else if (/^(전|답|과수원)$/.test(it.useS || '')) chips.push('<span class="chip c-farm" data-farmauto="1" title="농지(전·답·과수원)라 농취증이 필요합니다. 주거·상업·공업지역이면 필요 없어요">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
