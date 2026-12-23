@@ -1,0 +1,10 @@
+name: probe-detail
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -u scripts/probe_detail.py
+        env:
+          ONBID_API_KEY: ${{ secrets.ONBID_API_KEY }}
