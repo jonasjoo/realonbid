@@ -273,7 +273,7 @@ footer b{color:var(--green-deep)}
         <option value="reach">기준가 진입 빠른순</option>
         <option value="new">신규 등록순</option>
       </select></div>
-      <div class="f" style="grid-column:span 2"><label>키워드 (물건명·주소·기관)</label><input id="q" type="search" placeholder="예: 대지, 임야, 맹지, 도로, 아파트"></div>
+      <div class="f" style="grid-column:span 2"><label>키워드 (물건명·주소·기관·물건번호)</label><input id="q" type="search" placeholder="예: 대지, 임야, 맹지, 도로, 아파트"></div>
     </div>
     <div class="uses" id="uses"></div>
     <div class="checks">
@@ -305,7 +305,7 @@ footer b{color:var(--green-deep)}
         <div class="f"><label>시·도</label><select id="rSido"><option value="">전체</option></select></div>
         <div class="f"><label>시·군·구</label><select id="rSgg"><option value="">전체</option></select></div>
         <div class="f"><label>기간 (개찰일)</label><select id="rPeriod"><option value="31">최근 1개월</option><option value="92" selected>최근 3개월</option><option value="183">최근 6개월</option><option value="366">최근 1년</option></select></div>
-        <div class="f"><label>키워드 (물건명·용도)</label><input id="rQ" type="search" placeholder="예: 임야, 답, 대"></div>
+        <div class="f"><label>키워드 (물건명·용도·물건번호)</label><input id="rQ" type="search" placeholder="예: 임야, 답, 대"></div>
       </div>
       <div class="rnote">낙찰가율은 가운데값(중앙값)입니다. 한두 건이 튀어도 덜 흔들려요. 온비드 매각 물건 중 <b>낙찰</b>된 것만 모았습니다.</div>
     </div>
@@ -851,7 +851,7 @@ function filtered() {
     if ($('#hidePvct').checked && it.pvct) return false;
     if (hideBatch && it.batch) return false;
     if (q.length) {
-      const hay = [it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt, it.pvct ? '수의계약' : '', it.share ? '지분' : '', memos[it.id] || ''].join(' ').toLowerCase();
+      const hay = [it.id, it.name, it.sido, it.sgg, it.emd, it.org, it.useM, it.useS, it.prpt, it.pvct ? '수의계약' : '', it.share ? '지분' : '', memos[it.id] || ''].join(' ').toLowerCase();
       if (!q.every(w => hay.includes(w))) return false;
     }
     return true;
@@ -1060,7 +1060,7 @@ function rFiltered(skipArea) {
   const q = $('#rQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return (RS.data ? RS.data.items : []).filter(x => x.d >= from && rKindOk(x, RS.kind)
     && (skipArea || ((!sd || x.sd === sd) && (!sg || x.sg === sg)))
-    && (!q.length || q.every(w => (x.nm + ' ' + (x.use || '')).toLowerCase().includes(w))));
+    && (!q.length || q.every(w => (x.id + ' ' + x.nm + ' ' + (x.use || '')).toLowerCase().includes(w))));
 }
 function rUpdateSgg() {
   const sd = $('#rSido').value, cur = $('#rSgg').value;
