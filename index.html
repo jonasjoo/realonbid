@@ -429,8 +429,9 @@ const FILTER_IDS = ['sido','sgg','maxPrice','maxRatio','minFails','deadline','so
 
 const won = n => {
   if (n == null) return '-';
-  if (n >= 1e8) { const e = Math.floor(n/1e8), m = Math.round((n%1e8)/1e4); return e.toLocaleString() + '억' + (m ? ' ' + m.toLocaleString() + '만' : ''); }
-  if (n >= 1e4) return Math.round(n/1e4).toLocaleString() + '만';
+  // 금액은 모두 '원'까지: 5억 1,140만원 / 3,431만원 / 8,597원
+  if (n >= 1e8) { const e = Math.floor(n/1e8), m = Math.round((n%1e8)/1e4); return e.toLocaleString() + '억' + (m ? ' ' + m.toLocaleString() + '만' : '') + '원'; }
+  if (n >= 1e4) return Math.round(n/1e4).toLocaleString() + '만원';
   return n.toLocaleString() + '원';
 };
 const pyeong = sqm => sqm ? (sqm * 0.3025) : null;
@@ -764,7 +765,7 @@ function vwMsg(o) {
   return found.status && !/^OK$/i.test(found.status) ? found.status : '';
 }
 // 평당 금액: 1만 미만은 원, 10만 미만은 소수점 한 자리 만, 그 이상은 만 단위
-const pyWon = v => v < 1e4 ? Math.round(v).toLocaleString() + '원' : v < 1e5 ? (v / 1e4).toFixed(1) + '만' : won(Math.round(v));
+const pyWon = v => v < 1e4 ? Math.round(v).toLocaleString() + '원' : v < 1e5 ? (v / 1e4).toFixed(1) + '만원' : won(Math.round(v));
 // ───── 주택공시가격 (브이월드 NED): 단독·다가구 = 개별주택가격, 아파트·다세대·연립 = 공동주택가격(동·호) ─────
 function fracOf(r) { const m = /^([\d.]+)\/([\d.]+)$/.exec(r || ''); return m && +m[2] ? +m[1] / +m[2] : null; }
 // 매각 대상: land(토지만·대지권만) / both(토지+건물) / bld(건물만)
@@ -1044,7 +1045,7 @@ async function load() {
         if (est > (it.fails || 0)) it.fails = est;
       }
     });
-    $('#updated').innerHTML = `<span id="usesProg" class="usesprog"></span>최근 수집 <b>${esc(data.updatedAt)}</b><br>${data.priceMax ? `최저가 <b>${won(data.priceMax)}원 이하</b> · ` : ''}입찰 <b>${esc((data.updatedAt||'').slice(5,10))} ~ ${esc((data.rangeEnd||'').slice(5))}</b>`;
+    $('#updated').innerHTML = `<span id="usesProg" class="usesprog"></span>최근 수집 <b>${esc(data.updatedAt)}</b><br>${data.priceMax ? `최저가 <b>${won(data.priceMax)} 이하</b> · ` : ''}입찰 <b>${esc((data.updatedAt||'').slice(5,10))} ~ ${esc((data.rangeEnd||'').slice(5))}</b>`;
     // 수집 가격 기준이 없으면 '기준가 진입' 관련 기능 숨김
     if (!data.priceMax) {
       const o = document.querySelector('#sort option[value="reach"]'); if (o) o.remove();
