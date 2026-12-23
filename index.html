@@ -619,7 +619,7 @@ async function fetchLandOne(key, pnu) {
   const f = vwFeatures(d)[0];
   if (!f) return { none: true, msg: vwMsg(d) || (d && d.response && d.response.status) || '', at: Date.now() };
   const pr = f.properties || {};
-  const jm = String(pr.jibun || '').trim().split(/\s+/).pop();      // "29-9 임" → 임
+  const jm = (/([가-힣]+)\s*$/.exec(String(pr.jibun || '').replace(/^\s*산/, '')) || [, ''])[1];      // "29-9 임", "25-1임" → 임
   const L = { jimok: /^\D+$/.test(jm) ? (JIMOK[jm] || jm) : '', price: +pr.jiga || null, year: pr.gosi_year || '', zone: '', at: Date.now() };
   L.geom = ringsOf(f.geometry); L.pnu = pnu;
   const pt = firstPoint(f.geometry);
@@ -650,6 +650,50 @@ function vwMsg(o) {
 }
 // 평당 금액: 1만 미만은 원, 10만 미만은 소수점 한 자리 만, 그 이상은 만 단위
 const pyWon = v => v < 1e4 ? Math.round(v).toLocaleString() + '원' : v < 1e5 ? (v / 1e4).toFixed(1) + '만' : won(Math.round(v));
+// ───── 주택공시가격 (브이월드 NED): 단독·다가구 = 개별주택가격, 아파트·다세대·연립 = 공동주택가격(동·호) ─────
+function fracOf(r) { const m = /^([\d.]+)\/([\d.]+)$/.exec(r || ''); return m && +m[2] ? +m[1] / +m[2] : null; }
+function houseAttrs(it) {
+  const u = useOf(it);
+  const type = /^(아파트|다세대주택|연립주택|도시형생활주택)$/.test(u) ? 'apt' : /^(단독주택|다가구주택|기타주거용건물)$/.test(u) ? 'indv' : '';
+  if (!type) return '';
+  const nm = it.name || '';
+  const dm = /([0-9A-Za-z가-힣]+?)\s*동(?![가-힣])/.exec(nm.replace(/^.*?\d+(-\d+)?\s+/, ' '));      // 지번 뒤의 '101동', '가동'
+  const hm = /(?:제\s*)?(\d{1,5})\s*호/.exec(nm);
+  const q = it.sqms || {}, ratio = it.share ? (fracOf((q.bld && q.bld.ratio) || '') || fracOf((q.land && q.land.ratio) || '')) : 1;
+  return `data-htype="${type}" data-dong="${dm ? esc(dm[1].replace(/^제/, '')) : ''}" data-ho="${hm ? hm[1] : ''}" data-ratio="${ratio || ''}"`;
+}
+const digits = v => String(v || '').replace(/[^0-9A-Za-z가-힣]/g, '').replace(/^제/, '').replace(/(동|호)$/, '');
+async function fetchHousePrice(key, el, pnu) {
+  const type = el.dataset.htype, dong = el.dataset.dong || '', ho = el.dataset.ho || '';
+  if (type === 'apt' && !ho) return null;
+  const api = type === 'apt' ? 'getApartHousingPriceAttr' : 'getIndvdHousingPriceAttr';
+  const y = new Date().getFullYear();
+  for (const yr of [y, y - 1]) {
+    for (let page = 1; page <= (type === 'apt' ? 3 : 1); page++) {
+      try {
+        await new Promise(r => setTimeout(r, 200));
+        const d = await jsonp(`https://api.vworld.kr/ned/data/${api}?` + new URLSearchParams({ key, domain: location.origin, pnu, stdrYear: String(yr), format: 'json', numOfRows: type === 'apt' ? '1000' : '10', pageNo: String(page) }), 9000);
+        const rows = findRows(d) || [];
+        if (!rows.length) break;
+        if (type === 'indv') { const r = rows.find(x => +x.housePc > 0); if (r) return { price: +r.housePc, year: r.stdrYear || yr }; break; }
+        const hit = rows.find(x => digits(x.hoNm) === digits(ho) && (!dong || digits(x.dongNm) === digits(dong) || !digits(x.dongNm)));
+        if (hit && +hit.pblntfPc > 0) return { price: +hit.pblntfPc, year: hit.stdrYear || yr };
+        if (rows.length < 1000) break;
+      } catch (e) { break; }
+    }
+  }
+  return null;
+}
+// 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
+function showLand(el, L) {
+  el.innerHTML = landHtml(L, el); el.classList.remove('loading');
+  if (!el.dataset.htype || !L || L.none || !L.pnu) return;
+  const k = `H:${L.pnu}:${el.dataset.htype}:${el.dataset.dong || ''}:${el.dataset.ho || ''}`;
+  el.dataset.hkey = k;
+  if (k in landCache) { el.innerHTML = landHtml(L, el); return; }
+  const key = vwKey(); if (!key) return;
+  fetchHousePrice(key, el, L.pnu).then(h => { landCache[k] = { v: 2, h: h || null }; saveLand(); document.querySelectorAll(`.landinfo[data-hkey="${k}"]`).forEach(e => e.innerHTML = landHtml(L, e)); });
+}
 function landHtml(L, el) {
   // 도시지역 주거·상업·공업지역 안의 농지는 농취증이 필요 없으므로 자동 표시를 숨김
   if (L && L.zone && /주거|상업|공업/.test(L.zone) && el && el.closest) {
@@ -669,11 +713,15 @@ function landHtml(L, el) {
   if (L.price) html += (html ? '<br>' : '') + `<span class="seg">공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡ (평당 ${pyWon(L.price * 3.3058)})</span>`;
   // 공시지가 × (지분)면적 → 최저가와 비교
   const area = el ? parseFloat(el.dataset.area) : NaN, low = el ? parseFloat(el.dataset.low) : NaN;
-  if (L.price && area > 0) {
-    const val = L.price * area, x = low > 0 ? low / val : null;
+  const H = el && el.dataset.hkey && landCache[el.dataset.hkey] && landCache[el.dataset.hkey].h;
+  const hval = H ? H.price * (parseFloat(el.dataset.ratio) || 1) : 0;
+  if (hval || (L.price && area > 0)) {
+    const val = hval || L.price * area, x = low > 0 ? low / val : null;
     const col = x == null ? '' : x <= 1 ? 'color:var(--green-deep)' : x <= 1.5 ? 'color:var(--blue)' : 'color:var(--red)';
     const xs = x == null ? '' : Math.round(x * 100) + '%';
-    html += `<br><span class="seg" title="공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적${el.dataset.bld ? ' (건물값 빠짐, 주택공시가격 아님)' : ''}">${el.dataset.bld ? '토지분 공시가' : '공시가'}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가 환산">최저가 = 공시가의&nbsp;<b style="${col}">${xs}</b></span>` : '');
+    const tip = hval ? `${H.year}년 주택공시가격 ${won(H.price)}${el.dataset.share ? ' × 지분' : ''}` : `공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적${el.dataset.bld ? ' (건물값 빠짐)' : ''}`;
+    const lbl = hval ? '공시가' : el.dataset.bld ? '토지분 공시가' : '공시가';
+    html += `<br><span class="seg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가 환산">최저가 = 공시가의&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
   return html;
 }
@@ -689,9 +737,9 @@ function pumpLand() {
       }).finally(() => { landBusy--; pumpLand(); });
       continue;
     }
-    if (landCache[pnu]) { el.innerHTML = landHtml(landCache[pnu], el); el.classList.remove('loading'); continue; }
+    if (landCache[pnu]) { showLand(el, landCache[pnu]); continue; }
     landBusy++;
-    fetchLand(pnu).then(L => { if (L && !L.none) { landCache[pnu] = L; saveLand(); } document.querySelectorAll(`.landinfo[data-pnu="${pnu}"]`).forEach(e => { e.innerHTML = landHtml(L, e); e.classList.remove('loading'); }); })
+    fetchLand(pnu).then(L => { if (L && !L.none) { landCache[pnu] = L; saveLand(); } document.querySelectorAll(`.landinfo[data-pnu="${pnu}"]`).forEach(e => showLand(e, L)); })
       .catch(() => { el.textContent = '토지정보를 불러오지 못했습니다 (키·주소 확인)'; el.classList.remove('loading'); })
       .finally(() => { landBusy--; pumpLand(); });
   }
@@ -702,7 +750,7 @@ const landObs = 'IntersectionObserver' in window ? new IntersectionObserver(es =
 function hookLand() {
   document.querySelectorAll('.landinfo.loading').forEach(el => {
     const c = landCache[el.dataset.pnu];
-    if (c) { el.innerHTML = landHtml(c, el); el.classList.remove('loading'); }
+    if (c) showLand(el, c);
     else if (landObs) landObs.observe(el); else { landQueue.push(el); pumpLand(); }
   });
 }
@@ -911,7 +959,7 @@ function card(it) {
       <div class="ratio" style="color:${ratioColor(it.ratio)}">${it.ratio != null ? it.ratio + '%' : '-'}<small>최저가율</small></div>
     </div>
     ${reachLine}
-    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}" data-bld="${it.bldSqm > 0 || !it.smallLand ? 1 : ''}">토지정보 불러오는 중…</div>` : ''}
+    ${vwKey() && (it.pnu || addrOf(it)) ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${(it.sqms && it.sqms.land && it.sqms.land.area) || it.landSqm || ''}" data-low="${it.lowest || ''}" data-share="${it.share ? 1 : ''}" data-bld="${it.bldSqm > 0 || !it.smallLand ? 1 : ''}" ${houseAttrs(it)}>토지정보 불러오는 중…</div>` : ''}
     <div class="meta">
       ${areaLines(it)}
       <div>유찰 <b>${it.fails}회</b></div>
