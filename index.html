@@ -662,10 +662,11 @@ function landHtml(L, el) {
   const road = roadTxt ? (/맹지/.test(roadTxt) ? `<span class="bad">${esc(roadTxt)}</span>` : esc(roadTxt)) : '';
   // 지형: 평지는 생략, 급경사·고지는 빨간색 강조
   const h = L.height && !/평지/.test(L.height) ? (/급경사|고지/.test(L.height) ? `<span class="bad">${esc(L.height)}</span>` : esc(L.height)) : '';
-  const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), h, road,
-    L.price && `공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡ (평당 ${pyWon(L.price * 3.3058)})`].filter(Boolean);
+  // 1줄: 용도지역 · 지목 · 지형 · 도로 / 2줄: 공시지가(항상 새 줄에서 시작) / 3줄: 공시가 환산
+  const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), h, road].filter(Boolean);
   // 항목 하나하나는 줄바꿈 안 되게 묶어서, 줄이 넘칠 때 ' · ' 자리에서만 넘어가도록
   let html = parts.map((x, i) => `<span class="seg">${x}${i < parts.length - 1 ? ' ·' : ''}</span>`).join(' ');
+  if (L.price) html += (html ? '<br>' : '') + `<span class="seg">공시지가 ${L.price >= 10000 ? (L.price / 10000).toFixed(L.price >= 100000 ? 0 : 1) + '만' : L.price.toLocaleString()}원/㎡ (평당 ${pyWon(L.price * 3.3058)})</span>`;
   // 공시지가 × (지분)면적 → 최저가와 비교
   const area = el ? parseFloat(el.dataset.area) : NaN, low = el ? parseFloat(el.dataset.low) : NaN;
   if (L.price && area > 0) {
