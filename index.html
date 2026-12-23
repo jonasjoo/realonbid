@@ -123,8 +123,8 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .reachline{font-size:13px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
 .reachline b{color:var(--blue)}
 .rounds tr.tgt td{color:var(--blue);font-weight:700}
-.name{font-weight:700;font-size:15px;line-height:1.4;word-break:keep-all}
-.addr{font-size:13px;color:var(--sub)}
+.name{font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all}
+.addr{font-size:13px;color:var(--sub);margin-top:5px}
 .prices{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;background:#f7fbf9;border-radius:10px;padding:9px 11px}
 .prices .k{font-size:11.5px;color:var(--mute)}
 .prices .v{font-weight:700;font-size:15px}
@@ -245,7 +245,7 @@ footer b{color:var(--green-deep)}
     </div>
     <div class="uses" id="uses"></div>
     <div class="checks">
-      <label><input type="checkbox" id="onlyNow"> 지금 회차부터 상한 이하인 것만</label>
+      <label><input type="checkbox" id="onlyNow"> 지금 바로 상한 이하만 (다음 회차에 내려오는 것 빼기)</label>
       <label><input type="checkbox" id="onlyNew"> 신규(7일 이내)만</label>
       <label><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
       <label><input type="checkbox" id="hidePvct"> 수의계약 빼기</label>
@@ -787,7 +787,7 @@ function card(it) {
     <div class="head ${it.thumb ? '' : 'nothumb'}">
       ${it.thumb ? `<img class="thumb" data-zoom="1" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">` : ''}
       <div>
-        <div class="chips" style="margin-bottom:5px">${chips.join('')}</div>
+        <div class="chips" style="margin-bottom:9px">${chips.join('')}</div>
         <div class="name">${esc(it.name)}</div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
