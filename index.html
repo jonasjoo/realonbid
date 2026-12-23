@@ -227,6 +227,9 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .mkt .mk3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt .mk2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt+.mkt{margin-top:5px}
+.bldl{font-size:12.5px;color:var(--sub);margin-top:6px;padding:0 2px}
+.bldl b{color:var(--ink)}.bldl .bad{color:var(--red)}
+.bldl.warn{background:#fdeef1;color:#7a2638;border-radius:8px;padding:5px 9px}.bldl.warn b{color:#b4233c}
 .mkt .mk-ok{color:var(--green-deep)}.mkt .mk-mid{color:var(--blue)}.mkt .mk-hi{color:var(--red)}
 .notice{background:#fff7f8;border:1px solid #f6d3d8;color:#8a2a35;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:14px}
 .sample{background:var(--blue-soft);border:1px solid #c7dbf6;color:#1d4e9a;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:12px}
@@ -928,7 +931,8 @@ function searchText(it) {
     it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
     q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
     L && L.zone, L && L.jimok && (JIMOK[L.jimok] || L.jimok), L && L.road, L && L.height,
-    exproOf({ uses: usesOf(it) }).length ? '수용 가능 수용' : '', (usesOf(it) || []).map(x => x.n).join(' '),
+    exproOf({ uses: usesOf(it) }).length ? '수용 가능 수용' : '',
+    it.bld && !it.bld.none ? [it.bld.use, it.bld.nm, saleKind(it) === 'land' ? '건물 있음' : ''].join(' ') : (it.bld && saleKind(it) !== 'land' ? '대장 없음' : ''), (usesOf(it) || []).map(x => x.n).join(' '),
     (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
 }
 function filtered() {
@@ -989,6 +993,19 @@ function mktHtml(it) {
     + `<div class="mk2">보통 감정가 <b>${pct(m.ra)}</b>에 낙찰${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''}</div></div>`;
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
+// 건축물대장 한 줄: 건물 물건은 용도·구조·층수·연도, 토지만 물건은 '이 땅에 건물 있음'
+function bldDesc(b) {
+  const fl = b.up ? `지상${b.up}층${b.dn ? `·지하${b.dn}층` : ''}` : '';
+  return [b.use, b.st, fl, b.yr && `${b.yr}년 사용승인`].filter(Boolean).map(esc).join(' · ');
+}
+function bldHtml(it) {
+  const b = it.bld; if (!b) return '';
+  const kind = saleKind(it);
+  if (b.none) return kind === 'land' ? '' : '<div class="bldl"><b class="bad">건축물대장 없음</b> · 무허가·미등재 건물일 수 있어요</div>';
+  const more = b.n > 1 ? ` 외 ${b.n - 1}동` : '';
+  if (kind === 'land') return `<div class="bldl warn" title="토지만 매각: 땅 위 건물은 다른 사람 소유일 수 있음 → 법정지상권·지료 확인"><b>이 땅에 건물 있음</b> · ${bldDesc(b)}${more}</div>`;
+  return `<div class="bldl">건축물대장 · ${bldDesc(b)}${more}</div>`;
+}
 function tradeHtml(it) {
   const t = it.trade; if (!t || !t.med) return '';
   const head = `<div class="mk1">${esc(t.area)} ${esc(t.lbl)} 실거래 최근 ${t.yr || 1}년 ${t.n}건</div>`;
@@ -1082,7 +1099,7 @@ function card(it) {
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
-    ${mktHtml(it)}${tradeHtml(it)}
+    ${mktHtml(it)}${tradeHtml(it)}${bldHtml(it)}
     ${memos[it.id] ? `<div class="memo" data-memo="${esc(it.id)}" title="눌러서 고치기"><span class="mi">✎</span><span class="mt">${esc(memos[it.id])}</span></div>` : '<div class="memo-slot"></div>'}
     <div class="prices">
       <div><div class="k">감정가</div><div class="v">${won(it.appraisal)}</div></div>

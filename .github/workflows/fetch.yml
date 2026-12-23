@@ -44,11 +44,11 @@ jobs:
         # 공공데이터포털 접속이 안 되면 바로 끝내고 10분 뒤 한 번 더 시도
         run: python -u scripts/fetch_onbid.py || (echo "10분 뒤 다시 시도" && sleep 600 && python -u scripts/fetch_onbid.py)
 
-      # 토지이용계획(수용 가능 표시용): 브이월드 키가 있을 때만, 실패해도 다음 단계 진행
-      - name: 토지이용계획 받기
+      # 건축물대장 표제부: 실패해도 다음 단계 진행
+      - name: 건축물대장 받기
         env:
-          VWORLD_KEY: ${{ secrets.VWORLD_KEY }}
-        run: python -u scripts/landuse.py
+          ONBID_API_KEY: ${{ secrets.ONBID_API_KEY }}
+        run: python -u scripts/building.py
 
       - name: 바뀐 데이터 저장
         run: |
