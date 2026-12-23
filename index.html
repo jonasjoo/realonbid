@@ -1011,9 +1011,15 @@ function tradeHtml(it) {
   const head = `<div class="mk1">${esc(t.area)} ${esc(t.lbl)} 실거래 최근 ${t.yr || 1}년 ${t.n}건</div>`;
   // 1~2건: 평균 비교 대신 거래 내역을 한 줄씩
   if (t.n < 3) {
-    // 1~2건: 평균 비교 대신 거래 내역을 한 줄로 (좁은 화면에서는 거래 사이에서만 줄바꿈)
-    const segs = (t.recent || []).slice(0, t.n).map(r => `<span class="tseg">${esc([r.u, r.jb].filter(Boolean).join(' '))}${r.u || r.jb ? ' ' : ''}${r.a}㎡${r.s ? ' 지분' : ''} 평당 <b>${won(r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0)) || '-'}</b> (${esc(r.ym)})</span>`);
-    return `<div class="mkt">${head}<div class="mk4">${segs.join('<span class="tsep"> · </span>')}</div></div>`;
+    // 1~2건: 평균 비교 대신 거래 내역을 한 줄로. 같은 동·같은 달·'평당'은 한 번만 써서 짧게
+    const rs = (t.recent || []).slice(0, t.n);
+    const sameYm = rs.length > 1 && rs.every(r => r.ym === rs[0].ym);
+    const segs = rs.map((r, i) => {
+      const loc = [i > 0 && r.u === rs[0].u ? '' : r.u, r.jb].filter(Boolean).join(' ');
+      const pp = won(r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0)) || '-';
+      return `<span class="tseg">${loc ? esc(loc) + ' ' : ''}${r.a}㎡${r.s ? ' 지분' : ''} ${i === 0 ? '평당 ' : ''}<b>${pp}</b>${sameYm ? '' : ` (${esc(r.ym)})`}</span>`;
+    });
+    return `<div class="mkt">${head}<div class="mk4">${segs.join('<span class="tsep"> · </span>')}${sameYm ? ` <span class="tseg">(${esc(rs[0].ym)})</span>` : ''}</div></div>`;
   }
   const x = t.mine && !t.ref ? t.mine / t.med : null;
   const cls = x == null ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
