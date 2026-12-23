@@ -97,6 +97,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .satpanel .pj-j{display:inline-block;vertical-align:2px;margin-left:0;background:#e7f5ef;color:#1f6b4c;font-weight:700;font-size:12.5px;border-radius:6px;padding:0 8px;line-height:1.7}
 .satpanel .pj-j.pj-w{background:#f3e8ff;color:#7e22ce}
 .satpanel .pj-a{color:var(--sub);font-size:12.5px;margin-top:2px}
+.satpanel .pj-l{margin-top:5px}.satpanel .pj-l a{color:var(--blue);font-weight:600;text-decoration:none}
 .satpanel .pj-n{color:#7e22ce;font-size:12.5px;margin-top:3px}
 .satpanel .leaflet-popup-content{margin:9px 12px}
 .lb img{max-width:min(92vw,900px);max-height:86vh;border-radius:12px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.35)}
@@ -578,8 +579,13 @@ async function openSat(pnu, title) {
     Lf.tileLayer(base + '/Satellite/{z}/{y}/{x}.jpeg', { maxZoom: 21, maxNativeZoom: 19, minZoom: 6, attribution: '브이월드' }).addTo(satMap);
     const cad = Lf.tileLayer.wms('https://api.vworld.kr/req/wms?', { layers: 'lp_pa_cbnd_bubun,lp_pa_cbnd_bonbun', styles: 'lp_pa_cbnd_bubun_line,lp_pa_cbnd_bonbun_line', format: 'image/png', transparent: true, version: '1.3.0', key, domain: location.origin, minZoom: 16, maxZoom: 21, opacity: .85 });
     const names = Lf.tileLayer(base + '/Hybrid/{z}/{y}/{x}.png', { maxZoom: 21, maxNativeZoom: 19, minZoom: 6 });
+    // 도시계획시설 계획선(도로·교통·공원 등 공간시설·공공문화체육): 수용 가능 땅이면 처음부터 켬
+    const UPIS = 'lt_c_upisuq151,lt_c_upisuq152,lt_c_upisuq153,lt_c_upisuq155';
+    const plan = Lf.tileLayer.wms('https://api.vworld.kr/req/wms?', { layers: UPIS, styles: UPIS, format: 'image/png', transparent: true, version: '1.3.0', key, domain: location.origin, minZoom: 13, maxZoom: 21, opacity: .75 });
     cad.addTo(satMap); names.addTo(satMap);
-    Lf.control.layers(null, { '지적선(주변 필지)': cad, '도로·지명': names }, { collapsed: false, position: 'topright' }).addTo(satMap);
+    const meUses = USES[stdPnu(g.pnu)] || USES[stdPnu(pnu)] || USES[pnu];
+    if (exproOf({ uses: meUses }).length) plan.addTo(satMap);
+    Lf.control.layers(null, { '지적선(주변 필지)': cad, '도로·지명': names, '도시계획(도로·공원 계획선)': plan }, { collapsed: false, position: 'topright' }).addTo(satMap);
     // 물건 필지: 흰 테두리 + 하늘색(시안) 굵은 선, 가운데에 위치 핀
     const ll = g.geom.map(r => r.map(c => [c[1], c[0]]));
     Lf.polygon(ll, { color: '#ffffff', weight: 7, fill: false, interactive: false }).addTo(satMap);
@@ -632,6 +638,7 @@ async function openSat(pnu, title) {
           + (area ? `<div class="pj-m">면적 약 ${Math.round(area).toLocaleString()}㎡ (${py(area)}평)</div>` : '')
           + (pr.jiga ? `<div>공시지가 <b>${(+pr.jiga).toLocaleString()}원</b>/㎡ · 평당 <b>${pyWon(pr.jiga * 3.3058)}</b></div>` : '')
           + (upper ? `<div class="pj-a">${esc(upper)}</div>` : '')
+          + (pr.pnu && eumLink(pr.pnu) ? `<div class="pj-l"><a href="${esc(eumLink(pr.pnu))}" target="_blank" rel="noopener">토지이음에서 이 필지 보기 ↗</a></div>` : '')
           + (warn ? `<div class="pj-n">${name === '도로' ? '도로 — 국공유·사도 여부는 등기로 확인' : '공공용지 성격 — 점용허가 등 확인'}</div>` : '') + '</div>');
       } catch (err) { show(ll, '<div class="satpop">필지 정보를 불러오지 못했습니다</div>'); }
     });
