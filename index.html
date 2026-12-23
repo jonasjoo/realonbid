@@ -490,7 +490,8 @@ async function addRoad(key, pnu, L) {
       await new Promise(r => setTimeout(r, 200));
       const d = await jsonp('https://api.vworld.kr/ned/data/getLandCharacteristics?' + new URLSearchParams({ key, domain: location.origin, pnu, stdrYear: String(yr), format: 'json', numOfRows: '1', pageNo: '1' }), 8000);
       const r = (findRows(d) || [])[0];
-      if (r) { L.road = r.roadSideCodeNm || ''; L.height = r.tpgrphHgCodeNm || ''; if (!L.zone) L.zone = [r.prposArea1Nm, r.prposArea2Nm].filter(v => v && v !== '지정되지않음').join(', '); return; }
+      const nz = v => (v && !/지정되지\s*않음/.test(v)) ? v : '';  // 조사 안 된 항목은 비워 둠
+      if (r) { L.road = nz(r.roadSideCodeNm); L.height = nz(r.tpgrphHgCodeNm); if (!L.zone) L.zone = [r.prposArea1Nm, r.prposArea2Nm].filter(v => v && v !== '지정되지않음').join(', '); return; }
     } catch (e) {}
   }
 }
@@ -772,10 +773,10 @@ function landHtml(L, el) {
   }
   if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
   // 도로접면 괄호 풀어쓰기: (가) 자동차 통행 가능 / (불) 자동차 통행 불가
-  const roadTxt = (L.road || '').replace(/\(\s*가\s*\)/, '(차량 가능)').replace(/\(\s*불\s*\)/, '(차량 불가)');
+  const roadTxt = (/지정되지\s*않음/.test(L.road || '') ? '' : (L.road || '')).replace(/\(\s*가\s*\)/, '(차량 가능)').replace(/\(\s*불\s*\)/, '(차량 불가)');
   const road = roadTxt ? (/맹지/.test(roadTxt) ? `<span class="bad">${esc(roadTxt)}</span>` : esc(roadTxt)) : '';
   // 지형: 평지는 생략, 급경사·고지는 빨간색 강조
-  const h = L.height && !/평지/.test(L.height) ? (/급경사|고지/.test(L.height) ? `<span class="bad">${esc(L.height)}</span>` : esc(L.height)) : '';
+  const h = L.height && !/평지|지정되지\s*않음/.test(L.height) ? (/급경사|고지/.test(L.height) ? `<span class="bad">${esc(L.height)}</span>` : esc(L.height)) : '';
   // 1줄: 용도지역 · 지목 · 지형 · 도로 / 2줄: 공시지가(항상 새 줄에서 시작) / 3줄: 공시가 환산
   const parts = [L.zone && `<b>${esc(L.zone)}</b>`, L.jimok && esc(JIMOK[L.jimok] || L.jimok), h, road].filter(Boolean);
   // 항목 하나하나는 줄바꿈 안 되게 묶어서, 줄이 넘칠 때 ' · ' 자리에서만 넘어가도록
