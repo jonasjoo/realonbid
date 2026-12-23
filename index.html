@@ -136,6 +136,9 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .c-new{background:var(--pink-soft);color:var(--pink)}
 .c-trust{background:#e6eaf7;color:#3f51a8}
 .c-farm{background:#eaf4e2;color:#4c7a2b}
+.c-expro{background:#ede7ff;color:#5b3cc4;font-weight:700}
+.landinfo .expro{margin-top:4px;padding-top:4px;border-top:1px dashed #d9d2f3;color:#4a3a8a}
+.landinfo .expro b{color:#5b3cc4}
 .c-bldonly{background:#fde8ec;color:#b4234a;font-weight:700}
 .area-share{color:var(--violet);font-weight:700}
 .area-sub{color:var(--mute);font-size:12.5px}
@@ -705,9 +708,31 @@ async function fetchHousePrice(key, el, pnu) {
   }
   return null;
 }
+// ───── 토지이용계획(브이월드 NED): 도시계획시설 저촉·사업구역 → 수용 가능성 ─────
+const EXPRO_FAC = /(대로|중로|소로|광로|도로|공원|녹지|광장|주차장|학교|유원지|철도|공공청사|공공공지|유수지|저수지|시장|체육시설|문화시설|도서관|운동장|정류장|폐기물|하수|수도|전기공급|방재|도시계획시설)/;
+const EXPRO_ZONE = /(택지개발|공공주택지구|도시개발구역|산업단지|정비구역|재개발|재건축|역세권개발|도시재생|국민임대|보금자리|개발예정|신도시|공공지원민간임대)/;
+async function fetchLandUses(key, pnu) {
+  try {
+    await new Promise(r => setTimeout(r, 200));
+    const d = await jsonp('https://api.vworld.kr/ned/data/getLandUseAttr?' + new URLSearchParams({ key, domain: location.origin, pnu, format: 'json', numOfRows: '100', pageNo: '1' }), 9000);
+    const rows = findRows(d) || [];
+    return rows.map(r => ({ n: (r.prposAreaDstrcCodeNm || r.prposAreaDstrcNm || '').trim(), c: (r.cnflcAtNm || '').trim() })).filter(x => x.n);
+  } catch (e) { return null; }
+}
+// 수용 가능: 도시계획시설에 포함·저촉되었거나, 택지·도시개발 같은 사업구역에 들어간 경우 (접합 = 옆에 붙기만 한 것은 제외)
+function exproOf(L) {
+  const u = (L && L.uses) || [];
+  const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || (EXPRO_FAC.test(x.n) && !/접합/.test(x.c))) && !/지역$|지구단위/.test(x.n));
+  const seen = new Set(); return hit.filter(x => !seen.has(x.n) && seen.add(x.n));
+}
 // 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
 function showLand(el, L) {
   el.innerHTML = landHtml(L, el); el.classList.remove('loading');
+  // 토지이용계획: 예전에 받은 토지정보에는 없으므로 따로 받아 붙임
+  if (L && !L.none && L.pnu && L.uses === undefined && !L._usesLoading) {
+    const key = vwKey();
+    if (key) { L._usesLoading = true; fetchLandUses(key, L.pnu).then(u => { L.uses = u || []; delete L._usesLoading; saveLand(); document.querySelectorAll(`.landinfo[data-pnu]`).forEach(e => { if (landCache[e.dataset.pnu] === L) e.innerHTML = landHtml(L, e); }); }); }
+  }
   if (!el.dataset.htype || !L || L.none || !L.pnu) return;
   const k = `H:${L.pnu}:${el.dataset.htype}:${el.dataset.dong || ''}:${el.dataset.ho || ''}`;
   el.dataset.hkey = k;
@@ -721,6 +746,13 @@ function landHtml(L, el) {
     const c = el.closest('.card'); const f = c && c.querySelector('[data-farmauto]'); if (f) f.remove();
   }
   if (!L) return '토지정보 없음';
+  // 수용 가능 배지: 카드 배지 줄에 붙이거나 뗌
+  if (el && el.closest && !L.none) {
+    const c = el.closest('.card'), chips = c && c.querySelector('.chips');
+    const has = exproOf(L).length > 0, cur = chips && chips.querySelector('.c-expro');
+    if (chips && has && !cur) chips.insertAdjacentHTML('beforeend', '<span class="chip c-expro" title="도시계획시설에 걸렸거나 개발사업 구역 안: 토지보상(수용) 가능성">수용 가능</span>');
+    if (cur && !has) cur.remove();
+  }
   if (L.none) return '토지정보 없음' + (L.msg ? ' — 브이월드: ' + esc(L.msg) : ' (브이월드에 자료 없음)');
   // 도로접면 괄호 풀어쓰기: (가) 자동차 통행 가능 / (불) 자동차 통행 불가
   const roadTxt = (L.road || '').replace(/\(\s*가\s*\)/, '(차량 가능)').replace(/\(\s*불\s*\)/, '(차량 불가)');
@@ -750,6 +782,8 @@ function landHtml(L, el) {
     const lbl = hval ? '주택 공시가' : landOnlyRef ? '토지분 공시가(건물 제외)' : '토지 공시가';
     html += `<br><span class="seg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="seg" title="최저입찰가 ÷ 공시가">최저가 =&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
+  const ex = exproOf(L);
+  if (ex.length) html += `<div class="expro"><b>수용 가능</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}</div>`;
   return html;
 }
 const landQueue = []; let landBusy = 0;
@@ -861,6 +895,7 @@ function searchText(it) {
     it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
     q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
     L && L.zone, L && L.jimok && (JIMOK[L.jimok] || L.jimok), L && L.road, L && L.height,
+    L && exproOf(L).length ? '수용 가능 수용' : '', L && (L.uses || []).map(x => x.n).join(' '),
     (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
 }
 function filtered() {
