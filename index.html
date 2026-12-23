@@ -1227,7 +1227,7 @@ function mktHtml(it) {
   if (!m) return `<div class="l1"><b class="lk">낙찰</b><span class="na">비교 자료 없음</span></div>`;
   const r = it.ratio, cls = r == null ? '' : r <= m.ra * 1.15 ? 'mk-ok' : r <= m.ra * 2 ? 'mk-mid' : 'mk-hi';
   const src = `${shortArea(m.area)} ${m.lbl} ${m.per} ${m.c}건`;
-  return `<div class="l1" title="${esc(m.area)} ${esc(m.lbl)} 최근 ${m.per} 낙찰 ${m.c}건을 낙찰가÷감정가로 줄 세웠을 때 한가운데 값(보통 이 정도에 낙찰). 이 물건은 지금 최저가가 감정가의 몇 %인지"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''} <span class="ls">${esc(src)}</span></div>`;
+  return `<div class="l1" title="${esc(m.area)} ${esc(m.lbl)} 최근 ${m.per} ${m.c}건 낙찰가율(감정가 대비) 가운데값\n이 물건: 지금 최저가율"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''} <span class="ls">${esc(src)}</span></div>`;
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
 // 건축물대장 한 줄: 건물 물건은 용도·구조·층수·연도, 토지만 물건은 '이 땅에 건물 있음'
@@ -1264,7 +1264,7 @@ function tradeHtml(it) {
   const t = it.trade;
   if (!t || !t.med) return `<div class="l1"><b class="lk">실거래</b><span class="na">자료 없음</span></div>`;
   const src = `${shortArea(t.area)} ${t.lbl} ${t.yr || 1}년 ${t.n}건`;
-  const tip = '일반거래(땅 전체 매매)만 모은 시세, 이 물건은 지분 면적으로 나눈 평당 최저가\n' + (t.recent || []).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${won(r.amt * 1e4)} (${r.a}㎡${r.s ? '·지분' : ''})`).join('\n') + (t.smed ? `\n참고: 같은 지역 지분거래 ${t.sn}건 평당 ${won(t.smed)}` : '');
+  const tip = '일반거래 기준 (지분거래 제외)\n' + (t.recent || []).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${won(r.amt * 1e4)} (${r.a}㎡${r.s ? '·지분' : ''})`).join('\n') + (t.smed ? `\n참고: 같은 지역 지분거래 ${t.sn}건 평당 ${won(t.smed)}` : '');
   // 1~2건: 평균 대신 거래 내역
   if (t.n < 3) {
     const rs = (t.recent || []).slice(0, t.n);
