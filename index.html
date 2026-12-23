@@ -81,8 +81,8 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .satpanel .satpopup .leaflet-popup-content-wrapper{border-radius:12px}
 .satpanel .satpop{font-size:14px;line-height:1.6;color:#1d2b25}
 .satpanel .pj-t{font-size:16px;font-weight:700;color:#10241b;margin-bottom:2px}
-.satpanel .pj-m{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:2px;color:#3a4a43}
-.satpanel .pj-j{background:#e7f5ef;color:#1f6b4c;font-weight:700;border-radius:6px;padding:1px 8px}
+.satpanel .pj-m{color:#3a4a43}
+.satpanel .pj-j{display:inline-block;vertical-align:2px;margin-left:6px;background:#e7f5ef;color:#1f6b4c;font-weight:700;font-size:12.5px;border-radius:6px;padding:0 8px;line-height:1.7}
 .satpanel .pj-j.pj-w{background:#f3e8ff;color:#7e22ce}
 .satpanel .pj-a{color:#5b6b64;font-size:12.5px;margin-top:2px}
 .satpanel .pj-n{color:#7e22ce;font-size:12.5px;margin-top:3px}
@@ -540,8 +540,8 @@ async function openSat(pnu, title) {
           Lf.polygon(rg.map(r => r.map(c => [c[1], c[0]])), { color: '#ffffff', weight: 6, fill: false, interactive: false }),
           Lf.polygon(rg.map(r => r.map(c => [c[1], c[0]])), { color: '#a855f7', weight: 3, fillColor: '#a855f7', fillOpacity: .2, interactive: false })]).addTo(satMap);
         const area = rg ? areaOf(rg) : 0;
-        show(ll, `<div class="satpop"><div class="pj-t">${esc([dong, lot].filter(Boolean).join(' ') || '-')}</div>`
-          + `<div class="pj-m">${name ? `<span class="pj-j ${warn ? 'pj-w' : ''}">${esc(name)}</span>` : ''}${area ? `<span>면적 약 ${Math.round(area).toLocaleString()}㎡ (${py(area)}평)</span>` : ''}</div>`
+        show(ll, `<div class="satpop"><div class="pj-t">${esc([dong, lot].filter(Boolean).join(' ') || '-')} ${name ? `<span class="pj-j ${warn ? 'pj-w' : ''}">${esc(name)}</span>` : ''}</div>`
+          + (area ? `<div class="pj-m">면적 약 ${Math.round(area).toLocaleString()}㎡ (${py(area)}평)</div>` : '')
           + (pr.jiga ? `<div>공시지가 <b>${(+pr.jiga).toLocaleString()}원</b>/㎡ · 평당 <b>${pyWon(pr.jiga * 3.3058)}</b></div>` : '')
           + (upper ? `<div class="pj-a">${esc(upper)}</div>` : '')
           + (warn ? `<div class="pj-n">${name === '도로' ? '도로 — 국공유·사도 여부는 등기로 확인' : '공공용지 성격 — 점용허가 등 확인'}</div>` : '') + '</div>');
