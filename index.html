@@ -91,6 +91,9 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .lb .x{position:absolute;top:14px;right:18px;color:#fff;font-size:28px;line-height:1}
 .star{position:absolute;top:10px;right:10px;border:none;background:none;font-size:21px;line-height:1;cursor:pointer;color:#c5d3cc;padding:2px}
 .star.on{color:#f2c200}
+.tip{position:relative}
+.tip::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 6px);background:#1f3b30;color:#fff;font-size:12.5px;font-weight:500;line-height:1.4;white-space:nowrap;padding:5px 9px;border-radius:7px;box-shadow:0 3px 10px rgba(0,0,0,.18);opacity:0;pointer-events:none;transform:translateY(3px);transition:opacity .15s,transform .15s;z-index:20}
+@media (hover:hover){.tip:hover::after{opacity:1;transform:none}}
 .memo{margin:8px 0 2px;font-size:13.5px;line-height:1.45;background:#f6fbe9;border:1px dashed #b9d98a;color:#3f5a1f;border-radius:9px;padding:6px 10px;cursor:pointer;white-space:pre-wrap;word-break:break-all}
 .memo.empty{background:none;border-color:var(--line);color:var(--mute)}
 .star:hover{color:#e0b400}
@@ -245,10 +248,10 @@ footer b{color:var(--green-deep)}
     </div>
     <div class="uses" id="uses"></div>
     <div class="checks">
-      <label title="체크하면 다음 회차에 상한 아래로 내려오는 물건은 빼고, 지금 회차 최저가가 상한 이하인 것만 보여 줍니다"><input type="checkbox" id="onlyNow"> 지금 최저가 기준</label>
-      <label><input type="checkbox" id="onlyNew"> 신규(7일 이내)만</label>
-      <label><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
-      <label><input type="checkbox" id="hidePvct"> 수의계약 빼기</label>
+      <label class="tip" data-tip="지금 최저가가 상한 이하인 물건만"><input type="checkbox" id="onlyNow"> 지금 최저가 기준</label>
+      <label class="tip" data-tip="최근 7일 안에 새로 올라온 물건만"><input type="checkbox" id="onlyNew"> 신규(7일 이내)만</label>
+      <label class="tip" data-tip="여러 필지를 묶어 파는 물건 빼기"><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
+      <label class="tip" data-tip="입찰 없이 바로 계약하는 물건 빼기"><input type="checkbox" id="hidePvct"> 수의계약 빼기</label>
       <button class="btn" id="reset" style="margin-left:auto">조건 초기화</button>
     </div>
     <div id="msg"></div>
