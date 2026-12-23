@@ -797,7 +797,10 @@ async function fetchHousePrice(key, el, pnu) {
 // ───── 토지이용계획(브이월드 NED): 도시계획시설 저촉·사업구역 → 수용 가능성 ─────
 // 실제로 땅을 사들이는(보상하는) 도시계획시설만: 도로·공원·녹지·광장·주차장·학교·철도 등 (상하수도·전기선 같은 선형 시설은 땅을 잘 안 사들여서 뺌)
 const EXPRO_FAC = /(대로|중로|소로|광로|도로|공원|녹지|광장|주차장|학교|유원지|철도|공공청사|공공공지|유수지|저수지|시장|체육시설|문화시설|도서관|운동장)/;
-const EXPRO_ZONE = /(택지개발|공공주택지구|도시개발구역|산업단지|정비구역|재개발|재건축|역세권개발|도시재생|국민임대|보금자리|개발예정|신도시|공공지원민간임대)/;
+// 지금 진행 중이라 땅을 사들일 가능성이 큰 사업구역만 (택지개발지구·산업단지 등은 사업이 끝나도 계속 남아 있어서 뺌)
+const EXPRO_ZONE = /(정비구역|재개발|재건축|도시개발구역|공공주택지구|예정지구|예정지|역세권개발구역|도로구역)/;
+// 실제로 보상해 사들이는 큰 시설 (소로 = 폭 12m 미만 작은 도로는 계획만 있고 안 만드는 경우가 많아 배지에서 뺌)
+const FAC_MAJOR = /(광로|대로|중로|공원|녹지|광장|주차장|학교|철도|공공청사|유원지|체육시설|문화시설|도서관|운동장|공공공지|유수지|저수지|시장)/;
 async function fetchLandUses(key, pnu) {
   try {
     await new Promise(r => setTimeout(r, 200));
@@ -872,13 +875,25 @@ function upisNote(u) {
 }
 
 // 땅 전체가 시설·구역 안(포함)이면 '수용 가능', 일부만 걸리면(저촉) '일부 수용'
+// 배지 기준 (빈 문자열이면 배지 없음):
+//  · 진행형 사업구역(정비구역·도시개발구역·공공주택지구·예정지구·도로구역) 안 → 수용 가능
+//  · 큰 시설(대로·중로·공원·학교 등)이 '미집행'으로 확인 → 포함이면 수용 가능, 일부만 걸리면 일부 수용
+//  · 걸린 시설이 모두 이미 만들어짐(집행완료) → 시설 완료 (새 수용 대상 아님, 미보상 여부 확인)
+//  · 집행 여부를 모르거나 소로뿐이면 → 배지 없음 (토지정보 칸에 참고로만)
 const exproLbl = (ex, up) => {
-  // 걸린 시설이 모두 이미 만들어졌으면(집행완료) 새로 수용될 땅이 아님 → 도로·시설로 쓰는데 보상 안 된 땅인지 확인 대상
-  if (up && up.length && up.some(x => x.e) && up.filter(x => x.e).every(x => /집행완료|^집행$|개설/.test(x.e) && !/미/.test(x.e))) return '시설 완료';
-  return ex.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
+  if (!ex || !ex.length) return '';
+  if (ex.some(x => EXPRO_ZONE.test(x.n))) return '수용 가능';
+  const maj = ex.filter(x => FAC_MAJOR.test(x.n) && !/소로/.test(x.n));
+  const ups = (up || []).filter(x => x.e);
+  if (!ups.length) return '';
+  const open = ups.filter(x => /미집행|미개설/.test(x.e) && !/소로/.test(x.n || ''));
+  if (open.length && maj.length) return maj.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
+  if (ups.every(x => !/미/.test(x.e))) return '시설 완료';
+  return '';
 };
+const exproLblIt = it => exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it));
 const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음', '시설 완료': '걸린 시설이 이미 만들어짐(집행완료): 새 수용 대상은 아니고, 도로 등으로 쓰는데 보상 안 된 땅인지 확인' };
-const exproChip = (ex, up) => { const l = exproLbl(ex, up); return `<span class="chip c-expro${l === '시설 완료' ? ' c-done' : ''}" title="${EXPRO_TIP[l]}">${l}</span>`; };
+const exproChip = (ex, up) => { const l = exproLbl(ex, up); if (!l) return ''; return `<span class="chip c-expro${l === '시설 완료' ? ' c-done' : ''}" title="${EXPRO_TIP[l]}">${l}</span>`; };
 // 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
 function showLand(el, L) {
   el.innerHTML = landHtml(L, el); el.classList.remove('loading');
@@ -908,7 +923,7 @@ function landHtml(L, el) {
   // 수용 가능 배지: 카드 배지 줄에 붙이거나 뗌
   if (el && el.closest && !L.none) {
     const c = el.closest('.card'), chips = c && c.querySelector('.chips');
-    const has = exproOf(L).length > 0, cur = chips && chips.querySelector('.c-expro');
+    const has = !!exproLbl(exproOf(L), L.upis), cur = chips && chips.querySelector('.c-expro');
     if (cur && has) cur.outerHTML = exproChip(exproOf(L), L.upis);
     if (chips && has && !cur) chips.insertAdjacentHTML('beforeend', exproChip(exproOf(L), L.upis));
     if (cur && !has) cur.remove();
@@ -943,7 +958,7 @@ function landHtml(L, el) {
     html += `<br><span class="lseg" title="${tip}">${lbl}&nbsp;<b>${won(Math.round(val))}</b>${xs ? ' ·' : ''}</span>` + (xs ? ` <span class="lseg" title="최저입찰가 ÷ 공시가">최저가 =&nbsp;<b style="${col}">${xs}</b></span>` : '');
   }
   const ex = exproOf(L);
-  if (ex.length) html += `<div class="expro"><b>${exproLbl(ex, L.upis)}</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}${L.upis && L.upis.length ? `<div class="upis">${upisNote(L.upis)}</div>` : ''}</div>`;
+  if (ex.length) html += `<div class="expro"><b>${exproLbl(ex, L.upis) || (L.upis === undefined ? '도시계획 확인 중' : '도시계획(참고)')}</b> · ${ex.slice(0, 4).map(x => esc(x.n) + (x.c ? `(${esc(x.c)})` : '')).join(', ')}${ex.length > 4 ? ` 외 ${ex.length - 4}` : ''}${L.upis && L.upis.length ? `<div class="upis">${upisNote(L.upis)}</div>` : ''}</div>`;
   return html;
 }
 const landQueue = []; let landBusy = 0;
@@ -1070,7 +1085,7 @@ function searchText(it) {
     it.evict ? '명도 ' + it.evict : '', it.caution, it.qual, it.pay, it.dep,
     q.land && q.land.note, q.land && q.land.ratio, q.bld && q.bld.ratio,
     L && L.zone, L && L.jimok && (JIMOK[L.jimok] || L.jimok), L && L.road, L && L.height,
-    exproOf({ uses: usesOf(it) }).length ? '수용 ' + exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it)) : '',
+    exproLblIt(it) ? '수용 ' + exproLblIt(it) : '',
     (it.rgst || []).map(x => x[0]).join(' '), (it.lease || []).map(x => x.t).join(' '), it.usep, it.loc,
     it.bld && !it.bld.none ? [it.bld.use, it.bld.nm, saleKind(it) === 'land' ? '건물 있음' : ''].join(' ') : (it.bld && saleKind(it) !== 'land' ? '대장 없음' : ''), (usesOf(it) || []).map(x => x.n).join(' '),
     (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
@@ -1291,7 +1306,7 @@ function card(it) {
   if (it.farm) chips.push('<span class="chip c-farm" title="온비드 공고에 농지취득자격증명 필요로 적혀 있음">농취증</span>');
   else if (/^(전|답|과수원)$/.test(it.useS || '') && !(usesOf(it) || []).some(x => /(주거|상업|공업)지역$/.test(x.n))) chips.push('<span class="chip c-farm" data-farmauto="1" title="농지(전·답·과수원)라 농취증이 필요합니다. 주거·상업·공업지역이면 필요 없어요">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
-  if (exproOf({ uses: usesOf(it) }).length) chips.push(exproChip(exproOf({ uses: usesOf(it) }), upisOf(it)));
+  if (exproLblIt(it)) chips.push(exproChip(exproOf({ uses: usesOf(it) }), upisOf(it)));
   const rc = reachOf(it);
   if (rc) chips.push(`<span class="chip c-reach">${esc(nsqLabel(rc.nsq, rc.start, it))}부터 ${won(rc.cap)} 이하</span>`);
   const p = ppp(it);
@@ -1607,10 +1622,12 @@ async function prefetchUses() {
   const fresh = p => { const v = p && useStore[stdPnu(p)]; return v && Date.now() - v.t < USE_DAYS * 864e5; };
   const seen = new Set(state.view.map(i => i.id));
   const order = [...state.view, ...state.data.items.filter(i => !seen.has(i.id))];
-  const todo = order.filter(it => !it.uses && !fresh(it.pnu) && (it.pnu || addrOf(it)));
+  // 시설 후보인데 집행 여부를 아직 모르는 땅
+  const needUp = it => it.pnu && !upisOf(it) && exproOf({ uses: usesOf(it) }).some(x => !EXPRO_ZONE.test(x.n));
+  const todo = order.filter(it => (!it.uses && !fresh(it.pnu) && (it.pnu || addrOf(it))) || needUp(it));
   const total = todo.length; let done = 0, found = 0;
   const prog = $('#usesProg');
-  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => exproOf({ uses: usesOf(i) }).length).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
+  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용/.test(exproLblIt(i))).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
   if (!total) { show(true); return; }
   show(false);
   const queue = todo.slice();
@@ -1620,10 +1637,16 @@ async function prefetchUses() {
       try {
         if (!it.pnu) { const p = await pnuByAddr(addrOf(it)); if (p) it.pnu = p; }
         if (it.pnu && !fresh(it.pnu)) await fetchLandUses(key, stdPnu(it.pnu));
-        if (exproOf({ uses: usesOf(it) }).length) {
+        if (needUp(it)) {
+          // 필지 경계를 받아(이미 있으면 그대로) 걸린 시설의 집행 여부 확인
+          let L = landCache[it.pnu];
+          if (!L || L.none || !L.geom) { L = await fetchLand(it.pnu); if (L && !L.none) { landCache[it.pnu] = L; saveLand(); } }
+          if (L && !L.none && L.geom) { const u = await fetchUpis(key, L); L.upis = u; upisStore[stdPnu(it.pnu)] = { t: Date.now(), u }; saveUpis(); }
+        }
+        if (exproLblIt(it)) {
           found++;
           const st = document.querySelector(`.star[data-fav="${CSS.escape(it.id)}"]`), chips = st && st.closest('.card').querySelector('.chips');
-          if (chips && !chips.querySelector('.c-expro')) chips.insertAdjacentHTML('beforeend', exproChip(exproOf({ uses: usesOf(it) })));
+          if (chips && !chips.querySelector('.c-expro')) chips.insertAdjacentHTML('beforeend', exproChip(exproOf({ uses: usesOf(it) }), upisOf(it)));
         }
       } catch (e) {}
       done++; if (done % 10 === 0) show(false);
