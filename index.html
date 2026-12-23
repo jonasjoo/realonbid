@@ -83,7 +83,9 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .sathint{font-size:12.5px;font-weight:400;color:var(--mute);white-space:nowrap}
 @media (max-width:560px){.sathint{display:none}}
 .sattitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.satx{border:0;background:var(--green-soft);color:var(--green-deep);width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer}
+.satx,.satfs{border:0;background:var(--green-soft);color:var(--green-deep);width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer;flex:0 0 auto}
+.satbox.full{padding:0}
+.satbox.full .satpanel{width:100vw;height:100vh;height:100dvh;border-radius:0}
 #satmap{flex:1;background:#dfe7e2}
 .satmsg{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);background:rgba(255,255,255,.95);padding:10px 14px;border-radius:10px;font-size:13px;color:var(--sub);z-index:500;text-align:center;max-width:80%}
 .satpanel .leaflet-control-layers{font-size:12.5px;border-radius:8px}
@@ -512,9 +514,17 @@ async function openSat(pnu, title) {
   let box = document.querySelector('.satbox');
   if (!box) {
     box = document.createElement('div'); box.className = 'satbox';
-    box.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="sathint">주변 필지를 누르면 지번·지목·면적</span><button class="satx" aria-label="닫기">✕</button></div><div id="satmap"></div><div class="satmsg"></div></div>';
+    box.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="sathint">주변 필지를 누르면 지번·지목·면적</span><button class="satfs" aria-label="전체화면" title="전체화면">⛶</button><button class="satx" aria-label="닫기">✕</button></div><div id="satmap"></div><div class="satmsg"></div></div>';
     document.body.appendChild(box);
-    box.addEventListener('click', e => { if (e.target === box || e.target.closest('.satx')) box.classList.remove('open'); });
+    box.addEventListener('click', e => {
+      if (e.target.closest('.satfs')) {
+        const on = box.classList.toggle('full');
+        const fb = box.querySelector('.satfs'); fb.textContent = on ? '⤡' : '⛶'; fb.title = on ? '원래 크기' : '전체화면';
+        setTimeout(() => satMap && satMap.invalidateSize(), 60);
+        return;
+      }
+      if (e.target === box || e.target.closest('.satx')) box.classList.remove('open');
+    });
   }
   box.querySelector('.sattitle').textContent = title || '';
   const msg = box.querySelector('.satmsg'); msg.textContent = '위성사진 불러오는 중…'; msg.style.display = '';
