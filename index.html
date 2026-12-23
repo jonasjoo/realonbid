@@ -396,8 +396,10 @@ function areaLines(it) {
     return `<div>${label} 전체 <b>${sqmTxt(area)}</b></div>`;
   };
   // 건물만 파는 물건: 토지는 '-' 대신 매각 제외로 표시
-  const land = saleKind(it) === 'bld' ? `<div>토지 <b style="color:var(--red)">매각 제외</b></div>` : one('토지', 'land', it.landSqm);
-  const bld = (it.bldSqm || (it.sqms && it.sqms.bld)) ? one('건물', 'bld', it.bldSqm) : (it.share ? '' : '<div>건물 <b>-</b></div>');
+  // 매각 대상에 없는 쪽은 '-' 대신 '제외'로 통일 (건물만 → 토지 제외 / 토지만 → 건물 제외)
+  const kind = saleKind(it);
+  const land = kind === 'bld' ? `<div>토지 <b style="color:var(--red)">제외</b></div>` : one('토지', 'land', it.landSqm);
+  const bld = kind === 'land' ? `<div>건물 <b>제외</b></div>` : one('건물', 'bld', it.bldSqm);
   return land + bld;
 }
 // 토지이음: PNU(19자리)로 지번 검색값을 채워 바로 열기
