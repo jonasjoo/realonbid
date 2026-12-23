@@ -137,7 +137,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .c-new{background:var(--pink-soft);color:var(--pink)}
 .c-trust{background:#e6eaf7;color:#3f51a8}
 .c-farm{background:#eaf4e2;color:#4c7a2b}
-.c-expro{background:#ede7ff;color:#5b3cc4;font-weight:700}.c-expro.done{background:#eef1f4;color:#4b5563}
+.c-expro{background:#ede7ff;color:#5b3cc4;font-weight:700}.c-expro.c-done{background:#eef1f4;color:#4b5563}
 .usesprog{display:block;color:#5b3cc4;margin-bottom:2px}.usesprog:empty{display:none}
 .landinfo .expro{margin-top:4px;padding-top:4px;border-top:1px dashed #d9d2f3;color:#4a3a8a}
 .landinfo .expro b{color:#5b3cc4}
@@ -160,12 +160,21 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .reachline{font-size:13.5px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
 .reachline b{color:var(--blue)}
 .rounds tr.tgt td{color:var(--blue);font-weight:700}
-.name{font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all}
+.name{font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:3em}
+@media (max-width:600px){.name{-webkit-line-clamp:3;min-height:0}}
+.aline .a1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aline .area-sub{display:block;word-break:keep-all}
+@media (max-width:420px){.crow{grid-template-columns:28px minmax(0,1fr);gap:6px;padding:7px 8px}.card{padding:12px}}
+/* 배지: 카드 전체 폭 한 줄, 넘치면 옆으로 밀어 보기 (두 줄로 내려가 아래가 밀리지 않게) */
+.chips.crow1{align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-right:30px;margin-bottom:-2px}
+.chips.crow1::-webkit-scrollbar{display:none}
+.chips.crow1 .chip{flex:0 0 auto}
+.card:has(.memo-ic) .chips.crow1{padding-right:62px}
 .addr{font-size:13.5px;color:var(--sub);margin-top:5px}
 .prices{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;background:#f7fbf9;border-radius:10px;padding:9px 11px}
 .prices .k{font-size:12.5px;color:var(--mute)}
 .prices .v{font-weight:700;font-size:15px}
 .prices .v .nw{white-space:nowrap}
+@media (max-width:400px){.prices .v{font-size:13.5px}.prices{gap:6px;padding:9px 9px}}
 .meta,.prices{word-break:keep-all;overflow-wrap:anywhere}
 .grid>*{min-width:0}
 .foldbtn{display:none}
@@ -261,6 +270,7 @@ a.apsl{color:var(--blue);font-weight:600;text-decoration:none;font-size:13.5px}
 .mkt b{color:var(--ink)}
 .mkt .mk1{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt .tseg{white-space:nowrap}
+.mkt .mk4{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt .mk2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt+.mkt{margin-top:5px}
 .bldl{font-size:12.5px;color:var(--sub);margin-top:6px;padding:0 2px}
@@ -454,7 +464,7 @@ function areaLines(it) {
     const label = unit ? (kind === 'land' ? '대지권' : '전용') : label0;
     const d = it.sqms && it.sqms[kind];
     const area = shareArea(d, fallback);
-    if (!area) return `<div>${label} <b>-</b></div>`;
+    if (!area) return { h: `${label} <b>-</b>` };
     if (it.share) {
       // 지분율: 공고의 지분 분수를 먼저 쓰고, 없으면 면적÷전체 (100%를 넘는 값은 자료가 어긋난 것이라 안 씀)
       const f = d && d.ratio ? fracOf(d.ratio) : null;
@@ -462,21 +472,26 @@ function areaLines(it) {
       if (pct != null && pct > 100) pct = null;
       const pctTxt = pct ? (pct < 1 ? pct.toFixed(2) : pct.toFixed(1)) + '%' : '';
       const den = d && d.ratio ? +String(d.ratio).split('/')[1] : 0;
-      const ratio = d && d.ratio && d.ratio.length <= 15 && !(den > 10000)
-        ? ` · <span class="area-share">${esc(d.ratio)}${pctTxt ? ` (약 ${pctTxt})` : ''}</span>`
-        : (pctTxt ? ` · <span class="area-share">약 ${pctTxt}</span>` : '');
-      // 전체 면적이 지분 면적보다 작으면(여러 필지 중 한 필지 값 등) 헷갈려서 안 보여줌
-      const total = d && d.total && d.total >= area ? `<br><span class="area-sub">전체 ${sqmTxt(d.total)}</span>` : '';
-      return `<div style="grid-column:span 2">${label}${unit ? '' : ' 지분'} <b>${sqmTxt(area)}</b>${ratio}${total}</div>`;
+      const frac = d && d.ratio && d.ratio.length <= 15 && !(den > 10000) ? d.ratio : '';
+      const ratio = pctTxt ? ` · <span class="area-share">${pctTxt}</span>` : '';
+      // 둘째 줄: 전체 면적(지분 면적보다 작으면 자료가 어긋난 것이라 뺌) · 지분 분수
+      const subs = [d && d.total && d.total >= area ? `전체 ${sqmTxt(d.total)}` : '', frac ? `지분 ${esc(frac)}` : ''].filter(Boolean);
+      return { h: `${label}${unit ? '' : ' 지분'} <b>${sqmTxt(area)}</b>${ratio}`, sub: subs.join(' · ') };
     }
-    return `<div>${label}${unit ? '' : ' 전체'} <b>${sqmTxt(area)}</b></div>`;
+    return { h: `${label}${unit ? '' : ' 전체'} <b>${sqmTxt(area)}</b>` };
+  };
+  // 면적은 한 줄에 하나씩(전체 폭) — 칸이 좁아 두 줄로 밀리지 않게. 매각에서 빠진 쪽은 같은 줄 끝에 '○○ 제외'
+  // 매각에서 빠진 쪽(건물 제외 등)은 둘째 줄 끝에 — 첫 줄이 넘쳐 두 줄로 밀리지 않게
+  const line = (o, tail) => {
+    const sub = [o.sub, tail].filter(Boolean).join(' · ');
+    return `<div class="aline" style="grid-column:span 2"><div class="a1">${o.h}</div>${sub ? `<div class="area-sub">${sub}</div>` : ''}</div>`;
   };
   // 건물만 파는 물건: 토지는 '-' 대신 매각 제외로 표시
   // 매각 대상에 없는 쪽은 '-' 대신 '제외'로 통일 (건물만 → 토지 제외 / 토지만 → 건물 제외)
   const kind = saleKind(it);
-  const land = kind === 'bld' ? `<div>${unit ? '대지권' : '토지'} <b style="color:var(--red)">제외</b></div>` : one('토지', 'land', it.landSqm);
-  const bld = kind === 'land' ? `<div>건물 <b>제외</b></div>` : one('건물', 'bld', it.bldSqm);
-  return land + bld;
+  if (kind === 'land') return line(one('토지', 'land', it.landSqm), '건물 제외');
+  if (kind === 'bld') return line(one('건물', 'bld', it.bldSqm), `<b style="color:var(--red)">${unit ? '대지권' : '토지'} 제외</b>`);
+  return line(one('토지', 'land', it.landSqm)) + line(one('건물', 'bld', it.bldSqm));
 }
 // 토지이음: PNU(19자리)로 지번 검색값을 채워 바로 열기
 function eumLink(pnu) {
@@ -850,7 +865,7 @@ function upisNote(u) {
   const yr = new Date().getFullYear();
   return u.map(x => {
     const y = x.d ? +x.d.slice(0, 4) : 0, age = y ? yr - y : null;
-    const st = /미집행|미개설/.test(x.e) ? `<b class="ue-n">${esc(x.e)}</b>` : x.e ? `<b class="ue-y">${esc(x.e)}</b> <span class="area-sub">이미 시설로 쓰는 땅 · 보상 여부 확인</span>` : '';
+    const st = /미집행|미개설/.test(x.e) ? `<b class="ue-n">${esc(x.e)}</b>` : x.e ? `<b class="ue-y">${esc(x.e)}</b> <span class="area-sub">· 보상 여부 확인</span>` : '';
     const warn = /미집행|미개설/.test(x.e) && age != null && age >= 15 ? ` <span class="ue-w">${age}년째 · 실효(20년) 여부 확인</span>` : '';
     return `${esc(x.n || '시설')}${st ? ' ' + st : ''}${x.d ? ` <span class="area-sub">결정 ${esc(x.d)}</span>` : ''}${warn}`;
   }).join('<br>');
@@ -863,7 +878,7 @@ const exproLbl = (ex, up) => {
   return ex.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
 };
 const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음', '시설 완료': '걸린 시설이 이미 만들어짐(집행완료): 새 수용 대상은 아니고, 도로 등으로 쓰는데 보상 안 된 땅인지 확인' };
-const exproChip = (ex, up) => { const l = exproLbl(ex, up); return `<span class="chip c-expro${l === '시설 완료' ? ' done' : ''}" title="${EXPRO_TIP[l]}">${l}</span>`; };
+const exproChip = (ex, up) => { const l = exproLbl(ex, up); return `<span class="chip c-expro${l === '시설 완료' ? ' c-done' : ''}" title="${EXPRO_TIP[l]}">${l}</span>`; };
 // 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
 function showLand(el, L) {
   el.innerHTML = landHtml(L, el); el.classList.remove('loading');
@@ -1115,10 +1130,12 @@ function filtered() {
 
 // 지난 회차 결과(물건상세 입찰정보): 유찰·취소 등
 // 지역 낙찰 시세 두 줄: ① 어디·몇 건  ② 보통 몇 %에 낙찰 · 이 물건 지금 몇 %
+const SIDO_SHORT = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원특별자치도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전라남도': '전남', '전남광주통합특별시': '전남광주', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
+const shortArea = a => SIDO_SHORT[a] || a;
 function mktHtml(it) {
   const m = marketOf(it); if (!m) return '';
   const r = it.ratio, cls = r == null ? '' : r <= m.ra * 1.15 ? 'mk-ok' : r <= m.ra * 2 ? 'mk-mid' : 'mk-hi';
-  return `<div class="mkt"><div class="mk1">${esc(m.area)} ${m.kind === 'sh' ? '지분' : '토지'} 최근 ${m.per} 낙찰 ${m.c}건</div>`
+  return `<div class="mkt"><div class="mk1">${esc(shortArea(m.area))} ${m.kind === 'sh' ? '지분' : '토지'} 최근 ${m.per} 낙찰 ${m.c}건</div>`
     + `<div class="mk2">보통 감정가 <b>${pct(m.ra)}</b>에 낙찰${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''}</div></div>`;
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
@@ -1154,7 +1171,7 @@ function bldHtml(it) {
 }
 function tradeHtml(it) {
   const t = it.trade; if (!t || !t.med) return '';
-  const head = `<div class="mk1">${esc(t.area)} ${esc(t.lbl)} 실거래 최근 ${t.yr || 1}년 ${t.n}건</div>`;
+  const head = `<div class="mk1">${esc(shortArea(t.area))} ${esc(t.lbl)} 실거래 최근 ${t.yr || 1}년 ${t.n}건</div>`;
   // 1~2건: 평균 비교 대신 거래 내역을 한 줄씩
   if (t.n < 3) {
     // 1~2건: 평균 비교 대신 거래 내역을 한 줄로. 같은 동·같은 달·'평당'은 한 번만 써서 짧게
@@ -1165,7 +1182,7 @@ function tradeHtml(it) {
       const pp = won(r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0)) || '-';
       return `<span class="tseg">${loc ? esc(loc) + ' ' : ''}${r.a}㎡${r.s ? ' 지분' : ''} ${i === 0 ? '평당 ' : ''}<b>${pp}</b>${sameYm ? '' : ` (${esc(r.ym)})`}</span>`;
     });
-    return `<div class="mkt">${head}<div class="mk4">${segs.join('<span class="tsep"> · </span>')}${sameYm ? ` <span class="tseg">(${esc(rs[0].ym)})</span>` : ''}</div></div>`;
+    return `<div class="mkt">${head}<div class="mk4" title="${esc(rs.map(r => [r.u, r.jb, r.a + '㎡', r.ym].filter(Boolean).join(' ')).join(' / '))}">${segs.join('<span class="tsep"> · </span>')}${sameYm ? ` <span class="tseg">(${esc(rs[0].ym)})</span>` : ''}</div></div>`;
   }
   const x = t.mine && !t.ref && !it.batch && t.mine <= 7e8 ? t.mine / t.med : null;
   const cls = x == null ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
@@ -1243,6 +1260,8 @@ function openMemo(anchor) {
   });
   fit(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
 }
+// 날짜·시간: 연도 앞 두 자리를 빼서 한 줄에 들어가게
+const shortDt = v => v ? v.slice(2, 16) : '미정';  // '2026-12-24 09:00' → '26-12-24 09:00'
 // 카드 가운데 '항목 줄': 시세 → 토지 → 건물 → 권리, 이름표가 왼쪽에 고정돼 카드마다 같은 자리에 같은 정보
 const crow = (l, c, cls = '') => `<div class="crow ${cls}"><span class="rl">${l}</span><div class="rc">${c}</div></div>`;
 function rowsHtml(it) {
@@ -1281,11 +1300,11 @@ function card(it) {
   return `<article class="card ${fav ? 'fav' : ''}">
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
     ${fav && !memos[it.id] ? `<button class="memo-ic" data-memo="${esc(it.id)}" title="메모 쓰기">✎</button>` : ''}
+    <div class="chips crow1">${chips.join('')}</div>
     <div class="head ${it.thumb ? '' : 'nothumb'}">
       ${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.parentElement.classList.add('nothumb');this.remove()">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
-        <div class="chips" style="margin-bottom:9px">${chips.join('')}</div>
-        <div class="name">${esc(it.name)}</div>
+        <div class="name" title="${esc(it.name)}">${esc(it.name)}</div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
@@ -1304,7 +1323,7 @@ function card(it) {
     </div>
     ${rowsHtml(it)}
     <div class="meta tail">
-      <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${esc((it.start||'미정').slice(0,10))} ~ ${esc((it.end||'미정').slice(0,10))}` : `입찰 <b>${esc(it.start || '미정')} ~ ${esc(it.end || '미정')}</b>`}</div>
+      <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${esc((it.start||'미정').slice(0,10))} ~ ${esc((it.end||'미정').slice(0,10))}` : `입찰 <b>${esc(shortDt(it.start))} ~ ${esc(shortDt(it.end))}</b>`}</div>
       <div style="grid-column:span 2">${esc(it.prpt)} · ${esc(it.org)}</div>
       ${it.apsl ? `<div style="grid-column:span 2"><a class="apsl" href="${esc(it.apsl.url)}" target="_blank" rel="noopener">감정평가서 보기 ↗</a> <span class="area-sub">${esc((it.apsl.d || '').slice(2))}${it.apsl.org ? ' · ' + esc(it.apsl.org.replace(/감정평가(사)?(사무소|법인)?|주식회사|㈜|\(주\)/g, '').trim()) : ''}</span></div>` : ''}
       <div class="mng" style="grid-column:span 2">물건관리번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span></div>
