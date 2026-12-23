@@ -1264,7 +1264,7 @@ function tradeHtml(it) {
   const t = it.trade;
   if (!t || !t.med) return `<div class="l1"><b class="lk">실거래</b><span class="na">자료 없음</span></div>`;
   const src = `${shortArea(t.area)} ${t.lbl} ${t.yr || 1}년 ${t.n}건`;
-  const tip = (t.recent || []).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${won(r.amt * 1e4)} (${r.a}㎡${r.s ? '·지분' : ''})`).join('\n');
+  const tip = '일반거래(땅 전체 매매)만 모은 시세, 이 물건은 지분 면적으로 나눈 평당 최저가\n' + (t.recent || []).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${won(r.amt * 1e4)} (${r.a}㎡${r.s ? '·지분' : ''})`).join('\n') + (t.smed ? `\n참고: 같은 지역 지분거래 ${t.sn}건 평당 ${won(t.smed)}` : '');
   // 1~2건: 평균 대신 거래 내역
   if (t.n < 3) {
     const rs = (t.recent || []).slice(0, t.n);

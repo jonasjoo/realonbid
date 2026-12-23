@@ -287,12 +287,14 @@ def summarize(it, codes, now):
             if em:
                 levels.append((emd, em))
         levels.append((it.get("sgg") or "", rs))
-        area_name, pick = next(((n, x) for n, x in levels if len(x) >= 3), levels[-1])
-        if it.get("share") and kind == "land":
-            sh = [r for r in pick if r.get("share")]
-            if len(sh) >= 3:
-                pick, label = sh, label + " 지분"
-        return area_name, pick, label
+        area_name, pick = next(((n, x) for n, x in levels if sum(1 for r in x if not r.get("share")) >= 3), levels[-1])
+        # 시세 기준은 땅 전체를 산 거래(일반거래)만: 지분거래는 할인된 값이라 섞으면 시세가 낮게 나옴
+        # 지분거래는 따로 모아 참고로만 (지분 물건의 할인 정도는 '낙찰' 줄의 낙찰가율로 봄)
+        full = [r for r in pick if not r.get("share")]
+        shares = [r for r in pick if r.get("share")]
+        if not full:
+            return None
+        return area_name, full, label, shares
 
     # 1년 안에 3건이 안 되면 2년까지 넓혀서
     yr = 1
@@ -303,7 +305,8 @@ def summarize(it, codes, now):
             got, yr = g2, 2
     if not got:
         return None
-    area_name, pick, label = got
+    area_name, pick, label, shares = got
+    sper = sorted(r["amt"] * 1e4 / (r["area"] / PY) for r in shares if r["area"])
     per = sorted(r["amt"] * 1e4 / (r["area"] / PY) for r in pick if r["area"])
     if not per:
         return None
@@ -316,6 +319,8 @@ def summarize(it, codes, now):
         "mine": round(mine) if mine else None,
         # 건물만 파는 물건: 거래가에는 땅값이 들어 있어 비교는 참고만
         "ref": (it.get("landSqm") or 0) == 0 and (it.get("bldSqm") or 0) > 0,
+        # 같은 지역 지분거래 (참고): 건수·평당 가운데값
+        "sn": len(sper), "smed": round(statistics.median(sper)) if sper else None,
         # 거래 내역: 동 이름·지번(앞자리만 공개)·평당가 — 거래가 적을 때(1~2건) 카드에 그대로 보여줌
         "recent": [{"ym": f"{r['y'] % 100:02d}.{r['m']:02d}", "amt": int(r["amt"]), "a": round(r["area"], 1), "s": bool(r.get("share")),
                     "u": last(r.get("umd")), "jb": r.get("jb") or "", "pp": round(r["amt"] * 1e4 / (r["area"] / PY)) if r["area"] else None}
