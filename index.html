@@ -395,7 +395,8 @@ function areaLines(it) {
     }
     return `<div>${label} 전체 <b>${sqmTxt(area)}</b></div>`;
   };
-  const land = one('토지', 'land', it.landSqm);
+  // 건물만 파는 물건: 토지는 '-' 대신 매각 제외로 표시
+  const land = saleKind(it) === 'bld' ? `<div>토지 <b style="color:var(--red)">매각 제외</b></div>` : one('토지', 'land', it.landSqm);
   const bld = (it.bldSqm || (it.sqms && it.sqms.bld)) ? one('건물', 'bld', it.bldSqm) : (it.share ? '' : '<div>건물 <b>-</b></div>');
   return land + bld;
 }
