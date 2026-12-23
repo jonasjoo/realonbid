@@ -84,7 +84,7 @@ def parse(kind, xml_text):
             continue
         r = {"y": int(_txt(it, "dealYear") or 0), "m": int(_txt(it, "dealMonth") or 0), "d": int(_txt(it, "dealDay") or 0),
              "amt": amt, "umd": _txt(it, "umdNm"), "direct": _txt(it, "dealingGbn") == "직거래",
-             "share": _txt(it, "shareDealingType") == "지분"}
+             "share": _txt(it, "shareDealingType") == "지분", "jb": _txt(it, "jibun")}
         if kind == "land":
             r.update(area=_num(_txt(it, "dealArea")), jimok=_txt(it, "jimok"), use=_txt(it, "landUse"))
         elif kind in ("apt", "rh", "offi"):
@@ -304,7 +304,10 @@ def summarize(it, codes, now):
         "mine": round(mine) if mine else None,
         # 건물만 파는 물건: 거래가에는 땅값이 들어 있어 비교는 참고만
         "ref": (it.get("landSqm") or 0) == 0 and (it.get("bldSqm") or 0) > 0,
-        "recent": [{"ym": f"{r['y'] % 100:02d}.{r['m']:02d}", "amt": int(r["amt"]), "a": round(r["area"], 1), "s": bool(r.get("share"))} for r in recent],
+        # 거래 내역: 동 이름·지번(앞자리만 공개)·평당가 — 거래가 적을 때(1~2건) 카드에 그대로 보여줌
+        "recent": [{"ym": f"{r['y'] % 100:02d}.{r['m']:02d}", "amt": int(r["amt"]), "a": round(r["area"], 1), "s": bool(r.get("share")),
+                    "u": last(r.get("umd")), "jb": r.get("jb") or "", "pp": round(r["amt"] * 1e4 / (r["area"] / PY)) if r["area"] else None}
+                   for r in recent],
     }
 
 
