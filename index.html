@@ -17,7 +17,7 @@
   --red:#d62f3c;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.5}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 a{color:var(--blue);text-decoration:none}
 header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:1px solid var(--line)}
 .wrap{max-width:1180px;margin:0 auto;padding:0 18px}
@@ -112,7 +112,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 @media (hover:none){.tip::after{display:none}}
 .hint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eef6ff;border:1px solid #cfe0f7;color:#1f3b5c;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:13.5px}
 .memo{display:flex;gap:7px;margin:9px 0 2px;font-size:13.5px;line-height:1.5;background:#e9f8f3;border-left:4px solid #3fbf9b;color:#1f3b33;border-radius:8px;padding:7px 10px;cursor:pointer}
-.memo .mi{color:#2a9d7f;flex:0 0 auto}.memo .mt{white-space:pre-wrap;word-break:break-all}
+.memo .mi{color:#2a9d7f;flex:0 0 auto}.memo .mt{white-space:pre-wrap}
 .memo-add{margin:9px 0 2px;border:1px dashed #9fd8c6;background:#f6fcfa;color:#23866b;font:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:6px 12px;cursor:pointer}
 .memoedit{margin:9px 0 2px;background:#f2fbf8;border:1.5px solid #3fbf9b;border-radius:10px;padding:8px}
 .memoedit textarea{width:100%;box-sizing:border-box;border:1px solid #cfe9e0;border-radius:8px;padding:8px 10px;font:inherit;font-size:14.5px;line-height:1.5;resize:none;background:#fff;color:var(--ink);outline:none}
@@ -435,7 +435,7 @@ const won = n => {
   return n.toLocaleString() + '원';
 };
 const pyeong = sqm => sqm ? (sqm * 0.3025) : null;
-const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDigits:2})}㎡ (${pyeong(sqm).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}평)` : '-';
+const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDigits:2})}㎡\u00a0(${pyeong(sqm).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}평)` : '-';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const parseD = s => s ? new Date(s.replace(' ', 'T') + ':00+09:00') : null;
 const daysLeft = s => { const d = parseD(s); return d ? (d - Date.now()) / 864e5 : null; };
@@ -456,7 +456,7 @@ const nsqLabel = (nsq, start, it) => nsq == null || nsq === '' ? '-' : (it && it
 // 큰 금액은 '636억 7,041만'에서 억과 만 사이에서만 줄바꿈 (숫자와 '만'이 떨어지지 않게)
 const wonNw = v => String(won(v)).split(' ').map(t => `<span class="nw">${t}</span>`).join(' ');
 const py = sqm => (sqm * 0.3025).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const sqmTxt = v => `${Number(v).toLocaleString(undefined,{maximumFractionDigits:2})}㎡ (${py(v)}평)`;
+const sqmTxt = v => `${Number(v).toLocaleString(undefined,{maximumFractionDigits:2})}㎡\u00a0(${py(v)}평)`;
 // 면적: 지분이면 지분면적·지분비율·전체면적, 아니면 전체면적
 // 집합건물(호실): 토지는 '대지권', 건물은 '전용'으로 표시
 const isUnit = it => /\d+\s*호(?!선)/.test(it.name || '') || /^(아파트|다세대주택|연립주택|도시형생활주택|오피스텔)$/.test(useOf(it));
@@ -1348,7 +1348,7 @@ function openMemo(anchor) {
   fit(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 // 날짜·시간: 연도 앞 두 자리를 빼서 한 줄에 들어가게
-const shortDt = v => v ? v.slice(2, 16) : '미정';  // '2026-12-24 09:00' → '26-12-24 09:00'
+const shortDt = v => v ? v.slice(2, 16).replace(' ', '\u00a0') : '미정';  // '2026-12-24 09:00' → '26-12-24 09:00'
 // 카드 가운데 '항목 줄': 시세 → 토지 → 건물 → 권리, 이름표가 왼쪽에 고정돼 카드마다 같은 자리에 같은 정보
 const crow = (l, c, cls = '') => `<div class="crow ${cls}"><span class="rl">${l}</span><div class="rc">${c}</div></div>`;
 function rowsHtml(it) {
