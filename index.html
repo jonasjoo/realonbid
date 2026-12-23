@@ -929,6 +929,8 @@ function filtered() {
   const dl = +$('#deadline').value || null;
   const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const onlyNew = $('#onlyNew').checked, hideBatch = $('#hideBatch').checked;
+  // 관심물건 탭: 검색 조건과 상관없이 담은 물건 전부
+  if (state.tab === 'fav') return tabItems().sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999'));
   let out = tabItems().filter(it => {
     if (sd && it.sido !== sd) return false;
     if (sg && it.sgg !== sg) return false;
@@ -1370,7 +1372,7 @@ async function prefetchUses() {
 function render() {
   if (!state.data) return;
   const isR = state.tab === 'result';
-  document.querySelector('main > .panel').style.display = isR ? 'none' : '';
+  document.querySelector('main > .panel').style.display = (isR || state.tab === 'fav') ? 'none' : '';
   document.querySelector('main > .bar').style.display = isR ? 'none' : '';
   $('#list').style.display = isR ? 'none' : '';
   $('#results').style.display = isR ? '' : 'none';
