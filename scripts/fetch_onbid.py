@@ -9,7 +9,7 @@
   ONBID_API_KEY     공공데이터포털 인증키 (GitHub Secrets 에 넣기)
 선택 환경변수
   PRICE_MAX     최저입찰가 상한 (원, 기본 0 = 제한 없음). 가격은 보통 페이지에서 거름
-  DAYS_AHEAD    오늘부터 며칠 안의 입찰 회차까지 볼지 (기본 45)
+  DAYS_AHEAD    오늘부터 며칠 안의 입찰 회차까지 볼지 (기본 90)
 
 이 기간 안의 어느 회차든 최저가가 PRICE_MAX 이하로 내려오면 모읍니다.
 (지금은 1억이 넘어도, 2주 뒤 회차에 1억 이하가 되면 미리 잡힘)
@@ -718,7 +718,7 @@ def main():
         sys.exit("ONBID_API_KEY 환경변수가 없습니다. GitHub Secrets 에 인증키를 넣어 주세요.")
     key = urllib.parse.unquote(key)  # Encoding 키를 넣어도 동작하도록
     price_max = int(os.environ.get("PRICE_MAX") or 0)
-    days_ahead = int(os.environ.get("DAYS_AHEAD") or 45)
+    days_ahead = int(os.environ.get("DAYS_AHEAD") or 90)
     now = datetime.now(KST)
 
     raw, calls = [], 0

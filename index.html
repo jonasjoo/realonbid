@@ -339,7 +339,7 @@ footer b{color:var(--green-deep)}
       <div class="f"><label>최저가 상한(만원)</label><input id="maxPrice" type="number" min="0" step="100" placeholder="예: 3000"></div>
       <div class="f"><label>최저가율(% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
       <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">상관없음</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="4">4회 이상</option><option value="5">5회 이상</option></select></div>
-      <div class="f"><label>입찰 마감</label><select id="deadline"><option value="">전체</option><option value="3">3일 이내</option><option value="7">7일 이내</option><option value="14">14일 이내</option><option value="21">21일 이내</option><option value="30">30일 이내</option><option value="45">45일 이내</option></select></div>
+      <div class="f"><label>입찰 시작</label><select id="deadline" title="이번 주 7일 이내(진행 중 포함) · 다음 주 8~14일 · 3~4주 뒤 15~31일 · 1~2달 뒤 32~62일"><option value="">전체</option><option value="w1">이번 주</option><option value="w2">다음 주</option><option value="w34">3~4주 뒤</option><option value="m12">1~2달 뒤</option><option value="m2p">2달 이후</option><option value="u14">2주 이내</option><option value="u31">1달 이내</option></select></div>
       <div class="f"><label>정렬</label><select id="sort">
         <option value="end">입찰 마감 빠른순</option>
         <option value="start">입찰 시작 빠른순</option>
@@ -441,6 +441,9 @@ const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDig
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const parseD = s => s ? new Date(s.replace(' ', 'T') + ':00+09:00') : null;
 const daysLeft = s => { const d = parseD(s); return d ? (d - Date.now()) / 864e5 : null; };
+// 입찰 시작 구간: 진행 중인 회차는 '이번 주', 마감됐거나 날짜가 없으면 구간 없음
+const START_BK = { w1: [-1e9, 7], w2: [7, 14], w34: [14, 31], m12: [31, 62], m2p: [62, 1e9], u14: [-1e9, 14], u31: [-1e9, 31] };
+const startIn = (it, k) => { const r = START_BK[k]; if (!r) return true; const e = daysLeft(it.end); if (e == null || e < 0) return false; const d = daysLeft(it.start); if (d == null) return false; return d > r[0] && d <= r[1]; };
 const ratioColor = r => r == null ? 'var(--mute)' : r <= 50 ? 'var(--red)' : r <= 70 ? 'var(--violet)' : r <= 90 ? 'var(--blue)' : 'var(--green-deep)';
 const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.firstSeen + 'T00:00:00+09:00'); return (Date.now() - d) / 864e5 <= 7; };
 const nowS = () => { const d = new Date(Date.now() + 9*3600e3); return d.toISOString().slice(0,16).replace('T',' '); };
@@ -1227,13 +1230,13 @@ function searchText(it) {
     it.bld && !it.bld.none ? [it.bld.use, it.bld.nm, saleKind(it) === 'land' ? '건물 있음' : ''].join(' ') : (it.bld && saleKind(it) !== 'land' ? '대장 없음' : ''), (usesOf(it) || []).map(x => x.n).join(' '),
     (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
 }
-function filtered() {
+function filtered(noStart) {
   const sd = $('#sido').value, sg = $('#sgg').value;
   const maxP = parseFloat($('#maxPrice').value) * 1e4 || null;
   { const lb = $('#onlyNow').closest('label'); const show = !!(state.data.priceMax || maxP); lb.style.display = show ? '' : 'none'; if (!show) $('#onlyNow').checked = false; }
   const maxR = parseFloat($('#maxRatio').value) || null;
   const minF = +$('#minFails').value || 0;
-  const dl = +$('#deadline').value || null;
+  const dl = noStart ? '' : $('#deadline').value;
   const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const onlyNew = $('#onlyNew').checked, hideBatch = $('#hideBatch').checked;
   // 관심물건 탭: 검색 조건과 상관없이 담은 물건 전부
@@ -1246,7 +1249,7 @@ function filtered() {
     if ($('#onlyNow').checked && reachOf(it)) return false;
     if (maxR && !(it.ratio != null && it.ratio <= maxR)) return false;
     if (minF && it.fails < minF) return false;
-    if (dl) { const d = daysLeft(it.end); if (d == null || d < 0 || d > dl) return false; }
+    if (dl && !startIn(it, dl)) return false;
     if (onlyNew && !isNew(it)) return false;
     if ($('#hidePvct').checked && it.pvct) return false;
     if (hideBatch && it.batch) return false;
@@ -1913,6 +1916,16 @@ document.addEventListener('click', e => {
   hookLand();
 });
 
+// 입찰 시작 구간마다 물건 수 (다른 조건은 그대로 적용)
+function updateStartCounts() {
+  if (state.tab === 'fav') return;
+  const base = filtered(true);
+  $('#deadline').querySelectorAll('option').forEach(o => {
+    if (!o.dataset.l) o.dataset.l = o.textContent;
+    const n = o.value ? base.filter(it => startIn(it, o.value)).length : base.length;
+    o.textContent = `${o.dataset.l} · ${n}`;
+  });
+}
 function render() {
   if (!state.data) return;
   const isR = state.tab === 'result';
@@ -1930,6 +1943,7 @@ function render() {
   updateFold();
   const list = filtered();
   state.view = list;
+  updateStartCounts();
   const withRatio = list.filter(i => i.ratio != null);
   const avgR = withRatio.length ? (withRatio.reduce((s,i)=>s+i.ratio,0) / withRatio.length).toFixed(1) : '-';
   const soon = list.filter(i => { const d = daysLeft(i.end); return d != null && d >= 0 && d <= 7; }).length;
