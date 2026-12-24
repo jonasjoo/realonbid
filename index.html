@@ -71,7 +71,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:9px;transition:box-shadow .15s}
 .card.fav{border-color:#9ccfb6;box-shadow:0 0 0 1px #9ccfb6 inset}
 .head{display:grid;grid-template-columns:112px 1fr;gap:12px;align-items:start;padding-right:28px}
-.head.nothumb{grid-template-columns:1fr;min-height:0!important}
+.nopic{width:112px;height:74px;border-radius:10px;background:#eef6f1;border:1px dashed #cfe3d7;display:flex;align-items:center;justify-content:center;color:#9bb8a6;font-size:11.5px}@media (max-width:600px){.nopic{width:84px;height:64px}}
 .thumb{width:112px;height:74px;border-radius:10px;object-fit:cover;background:#eef4f1;display:block;cursor:zoom-in}
 @media (max-width:600px){ .head{grid-template-columns:84px 1fr;gap:10px;min-height:64px} .thumb{width:84px;height:64px} }
 .lb{position:fixed;inset:0;background:rgba(20,30,26,.82);display:none;align-items:center;justify-content:center;z-index:20;cursor:zoom-out;padding:20px}
@@ -160,7 +160,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .reachline{font-size:13.5px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
 .reachline b{color:var(--blue)}
 .rounds tr.tgt td{color:var(--blue);font-weight:700}
-.name .nw{white-space:nowrap}.name{font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.name .nw{white-space:nowrap}.name{text-wrap:pretty;font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .head{min-height:74px}
 @media (max-width:600px){.name{font-size:14.5px}}
 @media (min-width:601px){.areas{min-height:2.9em}}.aline .a1.a2{white-space:normal}
@@ -1211,7 +1211,7 @@ function filtered() {
 const SIDO_SHORT = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원특별자치도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전라북도': '전북', '강원도': '강원', '제주도': '제주', '전라남도': '전남', '전남광주통합특별시': '전남광주', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
 const shortArea = a => SIDO_SHORT[a] || a;
 // 주소를 줄바꿈할 때 단어·지번('385-31', '산21-5', '외 45필지', '1205호')이 중간에 끊기지 않게 묶음
-const nameHtml = n => esc(n).replace(/(외\s*\d+\s*(?:필지|건)|산?\d+(?:-\d+)?(?:번지)?(?:,\s*\d+(?:-\d+)?)*(?:호|동|층)?)/g, '<span class="nw">$1</span>');
+const nameHtml = n => esc(String(n).replace(/\s+,/g, ',')).replace(/(외\s*\d+\s*(?:필지|건)|산?\d+(?:-\d+)?(?:번지)?(?:호|동|층)?,?)/g, '<span class="nw">$1</span>');
 // 물건명 앞의 시·도 이름을 줄여 주소가 두 줄 안에 들어가게 ('전북특별자치도 군산시 …' → '전북 군산시 …')
 const shortName = (n, use) => {
   n = n || '';
@@ -1409,8 +1409,8 @@ function card(it) {
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
     ${fav && !memos[it.id] ? `<button class="memo-ic" data-memo="${esc(it.id)}" title="메모 쓰기">✎</button>` : ''}
     <div class="chips crow1">${chips.join('')}</div>
-    <div class="head ${it.thumb ? '' : 'nothumb'}">
-      ${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="const h=this.parentElement;h.classList.add('nothumb');h.querySelectorAll('.pcnt').forEach(e=>e.remove());this.remove()">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
+    <div class="head">
+      ${!it.thumb ? '<div class="nopic">사진 없음</div>' : ''}${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="const h=this.parentElement;h.querySelectorAll('.pcnt').forEach(e=>e.remove());this.outerHTML='<div class=&quot;nopic&quot;>사진 없음</div>'">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
         <div class="name" title="${esc(it.name)}">${nameHtml(shortName(it.name, it.useS))}</div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
