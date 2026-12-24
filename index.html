@@ -1418,7 +1418,7 @@ function card(it) {
     ${fav && !memos[it.id] ? `<button class="memo-ic" data-memo="${esc(it.id)}" title="메모 쓰기">✎</button>` : ''}
     <div class="chips crow1">${chips.join('')}</div>
     <div class="head">
-      ${!it.thumb ? '<div class="nopic">사진 없음</div>' : ''}${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="const h=this.parentElement;h.querySelectorAll('.pcnt').forEach(e=>e.remove());this.outerHTML='<div class=&quot;nopic&quot;>사진 없음</div>'">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
+      ${!it.thumb ? '<div class="nopic">사진 없음</div>' : ''}${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="사진 크게 보기" title="사진 크게 보기" onerror="const h=this.parentElement;h.querySelectorAll('.pcnt').forEach(e=>e.remove());this.outerHTML='<div class=&quot;nopic&quot;>사진 없음</div>'">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
         <div class="name" title="${esc(it.name)}">${nameHtml(shortName(it.name, it.useS))}</div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
