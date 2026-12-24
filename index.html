@@ -652,7 +652,7 @@ async function openSat(pnu, title) {
     box.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="sathint">주변 필지를 누르면 지번·지목·면적</span><button class="satfs" aria-label="전체화면" title="전체화면">⛶</button><button class="satx" aria-label="닫기">✕</button></div><div id="satmap"></div><div class="satmsg"></div></div>';
     document.body.appendChild(box);
     box.addEventListener('click', e => {
-      if (e.target.closest('.satfs')) {
+      if (e.target.closest('.satfs:not(.vfs)')) {
         const on = box.classList.toggle('full');
         const fb = box.querySelector('.satfs'); fb.textContent = on ? '⤡' : '⛶'; fb.title = on ? '원래 크기' : '전체화면';
         setTimeout(() => satMap && satMap.invalidateSize(), 60);
@@ -665,7 +665,7 @@ async function openSat(pnu, title) {
   box.querySelector('.sattitle').textContent = title || '';
   const msg = box.querySelector('.satmsg'); msg.textContent = '위성사진 불러오는 중…'; msg.style.display = '';
   box.classList.add('open');
-  if (VIEW_MODE) { box.classList.add('full'); const fb = box.querySelector('.satfs'); if (fb) fb.style.display = 'none'; }
+  if (VIEW_MODE) { box.classList.add('full'); const fb = box.querySelector('.satfs:not(.vfs)'); if (fb) fb.outerHTML = fsBtn(); }
   try {
     const [, g] = await Promise.all([loadLeaflet(), geomOf(pnu)]);
     if (!g || !g.geom) { msg.textContent = '이 필지의 경계를 브이월드에서 찾지 못했습니다.'; return; }
@@ -1073,12 +1073,25 @@ const ppp = it => {
 const VIEW = new URLSearchParams(location.search);
 const VIEW_MODE = VIEW.get('view');
 if (VIEW_MODE) document.documentElement.classList.add('viewonly');
+const openViewWin = url => {
+  const w = Math.min(960, screen.availWidth - 40), h = Math.min(700, screen.availHeight - 60);
+  const l = Math.round((screen.availWidth - w) / 2), t = Math.round((screen.availHeight - h) / 2);
+  const win = window.open(url, '_blank', `popup,width=${w},height=${h},left=${l},top=${t}`);
+  if (!win) window.open(url, '_blank');
+};
+// 새 창 안의 ⛶: 화면 전체로 (지원 안 하면 버튼 숨김)
+const fsBtn = () => document.fullscreenEnabled ? '<button class="vfs satfs" aria-label="전체화면" title="전체화면">⛶</button>' : '';
+document.addEventListener('click', e => {
+  if (!e.target.closest('.vfs')) return;
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
+});
+document.addEventListener('fullscreenchange', () => document.querySelectorAll('.vfs').forEach(b => { const on = !!document.fullscreenElement; b.textContent = on ? '⤡' : '⛶'; b.title = on ? '원래 크기' : '전체화면'; setTimeout(() => satMap && satMap.invalidateSize(), 80); }));
 function closeView() { window.close(); setTimeout(() => { location.href = location.pathname; }, 150); }
 function openPhotoBox(list, idx, title) {
   let lb = document.querySelector('.lb');
   if (!lb) {
     lb = document.createElement('div'); lb.className = 'satbox lb';
-    lb.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="cnt"></span><button class="satx" aria-label="닫기" title="닫기">✕</button></div><div class="pbody"><button class="nav p" aria-label="이전 사진">‹</button><img alt=""><button class="nav n" aria-label="다음 사진">›</button></div></div>';
+    lb.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="cnt"></span>' + fsBtn() + '<button class="satx" aria-label="닫기" title="닫기">✕</button></div><div class="pbody"><button class="nav p" aria-label="이전 사진">‹</button><img alt=""><button class="nav n" aria-label="다음 사진">›</button></div></div>';
     document.body.appendChild(lb);
     lb.addEventListener('click', ev => {
       if (lb._swiped) return;
@@ -2004,7 +2017,7 @@ $('#list').addEventListener('click', e => {
     // 사진은 새 창(탭)으로: 닫아도 목록 화면은 그대로
     const it = state.data.items.find(x => x.id === z.dataset.zoom);
     const list = (it && it.photos && it.photos.length) ? it.photos : [z.src];
-    window.open(`${location.pathname}?view=photo&id=${encodeURIComponent(z.dataset.zoom)}&i=${Math.max(0, list.indexOf(z.src))}`, '_blank');
+    openViewWin(`${location.pathname}?view=photo&id=${encodeURIComponent(z.dataset.zoom)}&i=${Math.max(0, list.indexOf(z.src))}`);
     return;
   }
   const sb = e.target.closest('[data-sat]');
@@ -2012,7 +2025,7 @@ $('#list').addEventListener('click', e => {
     // 위성도 새 창(탭)으로
     const q = new URLSearchParams({ view: 'sat', title: sb.dataset.title || '' });
     if (sb.dataset.sat) q.set('pnu', sb.dataset.sat); else q.set('addr', sb.dataset.addr || '');
-    window.open(`${location.pathname}?${q}`, '_blank');
+    openViewWin(`${location.pathname}?${q}`);
     return;
   }
   const u = e.target.closest('[data-eum]');
