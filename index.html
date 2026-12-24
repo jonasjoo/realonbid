@@ -75,7 +75,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .thumb{width:112px;height:74px;border-radius:10px;object-fit:cover;background:#eef4f1;display:block;cursor:zoom-in}
 @media (max-width:600px){ .head{grid-template-columns:84px 1fr;gap:10px;min-height:64px} .thumb{width:84px;height:64px} }
 .lb{position:fixed;inset:0;background:rgba(20,30,26,.82);display:none;align-items:center;justify-content:center;z-index:20;cursor:zoom-out;padding:20px}
-.lb.open{display:flex}
+.lb.open{display:flex}.lb .fs{position:absolute;top:16px;right:64px;background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;font-size:20px;width:40px;height:40px;cursor:pointer}.lb:fullscreen{padding:0;background:#000}.lb:fullscreen img{max-width:100vw;max-height:100vh}
 .satbox{position:fixed;inset:0;background:rgba(20,30,26,.6);display:none;align-items:center;justify-content:center;z-index:30;padding:14px}
 .satbox.open{display:flex}
 .satpanel{background:#fff;border-radius:14px;width:min(96vw,820px);height:min(82vh,640px);display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:0 10px 40px rgba(0,0,0,.3)}
@@ -1960,10 +1960,12 @@ $('#list').addEventListener('click', e => {
     let lb = document.querySelector('.lb');
     if (!lb) {
       lb = document.createElement('div'); lb.className = 'lb';
-      lb.innerHTML = '<span class="x">✕</span><button class="nav p" aria-label="이전 사진">‹</button><img alt=""><button class="nav n" aria-label="다음 사진">›</button><div class="cnt"></div>';
+      lb.innerHTML = '<span class="x">✕</span><button class="fs" aria-label="전체화면" title="전체화면">⛶</button><button class="nav p" aria-label="이전 사진">‹</button><img alt=""><button class="nav n" aria-label="다음 사진">›</button><div class="cnt"></div>';
       document.body.appendChild(lb);
       lb.addEventListener('click', ev => {
+        if (ev.target.closest('.fs')) { ev.stopPropagation(); if (document.fullscreenElement) document.exitFullscreen(); else if (lb.requestFullscreen) lb.requestFullscreen().catch(() => {}); return; }
         if (ev.target.closest('.nav')) { ev.stopPropagation(); lbShow(lb, lb._i + (ev.target.closest('.p') ? -1 : 1)); return; }
+        if (document.fullscreenElement === lb) document.exitFullscreen().catch(() => {});
         lb.classList.remove('open');
       });
       document.addEventListener('keydown', ev => { if (lb.classList.contains('open') && /Arrow(Left|Right)/.test(ev.key)) lbShow(lb, lb._i + (ev.key === 'ArrowLeft' ? -1 : 1)); });
