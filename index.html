@@ -237,9 +237,9 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 @media (max-width:560px){.rounds table,.hist table{font-size:12.5px}.rounds td,.rounds th{padding-left:4px;padding-right:4px}}
 .head{position:relative}.star,.memo-ic{z-index:3}.pcnt{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px;pointer-events:none}
 .rgl{font-size:13px;color:var(--sub);background:#f4f6fb;border-radius:8px;padding:5px 9px;line-height:1.55}.rgl b{color:var(--ink)}.rgl .k{display:inline-block;min-width:30px;font-weight:700;color:#5b3cc4}
-a.apsl{color:var(--blue);font-weight:600;text-decoration:none;font-size:13.5px}
 .info{margin-top:8px;font-size:13px;color:var(--sub);line-height:1.55}.info div+div{margin-top:3px}.info b{color:var(--ink);margin-right:4px}
 .hist td.bnm{text-align:left;white-space:normal;max-width:180px}
+a.apsl{display:inline-block;padding:1px 9px;border-radius:999px;background:var(--green-soft);color:var(--green-deep);text-decoration:none;font-weight:600;font-size:12.5px;line-height:1.7}
 .batl{font-size:13px;color:var(--sub);line-height:1.5}.batl .nw{white-space:nowrap}.batl b{color:var(--ink)}
 .more{text-align:center;padding:10px 0 4px}.more .btn{padding:10px 18px}.more .mute{color:var(--mute);font-size:13px}
 @media (max-width:560px){
@@ -1272,10 +1272,11 @@ const shortArea = a => SIDO_SHORT[a] || a;
 // 주소를 줄바꿈할 때 단어·지번('385-31', '산21-5', '외 45필지', '1205호')이 중간에 끊기지 않게 묶음
 // 감정평가서: 구글 뷰어는 약 25MB까지만 열려서, 크기를 아는 큰 파일은 바로 내려받기
 const apslLink = a => {
+  // 버튼 하나만: 작은 파일은 새 창 보기(구글 뷰어 안에 다운로드 버튼 있음), 24MB 넘는 큰 파일은 바로 받기
   const info = esc([a.d, a.org].filter(Boolean).join(' '));
-  const sz = a.sz ? ` (${a.sz >= 10 ? Math.round(a.sz) : a.sz}MB)` : '';
-  if (a.sz && a.sz > 24) return `<a class="apsl" href="${esc(a.url)}" target="_blank" rel="noopener" title="감정평가서 ${info} · 파일이 커서 바로 내려받아요">감정평가서 ⤓</a>`;
-  return `<a class="apsl" href="https://docs.google.com/viewer?url=${encodeURIComponent(a.url)}" target="_blank" rel="noopener" title="감정평가서 ${info}${sz} · 새 창 전체화면으로 보기">감정평가서 ↗</a> <a class="apsl" href="${esc(a.url)}" target="_blank" rel="noopener" title="안 열리면 내려받기">⤓</a>`;
+  const big = a.sz && a.sz > 24;
+  const href = big ? esc(a.url) : `https://docs.google.com/viewer?url=${encodeURIComponent(a.url)}`;
+  return `<a class="apsl" href="${href}" target="_blank" rel="noopener" title="감정평가서 ${info}${a.sz ? ` (${a.sz >= 10 ? Math.round(a.sz) : a.sz}MB)` : ''}${big ? ' · 파일이 커서 바로 내려받아요' : ' · 새 창에서 보기, 다운로드는 창 안 버튼'}">${big ? '감정평가서 받기' : '감정평가서 보기'}</a>`;
 };
 const nameHtml = n => esc(String(n).replace(/\s+,/g, ',')).replace(/(외\s*\d+\s*(?:필지|건)|산?\d+(?:-\d+)?(?:번지)?(?:호|동|층)?,?)/g, '<span class="nw">$1</span>');
 // 물건명 앞의 시·도 이름을 줄여 주소가 두 줄 안에 들어가게 ('전북특별자치도 군산시 …' → '전북 군산시 …')
