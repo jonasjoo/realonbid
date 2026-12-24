@@ -241,7 +241,7 @@ a.apsl{color:var(--blue);font-weight:600;text-decoration:none;font-size:13.5px}
 .hist td.bnm{text-align:left;white-space:normal;max-width:180px}
 .lb .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);color:#fff;border:0;font-size:28px;width:44px;height:64px;border-radius:10px;cursor:pointer}
 .lb .nav.p{left:10px}.lb .nav.n{right:10px}.lb .cnt{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:#fff;font-size:14px}
-.batl{background:#eef4fb;border-radius:8px;padding:5px 9px;font-size:13px;color:var(--sub)}.batl b{color:var(--ink)}
+.batl{font-size:13px;color:var(--sub);line-height:1.5}.batl .nw{white-space:nowrap}.batl b{color:var(--ink)}
 .more{text-align:center;padding:10px 0 4px}.more .btn{padding:10px 18px}.more .mute{color:var(--mute);font-size:13px}
 @media (max-width:560px){
   .rlist th,.rlist td{display:none}
@@ -1237,14 +1237,14 @@ function mktHtml(it) {
   if (!m) return `<div class="l1"><b class="lk">낙찰</b><span class="na">비교 자료 없음</span></div>`;
   const r = it.ratio, cls = r == null ? '' : r <= m.ra * 1.15 ? 'mk-ok' : r <= m.ra * 2 ? 'mk-mid' : 'mk-hi';
   const src = `${shortArea(m.area)} ${m.lbl} ${m.per} ${m.c}건`;
-  return `<div class="l1 lf" title="${esc(m.area)} ${esc(m.lbl)} 최근 ${m.per} ${m.c}건 낙찰가율(감정가 대비) 가운데값\n이 물건: 지금 최저가율"><span class="lm"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''}</span><span class="ls">${esc(src)}</span></div>`;
+  return `<div class="l1 lf" title="${esc(m.area)} ${esc(m.lbl)} 최근 ${m.per} ${m.c}건 낙찰가율"><span class="lm"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''}</span><span class="ls">${esc(src)}</span></div>`;
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
 // 건축물대장 한 줄: 건물 물건은 용도·구조·층수·연도, 토지만 물건은 '이 땅에 건물 있음'
 // 일괄입찰 묶음 한 줄: 필지 수 · 토지/건물 합계 · 용도별 개수
 function batchLine(it) {
   const b = it.batch && it.bat; if (!b) return '';
-  const parts = [b.land ? `토지 ${sqmTxt(b.land)}` : '', b.bld ? `건물 ${sqmTxt(b.bld)}` : ''].filter(Boolean).join(' · ');
+  const parts = [b.land ? `<span class="nw">토지 ${sqmTxt(b.land)}</span>` : '', b.bld ? `<span class="nw">건물 ${sqmTxt(b.bld)}</span>` : ''].filter(Boolean).join(' · ');
   const uses = (b.uses || []).map(([u, n]) => `${esc(u)} ${n}`).join(', ');
   return `<div class="batl" style="grid-column:span 2">일괄 <b>${b.n}건</b> 합계${parts ? ' · ' + parts : ''}${uses ? `<br><span class="area-sub">${uses}${b.n > (b.uses || []).reduce((s, [, n]) => s + n, 0) ? ' 등' : ''}</span>` : ''}</div>`;
 }
@@ -1274,7 +1274,8 @@ function tradeHtml(it) {
   const t = it.trade;
   if (!t || !t.med) return `<div class="l1"><b class="lk">실거래</b><span class="na">자료 없음</span></div>`;
   const src = `${shortArea(t.area)} ${t.lbl} ${t.yr || 1}년 ${t.n}건`;
-  const tip = '일반거래 기준 (지분거래 제외)\n' + (t.recent || []).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${won(r.amt * 1e4)} (${r.a}㎡${r.s ? '·지분' : ''})`).join('\n') + (t.smed ? `\n참고: 같은 지역 지분거래 ${t.sn}건 평당 ${won(t.smed)}` : '');
+  // 마우스 설명: 최근 거래 몇 건과 평당가만 짧게
+  const tip = (t.recent || []).slice(0, 5).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${(+r.a).toLocaleString()}㎡ 평당 ${won(r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0))}`).join('\n');
   // 1~2건: 평균 대신 거래 내역
   if (t.n < 3) {
     const rs = (t.recent || []).slice(0, t.n);
@@ -1286,7 +1287,7 @@ function tradeHtml(it) {
   // 시세 환산: 실거래 평당 가운데값 × 이 물건 면적(지분이면 지분 면적) → 돈으로 바로 비교
   const conv = x != null && it.lowest ? Math.round(t.med * (it.lowest / t.mine) / 1e4) * 1e4 : null;
   const who = it.share ? '이 지분' : saleKind(it) === 'land' ? '이 땅' : '이 물건';
-  const tip2 = conv ? `\n${who} 시세 환산 ${won(conv)} = 평당 ${won(t.med)} × 면적 (땅 전체 시세 기준${it.share ? ', 지분은 실제로는 할인돼 거래' : ''})\n평당 최저가 ${won(t.mine)}` : '';
+  const tip2 = conv ? `\n${who} 시세 환산 ${won(conv)}` : '';
   return `<div class="l1 lf" title="${esc(src)}${esc(tip2)}\n${esc(tip)}"><span class="lm"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${conv ? ` · 환산 <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : ''}</span><span class="ls">${esc(src)}</span></div>`;
 }
 function histHtml(it) {
@@ -1433,7 +1434,7 @@ function card(it) {
     <div class="meta">
       <div class="areas" style="grid-column:span 2">${areaLines(it)}</div>
       <div>유찰 <b>${it.fails}회</b></div>
-      <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b>${it.batch ? ` <span class="area-sub" title="${it.bat ? '묶인 물건 면적 합계로 계산' : '여러 물건을 한 번에 입찰하는 일괄입찰이라 가격이 합계입니다'}">(일괄)</span>` : ''}</div>
+      <div>평당 최저가 <b>${p ? won(Math.round(p)) : '-'}</b>${it.batch ? ` <span class="area-sub" title="일괄입찰 합계 기준">(일괄)</span>` : ''}</div>
       ${batchLine(it)}
     </div>
     ${rowsHtml(it)}
