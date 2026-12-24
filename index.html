@@ -1433,7 +1433,7 @@ function card(it) {
     <div class="meta tail">
       <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${(() => { const a = (it.start || '').slice(2, 10), b = (it.end || '').slice(2, 10); return esc(!a ? (b || '미정') : !b || a === b ? a : a + ' ~ ' + b); })()}` : `입찰 <b>${esc(shortDt(it.start))} ~ ${esc(shortDt(it.end))}</b>`}</div>
       <div class="l1" style="grid-column:span 2" title="${esc(it.prpt)} · ${esc(it.org)}">${esc(it.prpt)} · ${esc(it.org)}</div>
-      <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span>${it.apsl ? ` · <a class="apsl" href="${esc(it.apsl.url)}" target="_blank" rel="noopener" title="감정평가서 ${esc(it.apsl.d || '')} ${esc(it.apsl.org || '')} · 누르면 바로 내려받아요 (파일이 커서 미리보기 불가)">감정평가서 ⤓</a>` : ''}</div>
+      <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span>${it.apsl ? ` · <a class="apsl" href="https://docs.google.com/viewer?url=${encodeURIComponent(it.apsl.url)}" target="_blank" rel="noopener" title="감정평가서 ${esc(it.apsl.d || '')} ${esc(it.apsl.org || '')} · 새 창 전체화면으로 보기">감정평가서 ↗</a> <a class="apsl" href="${esc(it.apsl.url)}" target="_blank" rel="noopener" title="안 열리면 내려받기">⤓</a>` : ''}</div>
     </div>
     <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
