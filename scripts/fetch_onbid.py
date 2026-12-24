@@ -373,7 +373,7 @@ def _detail_one(key, cid):
     return rows
 
 
-DETAIL_VER = 3   # 상세에서 뽑는 항목이 늘면 올림 → 예전에 받은 물건도 차례로 다시 받음
+DETAIL_VER = 4   # 상세에서 뽑는 항목이 늘면 올림 → 예전에 받은 물건도 차례로 다시 받음
 
 
 def _lst(v):
@@ -383,6 +383,19 @@ def _lst(v):
 def _ymd(v):
     v = str(v or "").strip()
     return f"{v[:4]}-{v[4:6]}-{v[6:8]}" if len(v) >= 8 and v[:8].isdigit() else ""
+
+
+def _masked_name(x):
+    """등기 권리 한 줄에서 권리자 이름 칸을 찾아 '권○○' 꼴로. 이름 칸 키가 정해져 있지 않아 값 모양으로 찾음."""
+    for k, v in x.items():
+        if k == "irstDivNm" or not isinstance(v, str):
+            continue
+        v = v.strip()
+        if "*" in v and re.match(r"^[가-힣A-Za-z(]", v):
+            head = v.split("*")[0].strip()
+            if head:
+                return head[:1] + "○○"
+    return None
 
 
 def parse_extra(r):
@@ -400,6 +413,16 @@ def parse_extra(r):
             cnt[t] = cnt.get(t, 0) + 1
     if cnt:
         out["rgst"] = sorted(cnt.items(), key=lambda kv: -kv[1])
+    # 공유자 이름: 온비드가 이미 성만 남기고 가려서 줌(권**) → 성 + ○○ 로만 저장
+    own = []
+    for x in _lst(r.get("rgstPrmrInfList")):
+        if (x.get("irstDivNm") or "").strip() != "공유자":
+            continue
+        nm = _masked_name(x)
+        if nm and nm not in own:
+            own.append(nm)
+    if own:
+        out["coown"] = own[:20]
     # 임대차·전입: 종류와 전입일
     lease = [{"t": (x.get("irstDivNm") or "").strip(), "mv": _ymd(x.get("mvinYmd"))} for x in _lst(r.get("leasInfList")) if x.get("irstDivNm")]
     if lease:
@@ -735,7 +758,7 @@ def main():
         it["caution"] = d.get("caution")
         if d.get("bat"):
             it["bat"] = d["bat"]
-        for k in ("apsl", "rgst", "lease", "loc", "usep", "dtbt", "photos"):
+        for k in ("apsl", "rgst", "coown", "lease", "loc", "usep", "dtbt", "photos"):
             if d.get(k):
                 it[k] = d[k]
 

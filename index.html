@@ -1374,6 +1374,20 @@ function histHtml(it) {
 const coOwn = it => { const r = (it.rgst || []).find(x => x[0] === '공유자'); return it.share && r ? r[1] : null; };
 // 등기 권리·점유 한 줄: 공유자 수, 압류·근저당 등 건수, 전입세대·임차인
 const RG_UNIT = t => /공유자|임차인|세대|소유자|채무자/.test(t) ? '명' : '건';
+// 등기 권리 목록: 소유자(감정평가서, 성만)·공유자 성(온비드가 가려서 준 것)은 이름으로, 나머지는 개수로
+function rgParts(it, bold) {
+  const B = x => bold ? `<b>${x}</b>` : x;
+  const out = [];
+  if (it.owner) out.push(`소유자 ${B(esc(it.owner))}`);
+  (it.rgst || []).forEach(([t, n]) => {
+    const nm = t === '공유자' ? (it.coown || []) : [];
+    if (nm.length) {
+      const tot = Math.max(n, nm.length), more = tot - Math.min(3, nm.length);
+      out.push(`공유자 ${B(esc(nm.slice(0, 3).join(',')) + (more > 0 ? ` 외 ${more}명` : ''))}`);
+    } else out.push(`${esc(t)} ${B(n + RG_UNIT(t))}`);
+  });
+  return out;
+}
 function noteLine(it) {
   const parts = [], tips = [];
   const b = it.bld, kind = saleKind(it);
@@ -1383,15 +1397,15 @@ function noteLine(it) {
     parts.push(kind === 'land' ? `<b class="bad">땅 위 건물 있음</b> ${d}` : `건물 ${d}`);
     tips.push((kind === 'land' ? '토지만 매각: 땅 위 건물은 다른 사람 소유일 수 있음 → 법정지상권·지료 확인\n' : '') + bldDesc(b).replace(/<[^>]+>/g, ''));
   }
-  const rg = (it.rgst || []).map(([t, n]) => `${esc(t)} ${n}${RG_UNIT(t)}`);
+  const rg = rgParts(it, false);
   const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
   const le = Object.entries(ls).map(([t, mvs]) => { const m = mvs.filter(Boolean).sort()[0]; return `${esc(t)} ${mvs.length}${RG_UNIT(t)}${m ? `(전입 ${esc(m.slice(2, 7).replace('-', '.'))})` : ''}`; });
-  if (rg.length) { parts.push(`등기 ${rg.join('·')}`); tips.push('온비드 공고의 등기부상 권리'); }
+  if (rg.length) { parts.push(`등기 ${rg.join(' · ')}`); tips.push('온비드 공고의 등기부상 권리' + (it.owner || (it.coown || []).length ? '\n이름은 성만 표시 (소유자는 감정평가서 기준)' : '')); }
   if (le.length) { parts.push(`<b>점유</b> ${le.join('·')}`); tips.push('온비드 공고의 임대차 정보'); }
   return parts.length ? `<div class="note" title="${esc(tips.join('\\n'))}">${parts.join(' <span class="ls">|</span> ')}</div>` : '';
 }
 function rightsLine(it) {
-  const rg = (it.rgst || []).map(([t, n]) => `${esc(t)} <b>${n}${RG_UNIT(t)}</b>`);
+  const rg = rgParts(it, true);
   const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
   const le = Object.entries(ls).map(([t, mvs]) => { const m = mvs.filter(Boolean).sort()[0]; return `${esc(t)} <b>${mvs.length}${RG_UNIT(t)}</b>${m ? ` (전입 ${esc(m.slice(2, 7).replace('-', '.'))})` : ''}`; });
   if (!rg.length && !le.length) return '';

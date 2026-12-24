@@ -56,6 +56,16 @@ jobs:
         timeout-minutes: 6
         run: python -u scripts/apsl_size.py
 
+      # 감정평가서에서 소유자 이름(성만, 단체는 그대로) 뽑기: 실패해도 진행
+      - name: 감정평가서 소유자 확인
+        continue-on-error: true
+        timeout-minutes: 14
+        run: |
+          sudo apt-get update -qq > /dev/null || true
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-kor poppler-utils > /dev/null || true
+          pip install -q pypdf || true
+          python -u scripts/apsl_owner.py
+
       - name: 바뀐 데이터 저장
         run: |
           git config user.name "realgongmae-bot"
