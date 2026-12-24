@@ -34,7 +34,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .panel{background:var(--card);border:1px solid var(--line);border-radius:0 14px 14px 14px;padding:14px;margin-top:-1px}
 .filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .filters .fq{grid-column:span 2}
-@media(max-width:899px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters .fsort{order:9;grid-column:span 2}}
+@media(max-width:899px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters .fsort{grid-column:span 2}}
 @media(min-width:900px){.filters{grid-template-columns:repeat(4,1fr)}.filters .fq{grid-column:auto}}
 .f label{display:block;font-size:12.5px;color:var(--sub);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .f input,.f select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fbfdfc;color:var(--ink)}
@@ -339,22 +339,20 @@ footer b{color:var(--green-deep)}
     <div class="filters">
       <div class="f"><label>시·도</label><select id="sido"><option value="">전체</option></select></div>
       <div class="f"><label>시·군·구</label><select id="sgg"><option value="">전체</option></select></div>
-      <div class="f fq"><label>키워드</label><input id="q" type="search" placeholder="예: 2026-19820-003, 도곡리, 수용"></div>
-      <div class="f fsort"><label>정렬</label><select id="sort">
-        <option value="end">입찰일 빠른순</option>
-        <option value="low">최저가 낮은순</option>
-        <option value="high">최저가 높은순</option>
-        <option value="ratio">최저가율 낮은순</option>
-        <option value="fails">유찰 많은순</option>
-        <option value="pyeong">평당 최저가 낮은순</option>
-        <option value="reach">기준가 진입 빠른순</option>
-        <option value="new">신규 등록순</option>
-        <option value="coown">공유자 적은순 (지분)</option>
-      </select></div>
+      <div class="f"><label>입찰 시작</label><select id="deadline" title="달력 주(월~일) 기준 · 이번 주는 진행 중인 회차 포함 · 한 달 뒤 = 5~8주 뒤 · 두 달 이후 = 9주 뒤부터"><option value="">전체</option><option value="w1">이번 주</option><option value="w2">다음 주</option><option value="w3">3주 뒤</option><option value="w4">4주 뒤</option><option value="m1">한 달 뒤</option><option value="m2p">두 달 이후</option></select></div>
       <div class="f"><label>최저가 상한(만원)</label><input id="maxPrice" type="number" min="0" step="100" placeholder="예: 3000"></div>
       <div class="f"><label>최저가율(% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
       <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">0회 이상</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="4">4회 이상</option><option value="5">5회 이상</option></select></div>
-      <div class="f"><label>입찰 시작</label><select id="deadline" title="달력 주(월~일) 기준 · 이번 주는 진행 중인 회차 포함 · 한 달 뒤 = 5~8주 뒤 · 두 달 이후 = 9주 뒤부터"><option value="">전체</option><option value="w1">이번 주</option><option value="w2">다음 주</option><option value="w3">3주 뒤</option><option value="w4">4주 뒤</option><option value="m1">한 달 뒤</option><option value="m2p">두 달 이후</option></select></div>
+      <div class="f fsort"><label>정렬</label><select id="sort">
+        <option value="end">입찰일 빠른순</option>
+        <option value="new">신규 등록순</option>
+        <option value="low">최저가 낮은순</option>
+        <option value="ratio">최저가율 낮은순</option>
+        <option value="pyeong">평당 최저가 낮은순</option>
+        <option value="coown">공유자 적은순 (지분)</option>
+        <option value="reach" title="최저가 상한을 넣으면 나타나요">상한가 도달 빠른순</option>
+      </select></div>
+      <div class="f fq"><label>키워드</label><input id="q" type="search" placeholder="예: 2026-19820-003, 도곡리, 수용"></div>
     </div>
     <div class="uses" id="uses"></div>
     <div class="checks">
@@ -1178,10 +1176,6 @@ async function load() {
       }
     });
     $('#updated').innerHTML = `<span id="usesProg" class="usesprog"></span>최근 수집 <b>${esc(data.updatedAt)}</b><br>${data.priceMax ? `최저가 <b>${won(data.priceMax)} 이하</b> · ` : ''}입찰 <b>${esc((data.updatedAt||'').slice(5,10))} ~ ${esc((data.rangeEnd||'').slice(5))}</b>`;
-    // 수집 가격 기준이 없으면 '기준가 진입' 관련 기능 숨김
-    if (!data.priceMax) {
-      const o = document.querySelector('#sort option[value="reach"]'); if (o) o.remove();
-    }
     if (data.sample) $('#msg').innerHTML = '<div class="sample">지금 보이는 목록은 화면 확인용 <b>샘플 데이터</b>입니다. 인증키를 넣고 수집이 돌면 실제 온비드 물건으로 바뀝니다.</div>';
     buildOptions();
     restore();
@@ -1243,6 +1237,7 @@ function filtered(noStart) {
   const sd = $('#sido').value, sg = $('#sgg').value;
   const maxP = parseFloat($('#maxPrice').value) * 1e4 || null;
   { const lb = $('#onlyNow').closest('label'); const show = !!(state.data.priceMax || maxP); lb.style.display = show ? '' : 'none'; if (!show) $('#onlyNow').checked = false; }
+  { const o = $('#sort option[value="reach"]'); if (o) { const show = !!(state.data.priceMax || maxP); o.hidden = !show; if (!show && $('#sort').value === 'reach') $('#sort').value = 'end'; } }
   const maxR = parseFloat($('#maxRatio').value) || null;
   const minF = +$('#minFails').value || 0;
   const dl = noStart ? '' : $('#deadline').value;
@@ -1285,7 +1280,8 @@ function filtered(noStart) {
     new: (a,b) => (b.firstSeen||'').localeCompare(a.firstSeen||''),
     // 등기상 공유자 수가 적은 지분 물건 먼저 (모르는 것은 뒤로)
     coown: (a,b) => (coOwn(a) ?? 999) - (coOwn(b) ?? 999) || byEnd(a, b),
-    reach: (a,b) => (!!b.reach - !!a.reach) || (reachDate(a)||'9999').localeCompare(reachDate(b)||'9999') || byLow(a,b),
+    // 상한가 도달 빠른순: 이미 상한 이하인 물건 → 다음 회차에 상한 이하가 되는 물건(빠른 회차부터) → 나머지
+    reach: (a,b) => { const k = it => { const r = reachOf(it); return (it.lowest != null && (maxP || state.data.priceMax) && it.lowest <= (maxP || state.data.priceMax)) ? (it.start || '') : r ? 'R' + (r.start || '') : 'Z'; }; return k(a).localeCompare(k(b)) || byLow(a,b); },
   }[s];
   // 입찰 기간이 지난 물건(수의계약만 남은 것 등)은 어떤 정렬이든 뒤로
   const nowK = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' '), past = it => (it.end && it.end < nowK) ? 1 : 0;
