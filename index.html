@@ -338,8 +338,8 @@ footer b{color:var(--green-deep)}
       <div class="f"><label>시·군·구</label><select id="sgg"><option value="">전체</option></select></div>
       <div class="f"><label>최저가 상한(만원)</label><input id="maxPrice" type="number" min="0" step="100" placeholder="예: 3000"></div>
       <div class="f"><label>최저가율(% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
-      <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">상관없음</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="4">4회 이상</option><option value="5">5회 이상</option></select></div>
-      <div class="f"><label>입찰 시작</label><select id="deadline" title="이번 주 7일 이내(진행 중 포함) · 다음 주 8~14일 · 3~4주 뒤 15~31일 · 1~2달 뒤 32~62일"><option value="">전체</option><option value="w1">이번 주</option><option value="w2">다음 주</option><option value="w34">3~4주 뒤</option><option value="m12">1~2달 뒤</option><option value="m2p">2달 이후</option><option value="u14">2주 이내</option><option value="u31">1달 이내</option></select></div>
+      <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">0회 이상</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="4">4회 이상</option><option value="5">5회 이상</option></select></div>
+      <div class="f"><label>입찰 시작</label><select id="deadline" title="달력 주(월~일) 기준 · 이번 주는 진행 중인 회차 포함 · 3~4주 뒤 · 1~2달 뒤(5~9주) · 2달 이후(10주~)"><option value="">전체</option><option value="w1">이번 주</option><option value="w2">다음 주</option><option value="w34">3~4주 뒤</option><option value="m12">1~2달 뒤</option><option value="m2p">2달 이후</option></select></div>
       <div class="f"><label>정렬</label><select id="sort">
         <option value="end">입찰 마감 빠른순</option>
         <option value="start">입찰 시작 빠른순</option>
@@ -441,9 +441,16 @@ const fmtArea = sqm => sqm ? `${sqm.toLocaleString(undefined,{maximumFractionDig
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const parseD = s => s ? new Date(s.replace(' ', 'T') + ':00+09:00') : null;
 const daysLeft = s => { const d = parseD(s); return d ? (d - Date.now()) / 864e5 : null; };
-// 입찰 시작 구간: 진행 중인 회차는 '이번 주', 마감됐거나 날짜가 없으면 구간 없음
-const START_BK = { w1: [-1e9, 7], w2: [7, 14], w34: [14, 31], m12: [31, 62], m2p: [62, 1e9], u14: [-1e9, 14], u31: [-1e9, 31] };
-const startIn = (it, k) => { const r = START_BK[k]; if (!r) return true; const e = daysLeft(it.end); if (e == null || e < 0) return false; const d = daysLeft(it.start); if (d == null) return false; return d > r[0] && d <= r[1]; };
+// 입찰 시작 구간: 달력 주(월~일, 한국시간) 기준. 진행 중인 회차는 '이번 주', 마감됐거나 날짜가 없으면 구간 없음
+const kstDay = off => new Date(Date.now() + 9 * 3600e3 + off * 864e5).toISOString().slice(0, 10);
+const weekMon = () => { const dow = (new Date(Date.now() + 9 * 3600e3).getUTCDay() + 6) % 7; return -dow; };  // 이번 주 월요일까지 며칠
+const START_BK = { w1: [null, 7], w2: [7, 14], w34: [14, 28], m12: [28, 63], m2p: [63, null], u14: [null, 14], u31: [null, 28] };
+const startIn = (it, k) => {
+  const r = START_BK[k]; if (!r) return true;
+  const e = daysLeft(it.end); if (e == null || e < 0 || !it.start) return false;
+  const d = it.start.slice(0, 10), m = weekMon();
+  return (r[0] == null || d >= kstDay(m + r[0])) && (r[1] == null || d < kstDay(m + r[1]));
+};
 const ratioColor = r => r == null ? 'var(--mute)' : r <= 50 ? 'var(--red)' : r <= 70 ? 'var(--violet)' : r <= 90 ? 'var(--blue)' : 'var(--green-deep)';
 const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.firstSeen + 'T00:00:00+09:00'); return (Date.now() - d) / 864e5 <= 7; };
 const nowS = () => { const d = new Date(Date.now() + 9*3600e3); return d.toISOString().slice(0,16).replace('T',' '); };
