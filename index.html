@@ -76,6 +76,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 @media (max-width:600px){ .head{grid-template-columns:84px 1fr;gap:10px;min-height:64px} .thumb{width:84px;height:64px} }
 .satbox{position:fixed;inset:0;background:rgba(20,30,26,.6);display:none;align-items:center;justify-content:center;z-index:30;padding:14px}
 .satbox.open{display:flex}
+html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly body{background:#111}
 .lb .pbody{flex:1;min-height:0;background:#111;display:flex;align-items:center;justify-content:center;position:relative}
 .lb .pbody img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}.lb.full .pbody img{cursor:zoom-out}
 .lb .nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:56px;border:0;border-radius:10px;background:rgba(255,255,255,.18);color:#fff;font-size:28px;cursor:pointer}
@@ -657,12 +658,14 @@ async function openSat(pnu, title) {
         setTimeout(() => satMap && satMap.invalidateSize(), 60);
         return;
       }
-      if (e.target === box || e.target.closest('.satx')) box.classList.remove('open');
+      if (e.target.closest('.satx')) { if (VIEW_MODE) closeView(); else box.classList.remove('open'); return; }
+      if (e.target === box && !VIEW_MODE) box.classList.remove('open');
     });
   }
   box.querySelector('.sattitle').textContent = title || '';
   const msg = box.querySelector('.satmsg'); msg.textContent = '위성사진 불러오는 중…'; msg.style.display = '';
   box.classList.add('open');
+  if (VIEW_MODE) { box.classList.add('full'); const fb = box.querySelector('.satfs'); if (fb) fb.style.display = 'none'; }
   try {
     const [, g] = await Promise.all([loadLeaflet(), geomOf(pnu)]);
     if (!g || !g.geom) { msg.textContent = '이 필지의 경계를 브이월드에서 찾지 못했습니다.'; return; }
@@ -690,7 +693,7 @@ async function openSat(pnu, title) {
     const pb = poly.getBounds();
     Lf.marker([pb.getNorth(), pb.getCenter().lng], { icon: pin, interactive: false, keyboard: false }).addTo(satMap);
     // 작은 땅은 더 가까이 확대해서 열기
-    satMap.fitBounds(pb, { maxZoom: 20, padding: [60, 60] });
+    satMap.fitBounds(pb, { maxZoom: 18, padding: [80, 80] });
     msg.style.display = 'none';
     // 필지 면적(대략): 경위도 테두리로 계산
     const areaOf = rings => {
@@ -1066,6 +1069,48 @@ const ppp = it => {
   return v && v > 7e8 ? null : v;
 };
 
+// ───────── 새 창 보기 모드 (?view=photo / ?view=sat): 사진·위성만 화면 가득
+const VIEW = new URLSearchParams(location.search);
+const VIEW_MODE = VIEW.get('view');
+if (VIEW_MODE) document.documentElement.classList.add('viewonly');
+function closeView() { window.close(); setTimeout(() => { location.href = location.pathname; }, 150); }
+function openPhotoBox(list, idx, title) {
+  let lb = document.querySelector('.lb');
+  if (!lb) {
+    lb = document.createElement('div'); lb.className = 'satbox lb';
+    lb.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="cnt"></span><button class="satx" aria-label="닫기" title="닫기">✕</button></div><div class="pbody"><button class="nav p" aria-label="이전 사진">‹</button><img alt=""><button class="nav n" aria-label="다음 사진">›</button></div></div>';
+    document.body.appendChild(lb);
+    lb.addEventListener('click', ev => {
+      if (lb._swiped) return;
+      if (ev.target.closest('.nav')) { lbShow(lb, lb._i + (ev.target.closest('.p') ? -1 : 1)); return; }
+      if (ev.target.closest('.satx')) closeView();
+    });
+    document.addEventListener('keydown', ev => { if (/Arrow(Left|Right)/.test(ev.key)) lbShow(lb, lb._i + (ev.key === 'ArrowLeft' ? -1 : 1)); });
+    let sx = null;
+    lb.addEventListener('touchstart', ev => { sx = ev.touches[0].clientX; }, { passive: true });
+    lb.addEventListener('touchend', ev => { if (sx == null) return; const dx = ev.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { lbShow(lb, lb._i + (dx > 0 ? -1 : 1)); lb._swiped = true; setTimeout(() => lb._swiped = false, 300); } });
+  }
+  lb.querySelector('.sattitle').textContent = title || '사진';
+  lb._list = list;
+  lbShow(lb, idx || 0);
+  lb.classList.add('open', 'full');
+}
+async function startView(data) {
+  const title = VIEW.get('title') || '';
+  if (VIEW_MODE === 'photo') {
+    const it = data.items.find(x => x.id === VIEW.get('id'));
+    document.title = '사진 · ' + (it ? shortName(it.name, it.useS) : '리얼공매');
+    if (!it || !(it.photos || []).length && !it.thumb) { document.body.insertAdjacentHTML('beforeend', '<p style="padding:20px">사진을 찾지 못했습니다.</p>'); return; }
+    openPhotoBox(it.photos && it.photos.length ? it.photos : [it.thumb], +VIEW.get('i') || 0, shortName(it.name, it.useS));
+  } else if (VIEW_MODE === 'sat') {
+    document.title = '위성 · ' + title;
+    let pnu = VIEW.get('pnu');
+    if (!pnu && VIEW.get('addr')) pnu = await pnuByAddr(VIEW.get('addr'));
+    if (!pnu) { document.body.insertAdjacentHTML('beforeend', '<p style="padding:20px">주소로 필지를 찾지 못했습니다.</p>'); return; }
+    await openSat(pnu, title);
+  }
+}
+
 async function load() {
   try {
     let data = window.PRELOAD;
@@ -1075,6 +1120,7 @@ async function load() {
       data = await r.json();
     }
     state.data = data;
+    if (VIEW_MODE) { data.items.forEach(it => { if (!it.pnu && it.pnu2) it.pnu = it.pnu2; }); startView(data); return; }
     // 압류재산: 감정가에서 10%씩 내려가므로 '최저가율'로 유찰 횟수를 거꾸로 계산 (온비드 값이 초기화된 경우 보완)
     // 서버에서 미리 받은 토지이용계획(it.uses): 주소로 찾은 PNU 는 pnu 로, 필지별로 기억
     data.items.forEach(it => {
@@ -1955,36 +2001,18 @@ $('#list').addEventListener('click', e => {
   if (mm && !mm.closest('.memoedit')) { openMemo(mm); return; }
   const z = e.target.closest('[data-zoom]');
   if (z) {
-    // 사진 보기: 위성 창과 같은 모양(제목·전체화면·닫기). 전체화면은 CSS로 키워서 아이폰에서도 됨
-    let lb = document.querySelector('.lb');
-    if (!lb) {
-      lb = document.createElement('div'); lb.className = 'satbox lb';
-      lb.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="cnt"></span><button class="satfs" aria-label="전체화면" title="전체화면">⛶</button><button class="satx" aria-label="닫기">✕</button></div><div class="pbody"><button class="nav p" aria-label="이전 사진">‹</button><img alt=""><button class="nav n" aria-label="다음 사진">›</button></div></div>';
-      document.body.appendChild(lb);
-      const full = on => { lb.classList.toggle('full', on); const fb = lb.querySelector('.satfs'); fb.textContent = on ? '⤡' : '⛶'; fb.title = on ? '원래 크기' : '전체화면'; };
-      lb._full = full;
-      lb.addEventListener('click', ev => {
-        if (lb._swiped) return;
-        if (ev.target.closest('.nav')) { lbShow(lb, lb._i + (ev.target.closest('.p') ? -1 : 1)); return; }
-        if (ev.target.closest('.satfs') || ev.target.tagName === 'IMG') { full(!lb.classList.contains('full')); return; }
-        if (ev.target.closest('.satx') || ev.target === lb) { lb.classList.remove('open'); full(false); }
-      });
-      document.addEventListener('keydown', ev => { if (lb.classList.contains('open') && /Arrow(Left|Right)/.test(ev.key)) lbShow(lb, lb._i + (ev.key === 'ArrowLeft' ? -1 : 1)); });
-      let sx = null;
-      lb.addEventListener('touchstart', ev => { sx = ev.touches[0].clientX; }, { passive: true });
-      lb.addEventListener('touchend', ev => { if (sx == null) return; const dx = ev.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { lbShow(lb, lb._i + (dx > 0 ? -1 : 1)); lb._swiped = true; setTimeout(() => lb._swiped = false, 300); } });
-    }
+    // 사진은 새 창(탭)으로: 닫아도 목록 화면은 그대로
     const it = state.data.items.find(x => x.id === z.dataset.zoom);
-    lb.querySelector('.sattitle').textContent = it ? shortName(it.name, it.useS) : '사진';
-    lb._list = (it && it.photos && it.photos.length) ? it.photos : [z.src];
-    lbShow(lb, Math.max(0, lb._list.findIndex(u => u === z.src)));
-    lb.classList.add('open');
+    const list = (it && it.photos && it.photos.length) ? it.photos : [z.src];
+    window.open(`${location.pathname}?view=photo&id=${encodeURIComponent(z.dataset.zoom)}&i=${Math.max(0, list.indexOf(z.src))}`, '_blank');
     return;
   }
   const sb = e.target.closest('[data-sat]');
   if (sb) {
-    if (sb.dataset.sat) { openSat(sb.dataset.sat, sb.dataset.title); return; }
-    pnuByAddr(sb.dataset.addr).then(p => { if (p) { sb.dataset.sat = p; openSat(p, sb.dataset.title); } else toast('주소로 필지를 찾지 못했습니다'); });
+    // 위성도 새 창(탭)으로
+    const q = new URLSearchParams({ view: 'sat', title: sb.dataset.title || '' });
+    if (sb.dataset.sat) q.set('pnu', sb.dataset.sat); else q.set('addr', sb.dataset.addr || '');
+    window.open(`${location.pathname}?${q}`, '_blank');
     return;
   }
   const u = e.target.closest('[data-eum]');
