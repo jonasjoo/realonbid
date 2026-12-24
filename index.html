@@ -236,6 +236,7 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .rounds th,.rounds td:first-child,.hist td:not(.bnm),.hist th{white-space:nowrap}
 @media (max-width:560px){.rounds table,.hist table{font-size:12.5px}.rounds td,.rounds th{padding-left:4px;padding-right:4px}}
 .head{position:relative}.star,.memo-ic{z-index:3}.pcnt{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px;pointer-events:none}
+.note .rg1{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rgl{font-size:13px;color:var(--sub);background:#f4f6fb;border-radius:8px;padding:5px 9px;line-height:1.55}.rgl b{color:var(--ink)}.rgl .k{display:inline-block;min-width:30px;font-weight:700;color:#5b3cc4}
 .info{margin-top:8px;font-size:13px;color:var(--sub);line-height:1.55}.info div+div{margin-top:3px}.info b{color:var(--ink);margin-right:4px}
 .hist td.bnm{text-align:left;white-space:normal;max-width:180px}
@@ -1375,15 +1376,20 @@ const coOwn = it => { const r = (it.rgst || []).find(x => x[0] === '공유자');
 // 등기 권리·점유 한 줄: 공유자 수, 압류·근저당 등 건수, 전입세대·임차인
 const RG_UNIT = t => /공유자|임차인|세대|소유자|채무자/.test(t) ? '명' : '건';
 // 등기 권리 목록: 소유자(감정평가서, 성만)·공유자 성(온비드가 가려서 준 것)은 이름으로, 나머지는 개수로
-function rgParts(it, bold) {
+// short: 카드 한 줄용(소유 김○○ · 공유 권·손·이 외 2명), 아니면 펼침용(소유자 김○○ · 공유자 권○○,손○○…)
+function rgParts(it, bold, short) {
   const B = x => bold ? `<b>${x}</b>` : x;
   const out = [];
-  if (it.owner) out.push(`소유자 ${B(esc(it.owner))}`);
+  if (it.owner) {
+    const o = short && it.owner.length > 11 && !/○/.test(it.owner) ? it.owner.slice(0, 10) + '…' : it.owner;
+    out.push(`${short ? '소유' : '소유자'} ${B(esc(o))}`);
+  }
   (it.rgst || []).forEach(([t, n]) => {
     const nm = t === '공유자' ? (it.coown || []) : [];
     if (nm.length) {
       const tot = Math.max(n, nm.length), more = tot - Math.min(3, nm.length);
-      out.push(`공유자 ${B(esc(nm.slice(0, 3).join(',')) + (more > 0 ? ` 외 ${more}명` : ''))}`);
+      const names = short ? nm.slice(0, 3).map(x => x[0]).join('·') : nm.slice(0, 3).join(',');
+      out.push(`${short ? '공유' : '공유자'} ${B(esc(names) + (more > 0 ? ` 외 ${more}명` : ''))}`);
     } else out.push(`${esc(t)} ${B(n + RG_UNIT(t))}`);
   });
   return out;
@@ -1397,12 +1403,19 @@ function noteLine(it) {
     parts.push(kind === 'land' ? `<b class="bad">땅 위 건물 있음</b> ${d}` : `건물 ${d}`);
     tips.push((kind === 'land' ? '토지만 매각: 땅 위 건물은 다른 사람 소유일 수 있음 → 법정지상권·지료 확인\n' : '') + bldDesc(b).replace(/<[^>]+>/g, ''));
   }
-  const rg = rgParts(it, false);
+  const named = !!(it.owner || (it.coown || []).length);
+  const rg = rgParts(it, false, named);
   const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
   const le = Object.entries(ls).map(([t, mvs]) => { const m = mvs.filter(Boolean).sort()[0]; return `${esc(t)} ${mvs.length}${RG_UNIT(t)}${m ? `(전입 ${esc(m.slice(2, 7).replace('-', '.'))})` : ''}`; });
-  if (rg.length) { parts.push(`등기 ${rg.join(' · ')}`); tips.push('온비드 공고의 등기부상 권리' + (it.owner || (it.coown || []).length ? '\n이름은 성만 표시 (소유자는 감정평가서 기준)' : '')); }
+  let rgLine = '';
+  if (rg.length) {
+    tips.push('온비드 공고의 등기부상 권리' + (named ? '\n' + rgParts(it, false, false).join(' · ') + '\n이름은 성만 표시 (소유자는 감정평가서 기준)' : ''));
+    // 이름이 붙으면 길어지므로 등기는 한 줄 따로(넘치면 … 처리, 전체는 마우스 올리면 보임)
+    if (named) rgLine = `<span class="rg1">${rg.join(' · ')}</span>`;
+    else parts.push(`등기 ${rg.join(' · ')}`);
+  }
   if (le.length) { parts.push(`<b>점유</b> ${le.join('·')}`); tips.push('온비드 공고의 임대차 정보'); }
-  return parts.length ? `<div class="note" title="${esc(tips.join('\\n'))}">${parts.join(' <span class="ls">|</span> ')}</div>` : '';
+  return parts.length || rgLine ? `<div class="note" title="${esc(tips.join('\\n'))}">${parts.join(' <span class="ls">|</span> ')}${rgLine}</div>` : '';
 }
 function rightsLine(it) {
   const rg = rgParts(it, true);
