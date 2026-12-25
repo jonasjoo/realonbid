@@ -355,7 +355,7 @@ footer b{color:var(--green-deep)}
         <option value="coown">공유자 수 (지분)</option>
         <option value="reach" title="최저가 상한을 넣으면 나타나요">상한가 도달</option>
       </select><button type="button" id="sortBtn" class="sortdir" title="눌러서 오름차순·내림차순 바꾸기"></button><input type="hidden" id="sortDir"></div></div>
-      <div class="f fq"><label>키워드</label><input id="q" type="search" placeholder="예: 2026-19820-003, 도곡리, 수용"></div>
+      <div class="f fq"><label>키워드</label><input id="q" type="search" placeholder="예: 2026-19820-003, 도곡리" title="물건번호·지명·용도·메모 등 카드에 보이는 글자로 찾기 (예: 수용, 미보상)"></div>
     </div>
     <div class="uses" id="uses"></div>
     <div class="checks">
@@ -1657,17 +1657,22 @@ async function loadResults() {
     if (!r.ok) return;
     RS.data = await r.json();
     // 물건명이 시·도로 시작하지 않는 경우(예: '고양 일산테크노밸리…', '경북 …') 시·도 이름 바로잡기
-    const SIDO_FIX = { 경북: '경상북도', 경남: '경상남도', 충북: '충청북도', 충남: '충청남도', 전북: '전북특별자치도', 전남: '전라남도', 강원: '강원특별자치도', 제주: '제주특별자치도',
+    const SIDO_FIX = { 경북: '경상북도', 경남: '경상남도', 충북: '충청북도', 충남: '충청남도', 전북: '전북특별자치도', 전남: '전남광주통합특별시', 강원: '강원특별자치도', 제주: '제주특별자치도',
       고양: '경기도', 시흥: '경기도', 가평달전: '경기도', 진주: '경상남도', 내일동: '경상남도', 청양군: '충청남도', 서천군: '충청남도', 새만금: '전북특별자치도' };
     RS.data.items = RS.data.items.filter(x => !(x.ra > 300));
+    // 옛 이름·통합 전 이름은 지금 물건 목록과 같은 이름으로 (카드의 지역 낙찰가율도 이 이름으로 맞춰 봄)
+    const SIDO_MERGE = { 강원도: '강원특별자치도', 전라북도: '전북특별자치도', 전라남도: '전남광주통합특별시', 광주광역시: '전남광주통합특별시', 제주도: '제주특별자치도' };
     RS.data.items.forEach(x => {
+      // '*경기도', '토지(충청북도', '국유재산(인천광역시' 처럼 앞에 붙은 글자 떼기
+      x.sd = String(x.sd || '').replace(/^.*[(*]\s*/, '').trim();
+      if (SIDO_MERGE[x.sd]) x.sd = SIDO_MERGE[x.sd];
       if (/(도|특별시|광역시|특별자치시)$/.test(x.sd || '')) return;
       const fx = SIDO_FIX[x.sd] || (/밀양|^내이/.test(x.nm || '') ? '경상남도' : '');
       if (fx) { x.sg = ''; x.sd = fx; } else { x.sd = '기타'; x.sg = ''; }
     });
   } catch (e) { return; }
   $('#n-result').textContent = (RS.data.items || []).filter(x => x.d >= daysAgo(92)).length;
-  const sel = $('#rSido'), sds = [...new Set(RS.data.items.map(x => x.sd).filter(Boolean))].sort();
+  const sel = $('#rSido'), sds = [...new Set(RS.data.items.map(x => x.sd).filter(Boolean))].sort((a, b) => (a === '기타') - (b === '기타') || a.localeCompare(b, 'ko'));
   sel.innerHTML = '<option value="">전체</option>' + sds.map(v => `<option>${esc(v)}</option>`).join('');
   if (state.tab === 'result') renderResults(); else render();
 }

@@ -283,9 +283,7 @@ def build_items(raw_items, price_max, days_ahead, now, prev_rounds=None):
                 "smallLand": small_land,
                 "useM": base.get("cltrUsgMclsCtgrNm") or "",
                 "useS": base.get("cltrUsgSclsCtgrNm") or "",
-                "sido": base.get("lctnSdnm") or "",
-                "sgg": base.get("lctnSggnm") or "",
-                "emd": base.get("lctnEmdNm") or "",
+                **dict(zip(("sido", "sgg", "emd"), addr_parts(base.get("onbidCltrNm"), base.get("lctnSdnm"), base.get("lctnSggnm"), base.get("lctnEmdNm")))),
                 "landSqm": land_sqm,
                 "bldSqm": bld_sqm,
                 "appraisal": appraisal,
@@ -383,6 +381,39 @@ def _lst(v):
 def _ymd(v):
     v = str(v or "").strip()
     return f"{v[:4]}-{v[4:6]}-{v[6:8]}" if len(v) >= 8 and v[:8].isdigit() else ""
+
+
+# 온비드가 시·도/시·군·구 칸을 비워 보낼 때 물건명 주소에서 채움 (시·도 이름은 온비드 표기에 맞춤)
+SIDO_ALIAS = {
+    "서울": "서울특별시", "서울특별시": "서울특별시", "부산": "부산광역시", "부산광역시": "부산광역시",
+    "대구": "대구광역시", "대구광역시": "대구광역시", "인천": "인천광역시", "인천광역시": "인천광역시",
+    "광주": "전남광주통합특별시", "광주광역시": "전남광주통합특별시", "전남": "전남광주통합특별시", "전라남도": "전남광주통합특별시",
+    "전남광주통합특별시": "전남광주통합특별시", "대전": "대전광역시", "대전광역시": "대전광역시",
+    "울산": "울산광역시", "울산광역시": "울산광역시", "세종": "세종특별자치시", "세종특별자치시": "세종특별자치시",
+    "경기": "경기도", "경기도": "경기도", "강원": "강원특별자치도", "강원도": "강원특별자치도", "강원특별자치도": "강원특별자치도",
+    "충북": "충청북도", "충청북도": "충청북도", "충남": "충청남도", "충청남도": "충청남도",
+    "전북": "전북특별자치도", "전라북도": "전북특별자치도", "전북특별자치도": "전북특별자치도",
+    "경북": "경상북도", "경상북도": "경상북도", "경남": "경상남도", "경상남도": "경상남도",
+    "제주": "제주특별자치도", "제주도": "제주특별자치도", "제주특별자치도": "제주특별자치도",
+}
+
+
+def addr_parts(name, sido, sgg, emd):
+    sido, sgg, emd = (sido or "").strip(), (sgg or "").strip(), (emd or "").strip()
+    if sido:
+        return sido, sgg, emd
+    t = (name or "").split()
+    if not t or t[0] not in SIDO_ALIAS:
+        return sido, sgg, emd
+    sido, rest = SIDO_ALIAS[t[0]], t[1:]
+    if sido != "세종특별자치시" and rest and re.search(r"[시군구]$", rest[0]):
+        sgg, rest = rest[0], rest[1:]
+        if sgg.endswith("시") and rest and rest[0].endswith("구"):
+            sgg, rest = sgg + " " + rest[0], rest[1:]
+    if rest and re.search(r"[읍면동가로]$", rest[0]) and not re.match(r"^산?\d", rest[0]):
+        emd = rest[0]
+    return sido, sgg, emd
+
 
 
 def _masked_name(x):
