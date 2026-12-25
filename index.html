@@ -274,6 +274,7 @@ a.apsl{display:inline-block;padding:1px 9px;border-radius:999px;background:var(-
 .hist th{color:var(--mute);font-weight:600;text-align:left;padding:3px 4px;border-bottom:1px solid var(--line)}
 .hist td{padding:3px 4px;border-bottom:1px solid #eef5f1}
 .hist .more{font-size:12.5px;color:var(--mute);margin-top:3px}
+.mkl{cursor:pointer}.hist td.bnm .rsub{color:var(--mute);font-size:12px}
 .st-f{color:var(--blue);font-weight:600}.st-c{color:var(--mute)}.st-o{color:var(--green-deep);font-weight:600}
 .cond{margin-top:8px;font-size:13px;color:var(--sub);background:#f6faf8;border-radius:8px;padding:6px 9px;line-height:1.55}
 .cond b{color:var(--ink)}
@@ -292,7 +293,7 @@ a.apsl{display:inline-block;padding:1px 9px;border-radius:999px;background:var(-
 .note{font-size:12.5px;color:var(--sub);line-height:1.5;padding:0;word-break:keep-all;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bldl{font-size:12.5px;color:var(--sub);margin-top:6px;padding:0 2px}
 .bldl b{color:var(--ink)}.bldl .bad{color:var(--red)}
 .bldl.warn{background:#fdeef1;color:#7a2638;border-radius:8px;padding:5px 9px}.bldl.warn b{color:#b4233c}
-.mkt .mk-ok{color:var(--green-deep)}.mkt .mk-mid{color:var(--blue)}.mkt .mk-hi{color:var(--red)}
+.mkt .mk-ok,.lm .mk-ok{color:var(--green-deep)}.mkt .mk-mid,.lm .mk-mid{color:var(--blue)}.mkt .mk-hi,.lm .mk-hi{color:var(--red)}
 .notice{background:#fff7f8;border:1px solid #f6d3d8;color:#8a2a35;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:14px}
 .sample{background:var(--blue-soft);border:1px solid #c7dbf6;color:#1d4e9a;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:12px}
 footer{border-top:1px solid var(--line);background:#fff;padding:18px 0;font-size:13px;color:var(--sub)}
@@ -1349,7 +1350,30 @@ function mktHtml(it) {
   if (!m) return `<div class="l1"><b class="lk">낙찰</b><span class="na">비교 자료 없음</span></div>`;
   const r = it.ratio, cls = r == null ? '' : r <= m.ra * 1.15 ? 'mk-ok' : r <= m.ra * 2 ? 'mk-mid' : 'mk-hi';
   const src = `${shortArea(m.area)} ${m.lbl} ${m.per} ${m.c}건`;
-  return `<div class="l1 lf" title="${esc(m.area)} ${esc(m.lbl)} 최근 ${m.per} ${m.c}건 낙찰가율"><span class="lm"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : ''}</span><span class="ls">${esc(src)}</span></div>`;
+  const ex = expOf(it, m);
+  // 지금 최저가율은 위 가격칸에 크게 있으니, 이 줄은 '보통 몇 %'와 예상 낙찰가(또는 낙찰선)만
+  const exTxt = ex ? (ex.now ? ` → 예상 <b class="mk-ok">${won(ex.v)}</b>` : ` → 낙찰선 <b class="mk-mid">${won(ex.v)}</b>`) : (r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : '');
+  const tip = `${m.area} ${m.lbl} 최근 ${m.per} ${m.c}건\n감정가 대비 보통 ${pct(m.ra)}${m.rl ? ` · 최저가 대비 보통 ${pct(m.rl)}` : ''}${m.nAvg ? ` · 평균 ${m.nAvg.toFixed(1)}명` : ''}`
+    + (ex ? (ex.now ? `\n예상 낙찰가: 이번 회차 최저가 × 보통 ${pct(m.rl)}` : `\n이 물건은 지금 ${Math.round(r)}%라 보통 낙찰 수준(${pct(m.ra)})보다 높아 유찰 가능성이 커요. 낙찰선 = 감정가 × ${pct(m.ra)}`) : '') + '\n회차표를 펼치면 비슷한 낙찰 사례';
+  return `<div class="l1 lf mkl" data-toggle="${esc(it.id)}" title="${esc(tip)}"><span class="lm"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${exTxt}</span><span class="ls">${esc(src)}</span></div>`;
+}
+// 예상 낙찰가: 지금 최저가가 보통 낙찰 수준 안이면 '최저가 × 보통 최저가 대비 %', 아니면 '감정가 × 보통 낙찰가율'(그 근처까지 내려와야 낙찰)
+function expOf(it, m) {
+  if (!m || it.lowest == null || it.appraisal == null || m.ra == null) return null;
+  const typ = it.appraisal * m.ra / 100;
+  if (it.ratio != null && it.ratio <= m.ra * 1.15 && m.rl) return { now: true, v: Math.round(it.lowest * m.rl / 100 / 1e4) * 1e4 };
+  return { now: false, v: Math.round(typ / 1e4) * 1e4 };
+}
+// 회차표 안: 비슷한 낙찰 사례 3건 + 요약(최저가 대비 범위·입찰자)
+function caseHtml(it) {
+  const m = marketOf(it); if (!m || !m.items) return '';
+  const use = useOf(it), area = it.landSqm || it.bldSqm || 0;
+  const sim = x => (x.use === use ? 0 : 2) + (x.sg === it.sgg ? 0 : 1) + (area && (x.land || x.bld) ? Math.min(3, Math.abs(Math.log((x.land || x.bld) / area))) : 1.5);
+  const top = [...m.items].sort((a, b) => sim(a) - sim(b) || (b.d || '').localeCompare(a.d || '')).slice(0, 3);
+  const nm = x => String(x.nm || '').replace(/^\S+\s+/, '').replace(/^(\S+[시군])\s+(\S+구)\s+/, '$1 ').replace(/\*{2,}/g, '○○');
+  const rows = top.map(x => `<tr><td>${esc((x.d || '').slice(2))}</td><td class="bnm">${esc(nm(x))}<span class="rsub"> ${esc(x.use || '')}${(x.land || x.bld) ? ' · ' + Math.round(x.land || x.bld).toLocaleString() + '㎡' : ''}</span></td><td>${won(x.sold)}</td><td>${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ? x.n + '명' : '-'}</td></tr>`).join('');
+  const sum = [`감정가 대비 보통 <b>${pct(m.ra)}</b>`, m.rl ? `최저가 대비 보통 <b>${pct(m.rl)}</b>${m.rlLo && m.rlHi && m.rlHi > m.rlLo ? ` (${pct(m.rlLo)}~${pct(m.rlHi)})` : ''}` : '', m.nAvg ? `평균 ${m.nAvg.toFixed(1)}명` : '', m.solo != null ? `단독 ${Math.round(m.solo)}%` : ''].filter(Boolean).join(' · ');
+  return `<div class="hist"><b>비슷한 낙찰 사례</b> <span>${esc(shortArea(m.area))} ${esc(m.lbl)} ${esc(m.per)} ${m.c}건</span><div class="area-sub" style="margin-top:3px">${sum}</div><table><tr><th>개찰</th><th>물건</th><th>낙찰가</th><th>감정가<br>대비</th><th>최저가<br>대비</th><th>입찰</th></tr>${rows}</table></div>`;
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
 // 건축물대장 한 줄: 건물 물건은 용도·구조·층수·연도, 토지만 물건은 '이 땅에 건물 있음'
@@ -1581,7 +1605,7 @@ function card(it) {
       <div class="l1" style="grid-column:span 2" title="${esc(it.prpt)} · ${esc(it.org)}">${esc(it.prpt)} · ${esc(it.org)}</div>
       <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span>${it.apsl ? ` · ${apslLink(it.apsl)}` : ''}</div>
     </div>
-    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
+    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${caseHtml(it)}${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
       <a class="btn sm" href="https://map.naver.com/p/search/${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="네이버 지도에서 위치·거리뷰·지적편집도 보기">지도</a>
@@ -1740,7 +1764,16 @@ function marketOf(it) {
   outer: for (const [sc, days, per] of scopes) for (const [pred, lbl] of preds) {
     const from = daysAgo(days);
     const a = RS.data.items.filter(x => x.d >= from && (sc === 'all' || x.sd === it.sido) && (sc !== 'sgg' || x.sg === it.sgg) && pred(x));
-    if (a.length >= MIN) { r = { area: sc === 'all' ? '전국' : sc === 'sido' ? it.sido : it.sgg, per, c: a.length, ra: median(a.map(x => x.ra)), lbl: lbl + (sh ? ' 지분' : '') }; break outer; }
+    if (a.length >= MIN) {
+      // 최저가 대비 낙찰가(%)는 감정가 대비보다 안정적: 가운데값과 가운데 50% 범위, 입찰자 수
+      const rls = a.map(x => x.rl).filter(v => v != null && v > 0 && v < 1000).sort((p, q) => p - q);
+      const q = f => rls.length ? rls[Math.min(rls.length - 1, Math.floor(f * rls.length))] : null;
+      const ns = a.map(x => x.n).filter(v => v > 0);
+      r = { area: sc === 'all' ? '전국' : sc === 'sido' ? it.sido : it.sgg, per, c: a.length, ra: median(a.map(x => x.ra)), lbl: lbl + (sh ? ' 지분' : ''),
+        rl: median(rls), rlLo: q(0.25), rlHi: q(0.75), nAvg: ns.length ? ns.reduce((p, v) => p + v, 0) / ns.length : null,
+        solo: ns.length ? ns.filter(v => v === 1).length / ns.length * 100 : null, items: a };
+      break outer;
+    }
   }
   return (mktCache[key] = r);
 }
@@ -2158,11 +2191,12 @@ $('#list').addEventListener('click', e => {
     return;
   }
   const b = e.target.closest('[data-toggle]'); if (!b) return;
-  const box = document.getElementById('r-' + b.dataset.toggle);
+  const box = document.getElementById('r-' + b.dataset.toggle); if (!box) return;
   box.classList.toggle('open');
   const open = box.classList.contains('open');
-  b.textContent = open ? '회차표 ▲' : '회차표 ▼';
-  b.classList.toggle('on', open);
+  // 낙찰 줄을 눌러 열었어도 글자는 회차표 버튼에만 바꿈
+  const btn = b.tagName === 'BUTTON' ? b : (b.closest('.card') || document).querySelector('button[data-toggle]');
+  if (btn) { btn.textContent = open ? '회차표 ▲' : '회차표 ▼'; btn.classList.toggle('on', open); }
 });
 $('#uses').addEventListener('click', e => {
   const chip = e.target.closest('.uchip'), gl = e.target.closest('.gl[data-group]');
