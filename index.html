@@ -457,12 +457,14 @@ const ratioColor = r => r == null ? 'var(--mute)' : r <= 50 ? 'var(--red)' : r <
 const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.firstSeen + 'T00:00:00+09:00'); return (Date.now() - d) / 864e5 <= 7; };
 const nowS = () => { const d = new Date(Date.now() + 9*3600e3); return d.toISOString().slice(0,16).replace('T',' '); };
 const windowRounds = it => { const n = nowS(), lim = (state.data.rangeEnd || '9999') + ' 23:59'; return (it.rounds || []).filter(r => r.end && r.end >= n && r.start && r.start <= lim); };
-// 최저가 상한을 직접 넣었으면 그 금액 기준으로, 아니면 수집 기준으로 '언제 내려오는지' 계산
+// 최저가 상한을 직접 넣었으면 그 금액 기준으로, 아니면 수집 기준으로 '언제 내려오는지' 계산 (4주 뒤 회차까지)
 const reachOf = it => {
   const cap = parseFloat(($('#maxPrice') || {}).value) * 1e4 || 0;
   if (!cap) return it.reach ? { ...it.reach, cap: state.data.priceMax } : null;
   if (it.lowest != null && it.lowest <= cap) return null;
-  const r = windowRounds(it).find(r => r.lowest != null && r.lowest <= cap);
+  // 너무 먼 회차는 그 사이 낙찰·취소될 수 있어서, 4주 뒤 회차(달력 주 기준)까지만 봄
+  const lim = kstDay(weekMon() + 28);
+  const r = windowRounds(it).find(r => r.lowest != null && r.lowest <= cap && r.start.slice(0, 10) < lim);
   return r ? { nsq: r.nsq, start: r.start, lowest: r.lowest, cap } : null;
 };
 // 압류재산은 캠코 주간 공매 번호(연도별), 그 외는 물건별 회차
@@ -1258,7 +1260,7 @@ function filtered(noStart) {
     if (sd && it.sido !== sd) return false;
     if (sg && it.sgg !== sg) return false;
     if (state.uses.size && !state.uses.has(useOf(it))) return false;
-    if (maxP && !windowRounds(it).some(r => r.lowest != null && r.lowest <= maxP)) return false;
+    if (maxP && !((it.lowest != null && it.lowest <= maxP) || reachOf(it))) return false;
     if ($('#onlyNow').checked && reachOf(it)) return false;
     if (maxR && !(it.ratio != null && it.ratio <= maxR)) return false;
     if (minF && it.fails < minF) return false;
