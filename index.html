@@ -289,7 +289,7 @@ a.apsl{display:inline-block;padding:1px 9px;border-radius:999px;background:var(-
 .mkt .mk4{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt .mk2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mkt+.mkt{margin-top:5px}
-.note{font-size:12.5px;color:var(--sub);line-height:1.5;padding:0 2px;word-break:keep-all;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bldl{font-size:12.5px;color:var(--sub);margin-top:6px;padding:0 2px}
+.note{font-size:12.5px;color:var(--sub);line-height:1.5;padding:0;word-break:keep-all;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bldl{font-size:12.5px;color:var(--sub);margin-top:6px;padding:0 2px}
 .bldl b{color:var(--ink)}.bldl .bad{color:var(--red)}
 .bldl.warn{background:#fdeef1;color:#7a2638;border-radius:8px;padding:5px 9px}.bldl.warn b{color:#b4233c}
 .mkt .mk-ok{color:var(--green-deep)}.mkt .mk-mid{color:var(--blue)}.mkt .mk-hi{color:var(--red)}
@@ -459,6 +459,7 @@ const isNew = it => { if (!it.firstSeen) return false; const d = new Date(it.fir
 const nowS = () => { const d = new Date(Date.now() + 9*3600e3); return d.toISOString().slice(0,16).replace('T',' '); };
 const windowRounds = it => { const n = nowS(), lim = (state.data.rangeEnd || '9999') + ' 23:59'; return (it.rounds || []).filter(r => r.end && r.end >= n && r.start && r.start <= lim); };
 // 최저가 상한을 직접 넣었으면 그 금액 기준으로, 아니면 수집 기준으로 '언제 내려오는지' 계산 (4주 뒤 회차까지)
+const capOf = () => (parseFloat(($('#maxPrice') || {}).value) * 1e4 || 0) || state.data.priceMax || 0;
 const reachOf = it => {
   const cap = parseFloat(($('#maxPrice') || {}).value) * 1e4 || 0;
   if (!cap) return it.reach ? { ...it.reach, cap: state.data.priceMax } : null;
@@ -511,7 +512,8 @@ function areaLines(it) {
       const subs = [d && d.total && d.total >= area ? `전체 ${sqmTxt(d.total)}` : '', frac ? `지분 ${esc(frac)}` : ''].filter(Boolean);
       return { h: `${label}${unit ? '' : ' 지분'} <b>${sqmTxt(area)}</b>${ratio}`, sub: subs.join(' · ') };
     }
-    return { h: `${label}${unit ? '' : ' 전체'} <b>${sqmTxt(area)}</b>` };
+    // 일괄매각은 공고 면적이 대표 필지 하나뿐인 경우가 많아 '전체' 대신 '대표 필지'로 (합계는 아래 일괄 줄)
+    return { h: `${label}${unit ? '' : (it.batch && it.bat && (kind === 'land' ? it.bat.land : it.bat.bld) > area * 1.05) ? ' (대표 필지)' : ' 전체'} <b>${sqmTxt(area)}</b>` };
   };
   // 면적은 한 줄에 하나씩(전체 폭) — 칸이 좁아 두 줄로 밀리지 않게. 매각에서 빠진 쪽은 같은 줄 끝에 '○○ 제외'
   // 매각에서 빠진 쪽(건물 제외 등)은 둘째 줄 끝에 — 첫 줄이 넘쳐 두 줄로 밀리지 않게
@@ -1457,7 +1459,7 @@ function rightsLine(it) {
   const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
   const le = Object.entries(ls).map(([t, mvs]) => { const m = mvs.filter(Boolean).sort()[0]; return `${esc(t)} <b>${mvs.length}${RG_UNIT(t)}</b>${m ? ` (전입 ${esc(m.slice(2, 7).replace('-', '.'))})` : ''}`; });
   if (!rg.length && !le.length) return '';
-  return `<div class="rgl" title="온비드 공고의 등기부상 권리·임대차 정보 (이름은 가려져 있음)">${rg.length ? `<div class="l1"><span class="k">등기</span> ${rg.join(' · ')}</div>` : ''}${le.length ? `<div class="l1"><span class="k">점유</span> ${le.join(' · ')}</div>` : ''}</div>`;
+  return `<div class="rgl" title="온비드 공고의 등기부상 권리·임대차 정보 (이름은 성만 표시)">${rg.length ? `<div class="l1"><span class="k">등기</span> ${rg.join(' · ')}</div>` : ''}${le.length ? `<div class="l1"><span class="k">점유</span> ${le.join(' · ')}</div>` : ''}</div>`;
 }
 // 회차표 펼침: 위치·이용 현황, 배분요구 종기
 function infoHtml(it) {
@@ -1990,7 +1992,7 @@ function render() {
     <div class="stat">평균 최저가율<b>${avgR === '-' ? '-' : avgR + '%'}</b></div>
     <div class="stat">이번 주 입찰<b>${soon}건</b></div>
     <div class="stat">신규<b>${list.filter(isNew).length}건</b></div>
-    ${state.data.priceMax ? `<div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>` : ''}`;
+    ${(state.data.priceMax || +$('#maxPrice').value) ? `<div class="stat">4주 안에 상한 도달<b>${list.filter(i => reachOf(i)).length}건</b></div>` : ''}`;
   // 키워드는 맞는데 다른 조건(탭·시도·용도·가격 등) 때문에 안 보이는 물건 수
   {
     const qw = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -2038,7 +2040,7 @@ function setTab(t, silent) {
 
 function exportCsv() {
   const rows = state.view || [];
-  const head = ['구분','물건명','시도','시군구','읍면동','용도','토지㎡','토지평','건물㎡','감정가','최저입찰가','최저가율%','평당최저가','유찰','회차','입찰시작','입찰마감','기준가진입회차','진입회차시작','진입회차최저가','재산유형','기관','수의계약','물건관리번호','온비드링크','메모'];
+  const head = ['구분','물건명','시도','시군구','읍면동','용도','토지㎡','토지평','건물㎡','감정가','최저입찰가','최저가율%','평당최저가','유찰','회차','입찰시작','입찰마감','상한가도달회차','도달회차시작','도달회차최저가','재산유형','기관','수의계약','물건관리번호','온비드링크','메모'];
   const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
   const lines = rows.map(i => [
     [i.share && '지분', i.smallLand && '토지'].filter(Boolean).join('/'),
@@ -2046,7 +2048,7 @@ function exportCsv() {
     i.landSqm ?? '', i.landSqm ? pyeong(i.landSqm).toFixed(1) : '', i.bldSqm ?? '',
     i.appraisal ?? '', i.lowest ?? (i.lowestText || ''), i.ratio ?? '', ppp(i) ? Math.round(ppp(i)) : '',
     i.fails, nsqLabel(i.nsq, i.start, i), i.start ?? '', i.end ?? '',
-    i.reach ? nsqLabel(i.reach.nsq, i.reach.start, i) : '(현재)', i.reach ? i.reach.start : '', i.reach ? i.reach.lowest : '',
+    ...(rc => rc ? [nsqLabel(rc.nsq, rc.start, i), rc.start, rc.lowest] : [(capOf() && i.lowest != null && i.lowest <= capOf()) ? '(현재)' : '', '', ''])(reachOf(i)),
     i.prpt, i.org, i.pvct ? 'Y' : 'N', i.id, i.link ?? '', memos[i.id] || ''
   ].map(q).join(','));
   const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
