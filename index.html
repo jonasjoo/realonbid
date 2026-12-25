@@ -1639,7 +1639,7 @@ function updateUseChips() {
     const few = n <= 1 && !state.uses.has(u);
     b.hidden = few && !state.usesMore; if (few) hid++;
   });
-  const mb = $('#useMore'); if (mb) { mb.hidden = !hid; mb.textContent = state.usesMore ? '1건 용도 접기 ▴' : `1건 용도 ${hid}개 더 ▾`; }
+  const mb = $('#useMore'); if (mb) { mb.hidden = !hid; mb.textContent = state.usesMore ? '나머지 용도 접기 ▴' : `나머지 용도 ${hid}개 ▾`; mb.title = '물건이 1건 이하인 용도는 접어 두었어요'; }
   const all = $('#useAll'); if (all) all.classList.toggle('on', state.uses.size === 0);
 }
 
