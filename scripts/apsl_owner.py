@@ -36,6 +36,13 @@ STOP = {"의뢰인", "소유자", "대상업체명", "목록표시", "근거", "
         "건명", "소유물건", "토지", "건물", "공매", "등기사항전부증명서", "외"}
 
 
+# 소유자가 아닌 글자(의뢰인·감정평가법인·담당자 직함): 이런 말이 섞이면 버림
+BAD = re.compile(r"자산관리공사|감정평가|감정서|평가법인|평가사|본부장|지역본부|지사|의뢰|제출|번호")
+# 사람 이름은 흔한 성으로 시작할 때만 (또는·및 같은 낱말을 이름으로 잘못 읽지 않게)
+SURNAME2 = ("남궁", "선우", "제갈", "황보", "독고", "사공", "서문", "동방", "어금", "망절")
+SURNAME1 = set("김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예봉경봉사부가복태목형계피두감음빈동온호범좌팽승간상갈단견당화창")
+
+
 def key_of(url):
     m = re.search(r"atchFileLstNo=(\d+).*?atchSn=(\d+)", url)
     return f"{m.group(1)}_{m.group(2)}" if m else None
@@ -49,10 +56,12 @@ def mask(raw):
     more = re.search(r"외\s*(\d+)\s*(?:인|명)?", raw)
     tail = f" 외 {more.group(1)}명" if more else ""
     base = raw[:more.start()].strip() if more else raw
+    if BAD.search(re.sub(r"\s+", "", base)):
+        return None
     if ORG.search(base):
         return re.sub(r"\s+", "", base)[:24] + tail
     nm = re.sub(r"\s+", "", base)
-    if re.fullmatch(r"[가-힣]{2,5}", nm) and nm not in STOP:
+    if re.fullmatch(r"[가-힣]{2,5}", nm) and nm not in STOP and (nm[0] in SURNAME1 or nm[:2] in SURNAME2):
         return nm[0] + "○○" + tail
     return None
 
