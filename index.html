@@ -59,6 +59,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .uchip.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
 .uchip.on small{color:#e3f7ec}
 .uchip.zero{opacity:.45}
+.uchip.preset{display:inline-flex;align-items:center;gap:4px;background:#eef7f1;border-color:#bfe0cc;color:var(--green-deep);font-weight:600}.uchip .pdel{border:none;background:none;color:var(--mute);cursor:pointer;font-size:14px;line-height:1;padding:0 0 0 2px}.uchip .pdel:hover{color:var(--red)}
 .uchip.ufew{border-style:dashed;color:var(--mute)}
 .checks{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;color:var(--sub)}
 .checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
@@ -114,7 +115,8 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .satpanel .leaflet-popup-content{margin:9px 12px}
 .star{position:absolute;top:10px;right:10px;border:none;background:none;font-size:21px;line-height:1;cursor:pointer;color:#c5d3cc;padding:2px}
 .star.on{color:#f2c200}
-.memo-ic{position:absolute;top:11px;right:38px;border:1px solid #bfe4d8;background:#f2fbf8;color:#23866b;font-size:14px;line-height:1;width:26px;height:26px;border-radius:7px;cursor:pointer;padding:0}
+.share-ic{position:absolute;top:11px;right:38px;z-index:3;border:1px solid var(--line);background:#fbfdfc;color:var(--sub);font-size:14px;line-height:1;width:26px;height:26px;border-radius:7px;cursor:pointer;padding:0}.share-ic:hover{border-color:var(--green);color:var(--green)}
+.memo-ic{position:absolute;top:11px;right:68px;border:1px solid #bfe4d8;background:#f2fbf8;color:#23866b;font-size:14px;line-height:1;width:26px;height:26px;border-radius:7px;cursor:pointer;padding:0}
 .card:has(.memo-ic) .head{padding-right:62px}
 .tip{position:relative}
 .tip::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 6px);background:#1f3b30;color:#fff;font-size:12.5px;font-weight:500;line-height:1.4;white-space:nowrap;padding:5px 9px;border-radius:7px;box-shadow:0 3px 10px rgba(0,0,0,.18);opacity:0;pointer-events:none;transform:translateY(3px);transition:opacity .15s,transform .15s;z-index:20}
@@ -177,10 +179,11 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .aline .a1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aline .area-sub{display:block;word-break:keep-all}
 @media (max-width:420px){.crow{grid-template-columns:28px minmax(0,1fr);gap:6px;padding:7px 8px}.card{padding:12px}}
 /* 배지: 카드 전체 폭 한 줄, 넘치면 옆으로 밀어 보기 (두 줄로 내려가 아래가 밀리지 않게) */
-.chips.crow1{align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-right:30px;margin-bottom:-2px}
+.chips.crow1{align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-right:62px;margin-bottom:-2px}
 .chips.crow1::-webkit-scrollbar{display:none}
 .chips.crow1 .chip{flex:0 0 auto}
-.card:has(.memo-ic) .chips.crow1{padding-right:62px}
+.card:has(.memo-ic) .chips.crow1{padding-right:92px}
+.chip.c-same{background:#e6f4ff;color:#1d5fa8;cursor:pointer}
 .addr{font-size:13.5px;color:var(--sub);margin-top:5px}
 .prices{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;background:#f7fbf9;border-radius:10px;padding:9px 11px}
 .prices .k{font-size:12.5px;color:var(--mute)}
@@ -355,18 +358,20 @@ footer b{color:var(--green-deep)}
         <option value="low">최저가</option>
         <option value="ratio">최저가율</option>
         <option value="pyeong">평당 최저가</option>
+        <option value="mkt" title="실거래 시세(지분은 내 몫) 대비 최저가. 실거래가 적거나 편차 큰 물건은 뒤로">시세 대비 최저가</option>
         <option value="coown">공유자 수 (지분)</option>
         <option value="reach" title="최저가 상한을 넣으면 나타나요">상한가 도달</option>
       </select><button type="button" id="sortBtn" class="sortdir" title="눌러서 오름차순·내림차순 바꾸기"></button><input type="hidden" id="sortDir"></div></div>
       <div class="f fq"><label>키워드</label><input id="q" type="search" placeholder="예: 2026-19820-003, 도곡리" title="물건번호·지명·용도·메모 등 카드에 보이는 글자로 찾기 (예: 수용, 미보상)"></div>
     </div>
     <div class="uses" id="uses"></div>
+      <div class="ugroup" id="presets" style="display:none"></div>
     <div class="checks">
       <label class="tip" data-tip="지금 최저가가 상한 이하인 물건만"><input type="checkbox" id="onlyNow"> 지금 최저가 기준</label>
       <label class="tip" data-tip="최근 7일 안에 새로 올라온 물건만"><input type="checkbox" id="onlyNew"> 신규(7일 이내)만</label>
       <label class="tip" data-tip="여러 필지를 묶어 파는 물건 빼기"><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
       <label class="tip" data-tip="입찰 회차가 끝나고 수의계약만 남은 물건(대부분 신탁사·일반재산) 빼기. 기본으로 켜져 있어요"><input type="checkbox" id="hidePvct" checked> 수의계약 빼기</label>
-      <button class="btn" id="reset" style="margin-left:auto">조건 초기화</button>
+      <button class="btn" id="presetSave" style="margin-left:auto" title="지금 검색 조건에 이름을 붙여 저장">조건 저장</button><button class="btn" id="reset">조건 초기화</button>
     </div>
     <div id="msg"></div>
   </section>
@@ -1188,8 +1193,12 @@ async function load() {
     });
     $('#updated').innerHTML = `<span id="usesProg" class="usesprog"></span>최근 수집 <b>${esc(data.updatedAt)}</b><br>${data.priceMax ? `최저가 <b>${won(data.priceMax)} 이하</b> · ` : ''}입찰 <b>${esc((data.updatedAt||'').slice(5,10))} ~ ${esc((data.rangeEnd||'').slice(5))}</b>`;
     if (data.sample) $('#msg').innerHTML = '<div class="sample">지금 보이는 목록은 화면 확인용 <b>샘플 데이터</b>입니다. 인증키를 넣고 수집이 돌면 실제 온비드 물건으로 바뀝니다.</div>';
+    // 같은 땅(같은 지번)에 지금 공매 중인 다른 물건(다른 지분 등)
+    LAND_GROUP = {};
+    data.items.forEach(it => { const k = landKey(it.name); if (k) (LAND_GROUP[k] = LAND_GROUP[k] || []).push(it.id); });
     buildOptions();
     restore();
+    renderPresets();
     render();
     setTimeout(prefetchUses, 2500);  // 화면 카드 토지정보가 먼저 뜨게 조금 뒤에 시작
   } catch (e) {
@@ -1254,7 +1263,7 @@ function searchText(it) {
     (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
 }
 // 정렬 기준마다 기본 방향과 버튼 글자
-const SORT_DIR = { end: ['asc', '빠른순', '늦은순'], new: ['desc', '오래된순', '최신순'], low: ['asc', '낮은순', '높은순'], ratio: ['asc', '낮은순', '높은순'], pyeong: ['asc', '낮은순', '높은순'], coown: ['asc', '적은순', '많은순'], reach: ['asc', '빠른순', '늦은순'] };
+const SORT_DIR = { end: ['asc', '빠른순', '늦은순'], new: ['desc', '오래된순', '최신순'], low: ['asc', '낮은순', '높은순'], ratio: ['asc', '낮은순', '높은순'], pyeong: ['asc', '낮은순', '높은순'], mkt: ['asc', '낮은순', '높은순'], coown: ['asc', '적은순', '많은순'], reach: ['asc', '빠른순', '늦은순'] };
 const sortDirOf = s => { const v = $('#sortDir').value; return v === 'asc' || v === 'desc' ? v : (SORT_DIR[s] || SORT_DIR.end)[0]; };
 function updateSortBtn() {
   const s = $('#sort').value || 'end', d = SORT_DIR[s] || SORT_DIR.end, desc = sortDirOf(s) === 'desc';
@@ -1287,6 +1296,37 @@ function updateFavBar() {
   const all = tabItems(), cnt = t => all.filter(it => (memos[it.id] || '').includes(t)).length;
   const tags = MEMO_TAGS.filter(t => cnt(t) || FAV.tag === t);
   $('#favTags').innerHTML = tags.length ? `<button class="uchip${FAV.tag ? '' : ' on'}" data-ftag="">전체 ${all.length}</button>` + tags.map(t => `<button class="uchip${FAV.tag === t ? ' on' : ''}" data-ftag="${esc(t)}">${esc(t)}<small>${cnt(t)}</small></button>`).join('') : '';
+}
+// 카톡 공유용 요약: 휴대폰은 공유 창, PC는 복사
+function shareText(it) {
+  const q = it.sqms && it.sqms.land, sh = it.share && q && q.ratio ? ` · 지분 ${q.ratio}` : (it.share ? ' · 지분' : '');
+  const area = it.landSqm ? `${Math.round(it.landSqm).toLocaleString()}㎡` : it.bldSqm ? `건물 ${Math.round(it.bldSqm).toLocaleString()}㎡` : '';
+  const m = marketOf(it), ex = expOf(it, m);
+  const lines = [
+    `[리얼공매] ${addrOf(it)} (${[it.useS || it.useM, area].filter(Boolean).join(', ')}${sh})`,
+    `감정가 ${won(it.appraisal)} / 최저가 ${it.lowest != null ? won(it.lowest) : (it.lowestText || '-')}${it.ratio != null ? ` (${Math.round(it.ratio)}%)` : ''} · 유찰 ${it.fails || 0}회`,
+    `입찰 ${(it.start || '').slice(2)} ~ ${(it.end || '').slice(5)} · ${it.prpt || ''}${it.org ? ' · ' + it.org.replace(/\s+/g, ' ') : ''}`,
+    ex ? (ex.now ? `예상 낙찰 ${won(ex.v)} (참고)` : `낙찰선 ${won(ex.v)} (지금은 유찰 가능성↑, 참고)`) : '',
+    `물건번호 ${it.id}`,
+    it.link || ''
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+// 저장한 검색 조건 (이 기기에만)
+let PRESETS = []; try { PRESETS = JSON.parse(localStorage.getItem('realgongmae-presets') || '[]'); } catch (e) {}
+const savePresets = () => { try { localStorage.setItem('realgongmae-presets', JSON.stringify(PRESETS)); } catch (e) {} };
+function renderPresets() {
+  const el = $('#presets'); if (!el) return;
+  el.innerHTML = PRESETS.length ? `<span class="gl">내 조건 ▸</span><div class="ulist">${PRESETS.map((p, i) => `<span class="uchip preset" data-preset="${i}" title="눌러서 이 조건으로 보기">${esc(p.name)}<button class="pdel" data-pdel="${i}" title="지우기">×</button></span>`).join('')}</div>` : '';
+  el.style.display = PRESETS.length ? '' : 'none';
+}
+function applyPreset(p) {
+  const v = p.v || {};
+  if (v.tab) setTab(v.tab, true);
+  state.uses = new Set(v.uses || []);
+  $('#sido').value = v.sido || ''; updateSgg(v.sgg || '');
+  FILTER_IDS.filter(id => id !== 'sido' && id !== 'sgg').forEach(id => { const el = $('#' + id); if (!(id in v)) return; if (el.type === 'checkbox') el.checked = !!v[id]; else el.value = v[id]; });
+  render(); toast(`'${p.name}' 조건으로 봅니다`);
 }
 function filtered(noStart) {
   const sd = $('#sido').value, sg = $('#sgg').value;
@@ -1332,6 +1372,7 @@ function filtered(noStart) {
     low: it => it.lowest ?? null,
     ratio: it => it.ratio ?? null,
     pyeong: it => ppp(it) ?? null,
+    mkt: it => mktRatio(it),
     new: it => it.firstSeen || null,
     coown: it => coOwn(it) ?? null,
     // 상한가 도달: 이미 상한 이하 → 다음 회차에 상한 이하가 되는 물건(빠른 회차부터) → 나머지는 모름
@@ -1444,6 +1485,8 @@ function bldHtml(it) {
   if (kind === 'land') return `<div class="bldl warn l1" title="토지만 매각: 땅 위 건물은 다른 사람 소유일 수 있음 → 법정지상권·지료 확인\n${bldDesc(b).replace(/<[^>]+>/g, '')}${more}"><b>이 땅에 건물 있음</b> · ${bldDesc(b)}${more}</div>`;
   return `<div class="bldl l1" title="${bldDesc(b).replace(/<[^>]+>/g, '')}${more}">${bldDesc(b)}${more}</div>`;
 }
+// 시세 대비 최저가(%): 믿을 만한 실거래(3건 이상·편차 4배 이내)일 때만. 지분은 '땅 전체가 팔릴 때 내 몫' 대비
+const mktRatio = it => { const t = it.trade; if (!t || !t.med || !t.mine || t.ref || it.batch || t.n < 3 || t.sim === false || (t.lo && t.hi && t.hi / t.lo > 4) || gnsHouse(it)) return null; const v = t.mine / t.med * 100; return v >= 5 && v <= 1000 ? v : null; };  // 5% 미만·10배 초과는 비교 거래가 안 맞는 경우가 대부분이라 뺌
 function tradeHtml(it) {
   const t = it.trade;
   if (!t || !t.med) return `<div class="l1"><b class="lk">실거래</b><span class="na">자료 없음</span></div>`;
@@ -1453,17 +1496,17 @@ function tradeHtml(it) {
   const rng = t.lo && t.hi && t.hi > t.lo ? `\n가운데 50% 범위: 평당 ${won(t.lo)} ~ ${won(t.hi)}` : '';
   const list = (t.recent || []).slice(0, 5).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${(+r.a).toLocaleString()}㎡ 평당 ${won(pp(r))}`).join('\n');
   // 믿을 만한 정도: 1~2건이거나 범위가 4배 넘게 벌어지면 흐리게
-  const few = t.n < 3, wide = !few && t.lo && t.hi && t.hi / t.lo > 4;
+  const few = t.n < 3, wide = !few && ((t.lo && t.hi && t.hi / t.lo > 4) || t.sim === false);
   const weak = few || wide;
-  const tag = few ? '참고' : wide ? '편차 큼' : '';
+  const tag = few ? '참고' : t.sim === false ? '면적 다름' : wide ? '편차 큼' : '';
   const x = t.mine && !t.ref && !it.batch && t.mine <= 7e8 ? t.mine / t.med : null;
   const cls = x == null || weak ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
   // 시세 환산: 실거래 평당 가운데값 × 이 물건 면적(지분이면 지분 면적 = 땅 전체가 팔릴 때 내 몫)
   // 근생주택 의심 호실은 상가 실거래와 실제 쓰임이 달라 환산하지 않음
   const conv = x != null && it.lowest && !gnsHouse(it) ? Math.round(t.med * (it.lowest / t.mine) / 1e4) * 1e4 : null;
   const who = it.share ? '이 지분(땅 전체가 팔릴 때 몫)' : saleKind(it) === 'land' ? '이 땅' : '이 물건';
-  const tip = `${src}${rng}${conv ? `\n${who} 시세 환산 ${won(conv)}` : ''}${weak ? '\n거래가 적거나 값이 많이 벌어져 참고만 하세요' : ''}\n${list}`;
-  const extra = conv ? ` · 환산 <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : gnsHouse(it) ? ' · 상가 기준(참고)' : '';
+  const tip = `${src}${rng}${t.sim === false ? '\n이 땅과 면적이 비슷한 거래가 모자라 면적이 다른 거래까지 썼어요' : ''}${conv ? `\n${who} 시세 환산 ${won(conv)} · 최저가는 그 ${Math.round(it.lowest / conv * 100)}%` : ''}${weak ? '\n거래가 적거나 값이 많이 벌어져 참고만 하세요' : ''}\n${list}`;
+  const extra = conv ? ` · ${it.share ? '몫' : '환산'} <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : gnsHouse(it) ? ' · 상가 기준(참고)' : '';
   return `<div class="l1 lf${weak ? ' weak' : ''}" title="${esc(tip)}"><span class="lm"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${extra}</span><span class="ls">${tag ? `<span class="wk">${tag}</span> · ` : ''}${esc(shortArea(t.area))} ${t.n}건</span></div>`;
 }
 function histHtml(it) {
@@ -1597,6 +1640,7 @@ function card(it) {
   // 한 줄에 들어가도록 중요한 것부터: 지분 → 용도 → D-day → 신규 → 신탁 → 농취증 → 수의계약 ('토지'는 용도로 보이므로 생략)
   if (it.share) chips.push('<span class="chip c-share">지분</span>');
   if (it.useS || it.useM) chips.push(`<span class="chip c-use">${esc(it.useS || it.useM)}</span>`);
+  { const n = sameLandNow(it); if (n) chips.push(`<span class="chip c-same" data-sameland="${esc(addrOf(it))}" title="같은 지번의 다른 물건(다른 지분 등) ${n}건도 지금 공매 중 · 눌러서 모아 보기">같은 땅 +${n}</span>`); }
   if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
   if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
@@ -1616,6 +1660,7 @@ function card(it) {
   const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (rc && r.nsq === rc.nsq && r.start === rc.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
   return `<article class="card ${fav ? 'fav' : ''}">
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
+    <button class="share-ic" data-share="${esc(it.id)}" title="카톡 등에 보낼 요약 복사">↗</button>
     ${fav && !memos[it.id] ? `<button class="memo-ic" data-memo="${esc(it.id)}" title="메모 쓰기">✎</button>` : ''}
     <div class="chips crow1">${chips.join('')}</div>
     <div class="head">
@@ -1790,6 +1835,8 @@ const mkIsBld = x => (x.bld > 0 && !/^(대지|전|답|임야|주차장|공장용
 // 같은 땅(같은 지번)·같은 사건(같은 체납자, 물건번호 앞자리 같음)의 낙찰 기록: 지분 비교에 가장 정확
 const landKey = nm => { const m = String(nm || '').replace(/^\S+\s+/, '').match(/^(.*?\d+(?:-\d+)?)(?=\s|,|$)/); return m ? m[1].replace(/\s+/g, '') : ''; };
 const sameCache = {};
+let LAND_GROUP = {};
+const sameLandNow = it => { const g = LAND_GROUP[landKey(it.name)] || []; return g.length > 1 ? g.length - 1 : 0; };
 function sameOf(it) {
   if (!RS.data) return null;
   if (it.id in sameCache) return sameCache[it.id];
@@ -2183,6 +2230,19 @@ $('#sortBtn').addEventListener('click', () => { const s = $('#sort').value || 'e
 $('#favSort').addEventListener('change', () => { FAV.sort = $('#favSort').value; FAV.dir = ''; saveFav(); render(); });
 $('#favDir').addEventListener('click', () => { FAV.dir = favDirOf() === 'desc' ? 'asc' : 'desc'; saveFav(); render(); });
 $('#favTags').addEventListener('click', e => { const b = e.target.closest('[data-ftag]'); if (!b) return; FAV.tag = b.dataset.ftag; saveFav(); render(); });
+$('#presetSave').addEventListener('click', () => {
+  const name = (prompt('이 검색 조건의 이름 (예: 경기 지분 3천 이하)') || '').trim(); if (!name) return;
+  const v = { tab: state.tab, uses: [...state.uses] };
+  FILTER_IDS.forEach(id => { const el = $('#' + id); v[id] = el.type === 'checkbox' ? el.checked : el.value; });
+  const i = PRESETS.findIndex(p => p.name === name);
+  if (i >= 0) PRESETS[i] = { name, v }; else PRESETS.push({ name, v });
+  savePresets(); renderPresets(); toast(`'${name}' 저장했습니다`);
+});
+$('#presets').addEventListener('click', e => {
+  const d = e.target.closest('[data-pdel]');
+  if (d) { const p = PRESETS[+d.dataset.pdel]; if (p && confirm(`'${p.name}' 조건을 지울까요?`)) { PRESETS.splice(+d.dataset.pdel, 1); savePresets(); renderPresets(); } return; }
+  const c = e.target.closest('[data-preset]'); if (c) applyPreset(PRESETS[+c.dataset.preset]);
+});
 // 키워드만 남기고 다른 조건 모두 풀기
 document.addEventListener('click', e => {
   if (!e.target.closest('#hintClear')) return;
@@ -2242,6 +2302,16 @@ $('#list').addEventListener('click', e => {
     } catch (err) { prompt('아래 주소를 복사해서 토지이음에 붙여넣으세요', addr); go(); }
     return;
   }
+  const shb = e.target.closest('[data-share]');
+  if (shb) {
+    const it = state.data.items.find(i => i.id === shb.dataset.share); if (!it) return;
+    const text = shareText(it);
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) { navigator.share({ text }).catch(() => {}); return; }
+    try { navigator.clipboard.writeText(text).then(() => toast('요약 복사됨 · 카톡에 붙여 넣으세요'), () => prompt('아래를 복사하세요', text)); } catch (err) { prompt('아래를 복사하세요', text); }
+    return;
+  }
+  const slb = e.target.closest('[data-sameland]');
+  if (slb) { $('#q').value = slb.dataset.sameland; if (state.tab === 'fav' || state.tab === 'result') setTab('all', true); render(); window.scrollTo({ top: $('#list').offsetTop - 80, behavior: 'smooth' }); toast('같은 땅 물건을 모아 봅니다 (키워드 지우면 원래대로)'); return; }
   const ca = e.target.closest('[data-copyaddr]');
   if (ca) {
     const v = ca.dataset.copyaddr;

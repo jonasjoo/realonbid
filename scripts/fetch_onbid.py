@@ -833,6 +833,10 @@ def main():
 
     items.sort(key=lambda x: (x["end"] or "9999", x["lowest"] or 0))
     os.makedirs(DATA_DIR, exist_ok=True)
+    # 회차별 온비드 링크는 화면에서 쓰지 않는데 파일의 1/3을 차지해서 뺌 (물건 링크는 it["link"]에 그대로)
+    for it in items:
+        for r in it.get("rounds") or []:
+            r.pop("link", None)
     payload = {
         "updatedAt": now.strftime("%Y-%m-%d %H:%M"),
         "priceMax": price_max,

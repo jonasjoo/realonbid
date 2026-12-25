@@ -296,11 +296,14 @@ def summarize(it, codes, now):
             return None
         # 땅은 면적이 비슷한 거래(0.3~3배)가 3건 이상이면 그것만: 작은 땅과 큰 땅은 평당가가 크게 다름
         whole = ((it.get("sqms") or {}).get("land") or {}).get("total") or it.get("landSqm")
+        simok = None  # 땅만: True=면적 비슷한 거래로 계산, False=비슷한 거래가 모자라 면적이 다른 거래까지 씀(화면에서 흐리게)
         if kind == "land" and whole:
             sim = [r for r in full if r["area"] and 0.3 <= r["area"] / whole <= 3]
             if len(sim) >= 3:
-                full = sim
-        return area_name, full, label, shares
+                full, simok = sim, True
+            else:
+                simok = False
+        return area_name, full, label, shares, simok
 
     # 1년 안에 3건이 안 되면 2년까지 넓혀서
     yr = 1
@@ -311,7 +314,7 @@ def summarize(it, codes, now):
             got, yr = g2, 2
     if not got:
         return None
-    area_name, pick, label, shares = got
+    area_name, pick, label, shares, simok = got
     sper = sorted(r["amt"] * 1e4 / (r["area"] / PY) for r in shares if r["area"])
     per = sorted(r["amt"] * 1e4 / (r["area"] / PY) for r in pick if r["area"])
     if not per:
@@ -324,7 +327,7 @@ def summarize(it, codes, now):
     basis = item_basis(it, kind)
     mine = it["lowest"] / (basis / PY) if it.get("lowest") and basis else None
     return {
-        "k": kind, "area": area_name, "lbl": label, "n": len(pick), "yr": yr, "med": round(med), "lo": round(lo), "hi": round(hi),
+        "k": kind, "area": area_name, "lbl": label, "n": len(pick), "yr": yr, "med": round(med), "lo": round(lo), "hi": round(hi), "sim": simok,
         "mine": round(mine) if mine else None,
         # 건물만 파는 물건: 거래가에는 땅값이 들어 있어 비교는 참고만
         "ref": (it.get("landSqm") or 0) == 0 and (it.get("bldSqm") or 0) > 0,
