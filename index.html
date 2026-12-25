@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>리얼공매 · 지분·토지 공매 검색기</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2e9e6b">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="리얼공매">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <style>
@@ -42,6 +47,9 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .btnpair{margin-left:auto;display:flex;gap:8px;flex:none}
 @media(max-width:560px){.btnpair{width:100%}.btnpair .btn{flex:1}}
 /* 수익 계산기 (지분·토지 공매용) */
+.chk ul{list-style:none;margin:5px 0 0;padding:0}.chk li{padding:3px 0;font-size:13px;line-height:1.5;border-bottom:1px solid #eef5f1}.chk li i{font-style:normal;display:inline-block;width:16px;text-align:center;margin-right:4px}.chk li b{margin-right:4px}
+.ck-bad i{color:var(--red)}.ck-warn i{color:var(--blue)}.ck-ok i{color:var(--green-deep)}.ck-info i{color:var(--mute)}
+.after ol{margin:5px 0 0;padding-left:20px;font-size:13px;line-height:1.6}
 .calc-btn{margin:2px 0 8px}
 .calc-bg{position:fixed;inset:0;background:rgba(20,40,30,.35);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .calc{background:#fff;border-radius:14px;max-width:760px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.18);padding:18px 18px 14px;font-size:14px}
@@ -1341,6 +1349,40 @@ function shareText(it) {
   ];
   return lines.filter(Boolean).join('\n');
 }
+// ───────── 지분·토지 체크리스트 (공고 유의사항·등기·토지 정보로 자동 체크) ─────────
+function checkHtml(it) {
+  const txt = [it.caution, it.usep, it.loc, it.name, it.evict, it.qual].filter(Boolean).join(' ');
+  const has = re => re.test(txt);
+  const L = (it.pnu && landCache[it.pnu]) || null;
+  const roadTxt = L && L.road ? L.road : '';
+  const co = coOwn(it);
+  const rows = [];
+  const add = (lv, k, v) => rows.push([lv, k, v]);  // lv: bad / warn / ok / info
+  if (it.share) add(has(/우선매수/) ? 'warn' : 'info', '공유자 우선매수', '공유자가 우선매수하면 낙찰이 넘어갈 수 있어요' + (has(/우선매수/) ? ' (공고에 명시)' : ''));
+  if (it.share) add(co == null ? 'info' : co <= 3 ? 'ok' : co <= 6 ? 'warn' : 'bad', '공유자 수', co == null ? '아직 모름 (등기 확인)' : `${co}명${co > 6 ? ' · 협의·소송이 오래 걸릴 수 있어요' : ''}`);
+  if (has(/분묘|묘지|묘\s*\d+\s*기|납골/)) add('bad', '분묘', '분묘기지권 성립 여부 조사 필요 (공고에 분묘 언급)');
+  if (saleKind(it) === 'land' && (has(/제시외|지상\s*건물|건물\s*소재|법정지상권/) || (it.bld && !it.bld.none))) add('bad', '땅 위 건물', '법정지상권·지료 문제 확인 (매각에서 빠진 건물)');
+  if (has(/맹지/) || /맹지/.test(roadTxt)) add('warn', '맹지', '도로에 안 붙은 땅: 건축·매도가 어려울 수 있어요');
+  if (it.farm || /^(전|답|과수원)$/.test(it.useS || '')) add('warn', '농취증', '농지라 매각결정 전까지 농지취득자격증명이 필요할 수 있어요');
+  if ((it.org || '').includes('신탁')) add('warn', '신탁 공매', '캠코 압류재산과 달리 관공서 촉탁등기가 아니고, 인수 조건·명도를 공고문으로 확인');
+  if (has(/유치권/)) add('bad', '유치권', '공고에 유치권 언급');
+  if (has(/가처분|가등기|예고등기/)) add('bad', '말소 안 될 수 있는 권리', '가처분·가등기 등 언급: 인수 여부 확인');
+  if (it.evict && /매수/.test(it.evict)) add('warn', '명도 책임', '명도 책임이 매수인에게 있어요');
+  if ((it.lease || []).length) add('warn', '임차인', '임대차 정보가 있어요: 대항력·배분 확인');
+  const ex = exproLblIt(it);
+  if (ex) add('info', '수용·도시계획', esc(ex) + ' — 보상 가능성과 시기 확인');
+  if (!rows.length) return '';
+  const ic = { bad: '●', warn: '▲', ok: '✓', info: '·' };
+  return `<div class="hist chk"><b>지분·토지 체크</b> <span>공고·등기·토지 정보로 자동 표시 · 현장과 서류로 꼭 확인</span><ul>${rows.map(([lv, k, v]) => `<li class="ck-${lv}"><i>${ic[lv]}</i><b>${esc(k)}</b> ${v}</li>`).join('')}</ul></div>`;
+}
+// 공매 낙찰 뒤 할 일 (압류재산: 캠코가 등기를 촉탁 / 신탁 공매: 직접 신청)
+function afterHtml(it) {
+  if (it.prpt !== '압류재산' && !(it.org || '').includes('신탁')) return '';
+  const trust = (it.org || '').includes('신탁');
+  const steps = trust ? ['잔금 납부 (공고의 기한 안)', '취득세 신고·납부 (취득일부터 60일 안)', '신탁사와 소유권이전등기 신청 (관공서 촉탁 대상이 아님)', '명도·인수 조건은 공고문대로 처리']
+    : ['매각결정 뒤 잔금 완납 → 이때 소유권을 취득', '취득세 신고·납부 (취득일부터 60일 안) · 영수필확인서 받기', '국민주택채권 매입 (대상·금액은 시가표준액 기준)', '캠코에 등기청구서 제출: 취득세 영수필확인서 · 국민주택채권 납부확인서 · 등기신청수수료 · 주민등록초본 등' + (/^(전|답|과수원)$/.test(it.useS || '') ? ' · 농지면 농취증' : ''), '캠코가 등기소에 촉탁 → 압류·공매공고 등 말소도 함께 → 등기필정보를 캠코에서 받기'];
+  return `<div class="hist after"><b>낙찰 뒤 할 일</b> <span>${trust ? '신탁 공매' : '압류재산 공매'} · 세부 서류는 낙찰 뒤 안내문 기준</span><ol>${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
+}
 // ───────── 수익 계산기 (지분·토지 공매) ─────────
 // 출구 세 갈래: 공유자 협의 매도 / 가액보상(법원이 공유자에게 넘기고 값으로 정산) / 경매분할 배당. 대출·명도·수리는 뺌
 const CALC_TAX = it => /^(전|답|과수원)$/.test(it.useS || '') ? 3.4 : /주택|아파트|다세대|연립|다가구|빌라/.test(useOf(it) || '') ? 1.1 : 4.6;
@@ -1819,7 +1861,7 @@ function card(it) {
       <div class="l1" style="grid-column:span 2" title="${esc(it.prpt)} · ${esc(it.org)}">${esc(it.prpt)} · ${esc(it.org)}</div>
       <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span>${it.apsl ? ` · ${apslLink(it.apsl)}` : ''}</div>
     </div>
-    <div class="rounds" id="r-${esc(it.id)}"><button class="btn sm calc-btn" data-calc="${esc(it.id)}">🧮 수익 계산기</button><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${caseHtml(it)}${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
+    <div class="rounds" id="r-${esc(it.id)}"><button class="btn sm calc-btn" data-calc="${esc(it.id)}">🧮 수익 계산기</button><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${checkHtml(it)}${caseHtml(it)}${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${afterHtml(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
       <a class="btn sm" href="https://map.naver.com/p/search/${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="네이버 지도에서 위치·거리뷰·지적편집도 보기">지도</a>
@@ -2493,6 +2535,8 @@ $('#addBtn').addEventListener('click', () => addById($('#addId').value));
 $('#addId').addEventListener('keydown', e => { if (e.key === 'Enter') addById($('#addId').value); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.lb,.satbox').forEach(x => x.classList.remove('open')); } });
 load().then(loadResults);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
 </script>
 </body>
 </html>
