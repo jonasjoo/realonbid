@@ -47,7 +47,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .btnpair{margin-left:auto;display:flex;gap:8px;flex:none}
 @media(max-width:560px){.btnpair{width:100%}.btnpair .btn{flex:1}}
 /* 수익 계산기 (지분·토지 공매용) */
-.chk ul{list-style:none;margin:5px 0 0;padding:0}.chk li{padding:3px 0;font-size:13px;line-height:1.5;border-bottom:1px solid #eef5f1}.chk li i{font-style:normal;display:inline-block;width:16px;text-align:center;margin-right:4px}.chk li b{margin-right:4px}
+.chk ul{list-style:none;margin:5px 0 0;padding:0}.chk li{display:flex;align-items:baseline;padding:3px 0;font-size:13px;line-height:1.5;border-bottom:1px solid #eef5f1}.chk li i{font-style:normal;flex:none;width:16px;text-align:center;margin-right:4px}.chk li b{margin-right:4px}
 .ck-bad i{color:var(--red)}.ck-warn i{color:var(--blue)}.ck-ok i{color:var(--green-deep)}.ck-info i{color:var(--mute)}
 .after ol{margin:5px 0 0;padding-left:20px;font-size:13px;line-height:1.6}
 .calc-btn{margin:2px 0 8px}
@@ -239,7 +239,7 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .actions .btn{flex:1;text-align:center;padding:7px 8px;font-size:13px}
 .actions .btn{white-space:nowrap}
 @media (max-width:420px){.actions{gap:4px}.actions .btn.sm{padding:7px 6px;font-size:12.5px}.actions .btn{padding-left:6px;padding-right:6px}}
-.mng{white-space:nowrap;font-size:12.5px;color:var(--mute)}
+.mng.l1{white-space:normal;overflow:visible;font-size:12.5px;color:var(--mute);line-height:1.9}.mng .copy,.mng .apsl{white-space:nowrap}
 .mng .copy{cursor:pointer;color:var(--sub);font-weight:600;border-bottom:1px dashed var(--line)}
 .mng .copy:hover{color:var(--green-deep)}
 .rounds{display:none;font-size:13px;border-top:1px dashed var(--line);padding-top:8px}
@@ -287,7 +287,7 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .head{position:relative}.star,.memo-ic{z-index:3}.pcnt{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px;pointer-events:none}
 .rgl{font-size:13px;color:var(--sub);background:#f4f6fb;border-radius:8px;padding:5px 9px;line-height:1.55}.rgl b{color:var(--ink)}.rgl .k{display:inline-block;min-width:30px;font-weight:700;color:#5b3cc4}
 .info{margin-top:8px;font-size:13px;color:var(--sub);line-height:1.55}.info div+div{margin-top:3px}.info b{color:var(--ink);margin-right:4px}
-.hist td.bnm{text-align:left;white-space:normal;max-width:180px}
+.hist td.bnm{text-align:left;white-space:normal;max-width:180px;word-break:keep-all;overflow-wrap:break-word}
 a.apsl{display:inline-block;padding:1px 9px;border-radius:999px;background:var(--green-soft);color:var(--green-deep);text-decoration:none;font-weight:600;font-size:12.5px;line-height:1.7}
 .batl{font-size:13px;color:var(--sub);line-height:1.5}.batl .nw{white-space:nowrap}.batl b{color:var(--ink)}
 .more{text-align:center;padding:10px 0 4px}.more .btn{padding:10px 18px}.more .mute{color:var(--mute);font-size:13px}
@@ -359,6 +359,11 @@ footer b{color:var(--green-deep)}
   .panel.folded .filters .f:not(.fq),.panel.folded #uses,.panel.folded .checks{display:none}
   .panel.folded .foldbtn{padding-bottom:8px}
 }
+.calc-bg b{white-space:nowrap}
+.l1.lf>.ls.cut{display:none}
+.rounds td.nw{white-space:nowrap}
+.mng .apsl{margin-left:6px}
+@media (max-width:560px){.hist td,.hist th{padding-left:2px;padding-right:2px}.hist td.bnm{min-width:78px}}
 </style>
 </head>
 <body>
@@ -1398,7 +1403,7 @@ function checkHtml(it) {
   if (ex) add('info', '수용·도시계획', esc(ex) + ' — 보상 가능성과 시기 확인');
   if (!rows.length) return '';
   const ic = { bad: '●', warn: '▲', ok: '✓', info: '·' };
-  return `<div class="hist chk"><b>지분·토지 체크</b> <span>공고·등기·토지 정보로 자동 표시 · 현장과 서류로 꼭 확인</span><ul>${rows.map(([lv, k, v]) => `<li class="ck-${lv}"><i>${ic[lv]}</i><b>${esc(k)}</b> ${v}</li>`).join('')}</ul></div>`;
+  return `<div class="hist chk"><b>지분·토지 체크</b> <span>공고·등기·토지 정보로 자동 표시 · 현장과 서류로 꼭 확인</span><ul>${rows.map(([lv, k, v]) => `<li class="ck-${lv}"><i>${ic[lv]}</i><span><b>${esc(k)}</b> ${v}</span></li>`).join('')}</ul></div>`;
 }
 // 공매 낙찰 뒤 할 일 (압류재산: 캠코가 등기를 촉탁 / 신탁 공매: 직접 신청)
 function afterHtml(it) {
@@ -1875,7 +1880,7 @@ function card(it) {
   const p = ppp(it);
   // 두 줄로 딱 나눔: 1줄 언제 얼마로 내려오는지 / 2줄 지금 회차 가격
   const reachLine = rc ? `<div class="reachline"><div class="l1"><b>${esc(nsqLabel(rc.nsq, rc.start, it))} (${esc((rc.start||'').slice(5,10))}~)</b> 최저가 <b>${won(rc.lowest)}</b>으로 내려와요</div><div class="l1 rsub">지금 회차 ${won(it.lowest)}</div></div>` : '';
-  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (rc && r.nsq === rc.nsq && r.start === rc.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}</td><td>${esc((r.start||'').slice(5))} ~ ${esc((r.end||'미정').slice(5))}</td><td>${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
+  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (rc && r.nsq === rc.nsq && r.start === rc.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}</td><td>${esc(rangeTxt(r.start, r.end))}</td><td class="nw">${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
   return `<article class="card ${fav ? 'fav' : ''}">
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
     <button class="share-ic" data-share="${esc(it.id)}" title="공유: 카톡 등에 보낼 요약 복사" aria-label="공유"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
@@ -1905,7 +1910,7 @@ function card(it) {
     <div class="meta tail">
       <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${(() => { const a = (it.start || '').slice(2, 10), b = (it.end || '').slice(2, 10); return esc(!a ? (b || '미정') : !b || a === b ? a : a + ' ~ ' + b); })()}` : `입찰 <b>${esc(shortDt(it.start))} ~ ${esc(shortDt(it.end))}</b>`}</div>
       <div class="l1" style="grid-column:span 2" title="${esc(it.prpt)} · ${esc(it.org)}">${esc(it.prpt)} · ${esc(it.org)}</div>
-      <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ${CP_IC}</span>${it.apsl ? ` · ${apslLink(it.apsl)}` : ''}</div>
+      <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ${CP_IC}</span>${it.apsl ? apslLink(it.apsl) : ''}</div>
     </div>
     <div class="rounds" id="r-${esc(it.id)}"><button class="btn sm calc-btn" data-calc="${esc(it.id)}">🧮 수익 계산기</button><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${checkHtml(it)}${caseHtml(it)}${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${afterHtml(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
@@ -2327,6 +2332,12 @@ function updateStartCounts() {
     o.textContent = `${o.dataset.l} · ${n}`;
   });
 }
+// 시세 줄 오른쪽 작은 글씨(출처)가 한두 글자만 남으면 아예 숨김
+const fitLs = () => document.querySelectorAll('.l1.lf>.ls').forEach(e => { e.classList.remove('cut'); if (e.textContent && e.clientWidth < 42 && e.scrollWidth > e.clientWidth + 1) e.classList.add('cut'); });
+let fitT = 0; const fitSoon = () => { cancelAnimationFrame(fitT); fitT = requestAnimationFrame(fitLs); };
+addEventListener('resize', fitSoon);
+document.addEventListener('DOMContentLoaded', () => { const l = document.getElementById('list'); if (l) new MutationObserver(fitSoon).observe(l, { childList: true, subtree: true }); });
+const rangeTxt = (a, b) => { a = String(a || '').slice(5); b = String(b || '미정').slice(5); return a.slice(0, 5) === b.slice(0, 5) && b.length > 6 ? `${a} ~ ${b.slice(6)}` : `${a} ~ ${b}`; };
 function render() {
   if (!state.data) return;
   const isR = state.tab === 'result';
