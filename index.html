@@ -370,6 +370,7 @@ h1 .home{display:inline-flex;align-items:center;gap:10px}.logo-mk{width:42px;hei
 @media (max-width:560px){.logo-mk{width:36px;height:36px;border-radius:10px}h1 .home{gap:8px}}
 footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;height:30px;color:var(--green);flex:none}
 .l1.lf>.lm b{white-space:nowrap}
+.bk{display:flex;gap:12px;justify-content:flex-end;margin-top:6px}.bk button{background:none;border:0;padding:2px 0;font-size:12.5px;color:var(--sub);cursor:pointer;text-decoration:underline;text-underline-offset:3px}.bk button:hover{color:var(--green)}
 </style>
 </head>
 <body>
@@ -441,6 +442,7 @@ footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;he
     <div class="favtools">
       <div><b>입찰 기록장</b> <span>★ 누른 물건이 기록장으로 모여요. 특징 칸엔 ✎ 메모가, 결과는 목요일 오후에 자동으로 채워져요.</span></div>
       <div class="ft-btns"><input id="addId" placeholder="물건번호로 추가"><button class="btn" id="addBtn">추가</button><button class="btn primary" id="logCopy" title="복사한 뒤 쓰시던 엑셀의 빈 줄에서 Ctrl+V">📋 내 엑셀에 붙여넣기</button><button class="btn" id="logXlsx" title="기록장을 새 엑셀 파일로 내려받기">⬇ 엑셀 파일 받기</button></div>
+      <div class="bk"><button type="button" id="bkSave" title="관심물건·메모·저장한 조건을 파일 하나로 내려받기">💾 백업 저장</button><button type="button" id="bkLoad" title="백업 파일로 관심물건·메모 되살리기">백업 불러오기</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
     </div>
     <div class="favbar"><div class="sortrow fs"><select id="favSort" aria-label="관심물건 정렬"><option value="end">입찰일</option><option value="added">관심 추가</option><option value="low">최저가</option><option value="ratio">최저가율</option></select><button type="button" id="favDir" class="sortdir" title="눌러서 오름차순·내림차순 바꾸기"></button></div><div class="ulist" id="favTags"></div></div>
     <div id="favDone"></div>
@@ -2606,6 +2608,39 @@ $('#uses').addEventListener('click', e => {
     list.forEach(u => allOn ? state.uses.delete(u) : state.uses.add(u));
     render();
   }
+});
+
+// ===== 관심물건 백업 (브라우저에만 있는 관심물건·메모·저장 조건을 파일로) =====
+const BK_KEYS = ['favs', 'favsnap', 'memo', 'favview', 'presets', 'filters', 'fold']; // 브이월드 키·토지정보 캐시는 넣지 않음
+$('#bkSave').addEventListener('click', () => {
+  const data = { app: '리얼공매', v: 1, savedAt: new Date().toISOString(), keys: {} };
+  BK_KEYS.forEach(k => { try { const v = localStorage.getItem('realgongmae-' + k); if (v != null) data.keys[k] = JSON.parse(v); } catch (e) {} });
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const fn = `리얼공매_백업_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  a.download = fn; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`백업 파일을 받았어요 · 관심 ${state.favs.size}건, 메모 ${Object.keys(memos).length}건`);
+});
+$('#bkLoad').addEventListener('click', () => $('#bkFile').click());
+$('#bkFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  let data; try { data = JSON.parse(await f.text()); } catch (err) { data = null; }
+  if (!data || data.app !== '리얼공매' || !data.keys) { toast('리얼공매 백업 파일이 아니에요'); return; }
+  const K = data.keys, get = k => { try { return JSON.parse(localStorage.getItem('realgongmae-' + k) || 'null'); } catch (err) { return null; } };
+  const put = (k, v) => { try { localStorage.setItem('realgongmae-' + k, JSON.stringify(v)); } catch (err) {} };
+  // 지금 것을 지우지 않고 합침: 관심물건은 합치고, 메모는 지금 비어 있는 것만 채움
+  const favs = [...new Set([...(get('favs') || []), ...(K.favs || [])])];
+  const before = state.favs.size;
+  put('favs', favs);
+  put('favsnap', Object.assign({}, K.favsnap || {}, get('favsnap') || {}));
+  const memo = Object.assign({}, K.memo || {}); Object.entries(get('memo') || {}).forEach(([id, t]) => { if (t) memo[id] = t; }); put('memo', memo);
+  const pres = get('presets') || []; (K.presets || []).forEach(p => { if (p && !pres.some(q => q.name === p.name)) pres.push(p); }); put('presets', pres);
+  ['favview', 'filters', 'fold'].forEach(k => { if (K[k] != null && get(k) == null) put(k, K[k]); });
+  toast(`불러왔어요 · 관심 ${favs.length}건(새로 ${favs.length - before}건)`);
+  setTimeout(() => location.reload(), 900);
 });
 $('#gear').addEventListener('click', () => {
   const cur = vwKey();
