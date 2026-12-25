@@ -176,6 +176,9 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .actions .btn.sm.on{background:var(--green-soft);border-color:var(--green);color:var(--green-deep);font-weight:600}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2d28;color:#fff;font-size:13.5px;padding:9px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:.94}
+.toast.act{pointer-events:auto;display:flex;white-space:nowrap;align-items:center;gap:12px;opacity:0}
+.toast.act.show{opacity:.97}
+.toast-btn{background:none;border:0;color:#8fe0b8;font:inherit;font-weight:700;padding:2px 2px;cursor:pointer;white-space:nowrap}
 .card:hover{box-shadow:0 4px 18px rgba(47,158,110,.12)}
 .chips{display:flex;gap:4px;flex-wrap:wrap}
 .chip{font-size:12.5px;font-weight:700;padding:2px 7px;border-radius:20px;flex:0 0 auto}
@@ -468,7 +471,11 @@ const addrOf = it => {
   const a = m ? m[1] : '';
   return a && a.includes(it.emd || '@@') ? a : [it.sido, it.sgg, it.emd].filter(Boolean).join(' ');
 };
-const toast = msg => { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
+const toast = (msg, act) => { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.toggle('act', !!act);
+  if (act) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-btn'; b.textContent = act.label;
+    b.onclick = () => { clearTimeout(t._h); t.classList.remove('show', 'act'); act.fn(); }; t.appendChild(b); }
+  t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show', 'act'), act ? 6000 : 2200); };
 const USE_GROUPS = [
   { name: '토지', key: '토지', order: ['대지','전','답','임야','도로','하천','구거','잡종지','과수원','공장용지','주차장','목장용지','유지'] },
   { name: '주거용', key: '주거용건물', order: ['아파트','다세대주택','연립주택','단독주택','다가구주택','도시형생활주택','오피스텔','기타주거용건물'] },
@@ -2440,11 +2447,16 @@ $('#list').addEventListener('click', e => {
   const f = e.target.closest('[data-fav]');
   if (f) {
     const id = f.dataset.fav;
-    if (state.favs.has(id)) { state.favs.delete(id); toast('관심물건에서 뺐습니다'); } else { state.favs.add(id); toast('관심물건에 담았습니다 ★'); }
-    saveFavs(); updateFavCount();
-    if (state.tab === 'fav') { render(); return; }
-    const it = state.data.items.find(i => i.id === id), cardEl = f.closest('.card');
-    if (it && cardEl) { cardEl.outerHTML = card(it); hookLand(); }
+    const refresh = () => { saveFavs(); updateFavCount();
+      if (state.tab === 'fav') { render(); return; }
+      const it = state.data.items.find(i => i.id === id), cardEl = document.querySelector('.card [data-fav="' + CSS.escape(id) + '"]')?.closest('.card');
+      if (it && cardEl) { cardEl.outerHTML = card(it); hookLand(); } };
+    if (state.favs.has(id)) {
+      const snap = favSnap[id];
+      state.favs.delete(id);
+      toast('관심물건에서 뺐습니다', { label: '되돌리기', fn: () => { state.favs.add(id); if (snap) { favSnap[id] = snap; saveSnap(); } refresh(); toast('다시 담았습니다 ★'); } });
+    } else { state.favs.add(id); toast('관심물건에 담았습니다 ★'); }
+    refresh();
     return;
   }
   const mm = e.target.closest('[data-memo]');
