@@ -57,7 +57,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .uchip.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
 .uchip.on small{color:#e3f7ec}
 .uchip.zero{opacity:.45}
-.uchip.more{border-style:dashed;color:var(--mute)}
+.uchip.ufew{border-style:dashed;color:var(--mute)}
 .checks{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;color:var(--sub)}
 .checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
 @media (max-width:560px){
@@ -1613,7 +1613,7 @@ function buildUses() {
   $('#uses').innerHTML = groups.filter(g => g.list.length).map(g =>
     `<div class="ugroup"><span class="gl" data-group="${esc(g.name)}" title="이 묶음 전체 선택/해제">${esc(g.name)} ▸</span><div class="ulist">` +
     g.list.map(u => `<button class="uchip" data-use="${esc(u)}">${esc(u)}<small></small></button>`).join('') + '</div></div>'
-  ).join('') + `<div class="ugroup"><span class="gl"></span><div class="ulist"><button class="uchip" id="useAll">용도 전체 보기</button><button class="uchip more" id="useMore"></button></div></div>`;
+  ).join('') + `<div class="ugroup"><span class="gl"></span><div class="ulist"><button class="uchip" id="useAll">용도 전체 보기</button><button class="uchip ufew" id="useMore"></button></div></div>`;
 }
 // 탭 숫자: 지금 걸린 조건(시·도, 가격, 용도, 키워드 등)에 맞는 개수. 관심물건·낙찰결과는 따로
 function updateTabCounts() {
