@@ -57,6 +57,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .uchip.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
 .uchip.on small{color:#e3f7ec}
 .uchip.zero{opacity:.45}
+.uchip.more{border-style:dashed;color:var(--mute)}
 .checks{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;color:var(--sub)}
 .checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
 @media (max-width:560px){
@@ -361,7 +362,7 @@ footer b{color:var(--green-deep)}
       <label class="tip" data-tip="지금 최저가가 상한 이하인 물건만"><input type="checkbox" id="onlyNow"> 지금 최저가 기준</label>
       <label class="tip" data-tip="최근 7일 안에 새로 올라온 물건만"><input type="checkbox" id="onlyNew"> 신규(7일 이내)만</label>
       <label class="tip" data-tip="여러 필지를 묶어 파는 물건 빼기"><input type="checkbox" id="hideBatch"> 일괄입찰 빼기</label>
-      <label class="tip" data-tip="입찰 없이 바로 계약하는 물건 빼기"><input type="checkbox" id="hidePvct"> 수의계약 빼기</label>
+      <label class="tip" data-tip="입찰 회차가 끝나고 수의계약만 남은 물건(대부분 신탁사·일반재산) 빼기. 기본으로 켜져 있어요"><input type="checkbox" id="hidePvct" checked> 수의계약 빼기</label>
       <button class="btn" id="reset" style="margin-left:auto">조건 초기화</button>
     </div>
     <div id="msg"></div>
@@ -1219,7 +1220,16 @@ function buildOptions() {
 function updateSgg(keep) {
   const sd = $('#sido').value;
   const list = [...new Set(state.data.items.filter(i => !sd || i.sido === sd).map(i => i.sgg).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
-  fillSelect($('#sgg'), list, keep);
+  if (sd) { fillSelect($('#sgg'), list, keep); return; }
+  // 시·도 전체일 때 이름이 겹치는 구·군(북구·중구·고성군 등)은 '북구 (부산)'처럼 나눠서
+  const sidos = {}; state.data.items.forEach(i => { if (i.sgg) (sidos[i.sgg] = sidos[i.sgg] || new Set()).add(i.sido); });
+  const el = $('#sgg'), cur = keep ?? el.value, opts = [];
+  list.forEach(g => {
+    if (sidos[g].size < 2) opts.push([g, g]);
+    else [...sidos[g]].sort((a,b)=>shortArea(a).localeCompare(shortArea(b),'ko')).forEach(sdn => opts.push([sdn + '|' + g, `${g} (${shortArea(sdn)})`]));
+  });
+  el.innerHTML = '<option value="">전체</option>' + opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  if (opts.some(o => o[0] === cur)) el.value = cur;
 }
 
 // 키워드 검색 대상: 카드에 보이는 글자 전부 + 토지정보(불러온 것) + 메모
@@ -1258,7 +1268,7 @@ function filtered(noStart) {
   if (state.tab === 'fav') return tabItems().sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999'));
   let out = tabItems().filter(it => {
     if (sd && it.sido !== sd) return false;
-    if (sg && it.sgg !== sg) return false;
+    if (sg) { const k = sg.split('|'); if (k.length > 1 ? (it.sido !== k[0] || it.sgg !== k[1]) : it.sgg !== sg) return false; }
     if (state.uses.size && !state.uses.has(useOf(it))) return false;
     if (maxP && !((it.lowest != null && it.lowest <= maxP) || reachOf(it))) return false;
     if ($('#onlyNow').checked && reachOf(it)) return false;
@@ -1601,7 +1611,7 @@ function buildUses() {
   $('#uses').innerHTML = groups.filter(g => g.list.length).map(g =>
     `<div class="ugroup"><span class="gl" data-group="${esc(g.name)}" title="이 묶음 전체 선택/해제">${esc(g.name)} ▸</span><div class="ulist">` +
     g.list.map(u => `<button class="uchip" data-use="${esc(u)}">${esc(u)}<small></small></button>`).join('') + '</div></div>'
-  ).join('') + `<div class="ugroup"><span class="gl"></span><div class="ulist"><button class="uchip" id="useAll">용도 전체 보기</button></div></div>`;
+  ).join('') + `<div class="ugroup"><span class="gl"></span><div class="ulist"><button class="uchip" id="useAll">용도 전체 보기</button><button class="uchip more" id="useMore"></button></div></div>`;
 }
 // 탭 숫자: 지금 걸린 조건(시·도, 가격, 용도, 키워드 등)에 맞는 개수. 관심물건·낙찰결과는 따로
 function updateTabCounts() {
@@ -1614,6 +1624,7 @@ function updateTabCounts() {
 function updateUseChips() {
   // 용도 선택만 빼고 나머지 조건(시·도, 가격, 키워드 등)을 모두 적용한 개수
   const counts = {}, saved = state.uses;
+  let hid = 0;
   state.uses = new Set();
   let base; try { base = filtered(); } finally { state.uses = saved; }
   base.forEach(it => { const u = useOf(it); counts[u] = (counts[u] || 0) + 1; });
@@ -1622,7 +1633,11 @@ function updateUseChips() {
     b.classList.toggle('on', state.uses.has(u));
     b.classList.toggle('zero', !n);
     b.querySelector('small').textContent = n;
+    // 1건 이하 용도는 '그 외'를 펼쳤을 때만 (고른 것은 항상 보임)
+    const few = n <= 1 && !state.uses.has(u);
+    b.hidden = few && !state.usesMore; if (few) hid++;
   });
+  const mb = $('#useMore'); if (mb) { mb.hidden = !hid; mb.textContent = state.usesMore ? '1건 용도 접기 ▴' : `1건 용도 ${hid}개 더 ▾`; }
   const all = $('#useAll'); if (all) all.classList.toggle('on', state.uses.size === 0);
 }
 
@@ -1969,11 +1984,11 @@ function render() {
   updateSortBtn();
   const withRatio = list.filter(i => i.ratio != null);
   const avgR = withRatio.length ? (withRatio.reduce((s,i)=>s+i.ratio,0) / withRatio.length).toFixed(1) : '-';
-  const soon = list.filter(i => { const d = daysLeft(i.end); return d != null && d >= 0 && d <= 7; }).length;
+  const soon = list.filter(i => startIn(i, 'w1')).length;
   $('#stats').innerHTML = `
     <div class="stat">검색 결과<b>${list.length}건</b></div>
     <div class="stat">평균 최저가율<b>${avgR === '-' ? '-' : avgR + '%'}</b></div>
-    <div class="stat">7일 내 마감<b>${soon}건</b></div>
+    <div class="stat">이번 주 입찰<b>${soon}건</b></div>
     <div class="stat">신규<b>${list.filter(isNew).length}건</b></div>
     ${state.data.priceMax ? `<div class="stat">곧 기준가 진입<b>${list.filter(i => i.reach).length}건</b></div>` : ''}`;
   // 키워드는 맞는데 다른 조건(탭·시도·용도·가격 등) 때문에 안 보이는 물건 수
@@ -1995,7 +2010,7 @@ function render() {
 
 function save() {
   try {
-    const v = { tab: state.tab, uses: [...state.uses] };
+    const v = { tab: state.tab, uses: [...state.uses], pvctDef: 1 };
     FILTER_IDS.forEach(id => { const el = $('#' + id); v[id] = el.type === 'checkbox' ? el.checked : el.value; });
     localStorage.setItem('realgongmae-filters', JSON.stringify(v));
   } catch (e) {}
@@ -2011,6 +2026,8 @@ function restore() {
       const el = $('#' + id); if (!(id in v)) return;
       if (el.type === 'checkbox') el.checked = !!v[id]; else el.value = v[id];
     });
+    // 수의계약 빼기를 기본으로 바꾸기 전에 저장된 조건이면 한 번 켜 줌
+    if (!v.pvctDef) $('#hidePvct').checked = true;
   } catch (e) {}
 }
 function setTab(t, silent) {
@@ -2073,7 +2090,7 @@ document.addEventListener('click', e => {
   setTab('all');
 });
 $('#reset').addEventListener('click', () => {
-  FILTER_IDS.forEach(id => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = false; else el.value = id === 'sort' ? 'end' : id === 'minFails' ? '0' : ''; });
+  FILTER_IDS.forEach(id => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = id === 'hidePvct'; else el.value = id === 'sort' ? 'end' : id === 'minFails' ? '0' : ''; });
   state.uses.clear(); updateSgg(''); render();
 });
 // 낙찰결과 표: 물건관리번호 눌러서 복사
@@ -2137,6 +2154,7 @@ $('#list').addEventListener('click', e => {
 $('#uses').addEventListener('click', e => {
   const chip = e.target.closest('.uchip'), gl = e.target.closest('.gl[data-group]');
   if (chip && chip.id === 'useAll') { state.uses.clear(); render(); return; }
+  if (chip && chip.id === 'useMore') { state.usesMore = !state.usesMore; updateUseChips(); return; }
   if (chip) { const u = chip.dataset.use; state.uses.has(u) ? state.uses.delete(u) : state.uses.add(u); render(); return; }
   if (gl) {
     const list = [...gl.parentElement.querySelectorAll('.uchip[data-use]')].map(b => b.dataset.use);
