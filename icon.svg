@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5cc79a"/>
+      <stop offset="1" stop-color="#2a8f8a"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#g)"/>
+  <!-- 땅(필지) -->
+  <path d="M10 46 L32 38 L54 46 L32 54 Z" fill="#ffffff" opacity=".28"/>
+  <path d="M32 38 L54 46 L32 54 Z" fill="#d9f6e8"/>
+  <!-- 집 -->
+  <path d="M19 31 L32 19 L45 31 V43 H19 Z" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/>
+  <!-- 지분 조각 -->
+  <path d="M32 31 H41.5 V39.5 H32 Z" fill="#fff"/>
+  <!-- 돋보기 -->
+  <circle cx="45.5" cy="17.5" r="5.5" fill="none" stroke="#fff" stroke-width="3"/>
+  <path d="M49.5 21.5 L53 25" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+</svg>

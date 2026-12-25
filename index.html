@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>리얼공매 · 지분·토지 공매 검색기</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#2e9e6b">
@@ -28,7 +30,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .wrap{max-width:1180px;margin:0 auto;padding:0 18px}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:22px 0 16px;flex-wrap:wrap}
 .brand h1{margin:0;font-size:32px;line-height:1.2;letter-spacing:-.8px;font-weight:800}
-.brand h1 span{color:var(--green)}
+.brand h1 .lw>span{color:var(--green)}
 .brand p{margin:2px 0 0;color:var(--sub);font-size:14px}
 .updated{font-size:13px;color:var(--sub);text-align:right}
 .updated b{color:var(--green-deep)}
@@ -364,6 +366,8 @@ footer b{color:var(--green-deep)}
 .rounds td.nw{white-space:nowrap}
 .mng .apsl{margin-left:6px}
 @media (max-width:560px){.hist td,.hist th{padding-left:2px;padding-right:2px}.hist td.bnm{min-width:78px}}
+h1 .home{display:inline-flex;align-items:center;gap:10px}.logo-mk{width:42px;height:42px;flex:none;border-radius:12px;box-shadow:0 3px 10px rgba(42,143,120,.25)}
+@media (max-width:560px){.logo-mk{width:36px;height:36px;border-radius:10px}h1 .home{gap:8px}}
 </style>
 </head>
 <body>
@@ -371,7 +375,24 @@ footer b{color:var(--green-deep)}
   <div class="wrap">
     <div class="top">
       <div class="brand">
-        <h1><a href="./" class="home" title="처음 화면으로"><span>리얼</span>공매</a></h1>
+        <h1><a href="./" class="home" title="처음 화면으로"><svg class="logo-mk" viewBox="0 0 64 64" aria-hidden="true">  <defs>
+    <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5cc79a"/>
+      <stop offset="1" stop-color="#2a8f8a"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#lg1)"/>
+  <!-- 땅(필지) -->
+  <path d="M10 46 L32 38 L54 46 L32 54 Z" fill="#ffffff" opacity=".28"/>
+  <path d="M32 38 L54 46 L32 54 Z" fill="#d9f6e8"/>
+  <!-- 집 -->
+  <path d="M19 31 L32 19 L45 31 V43 H19 Z" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/>
+  <!-- 지분 조각 -->
+  <path d="M32 31 H41.5 V39.5 H32 Z" fill="#fff"/>
+  <!-- 돋보기 -->
+  <circle cx="45.5" cy="17.5" r="5.5" fill="none" stroke="#fff" stroke-width="3"/>
+  <path d="M49.5 21.5 L53 25" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+</svg><span class="lw"><span>리얼</span>공매</span></a></h1>
         <p>온비드 지분물건 · 토지 자동 검색기</p>
       </div>
       <div class="updated"><div id="updated">데이터 불러오는 중…</div><button class="gear" id="gear" title="브이월드 인증키 설정">⚙ 토지정보 설정</button></div>
