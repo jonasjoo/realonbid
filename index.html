@@ -152,7 +152,6 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .share-ic{position:absolute;top:11px;right:38px;z-index:3;display:flex;align-items:center;justify-content:center;border:1px solid #c9dcf2;background:#f1f7ff;color:#2f6fb8;font-size:14px;line-height:1;width:26px;height:26px;border-radius:7px;cursor:pointer;padding:0}.share-ic:hover{border-color:var(--green);color:var(--green)}
 .memo-ic.on{background:var(--green);border-color:var(--green);color:#fff}
 .memo-ic{position:absolute;top:11px;right:68px;border:1px solid #bfe4d8;background:#f2fbf8;color:#23866b;font-size:14px;line-height:1;width:26px;height:26px;border-radius:7px;cursor:pointer;padding:0}
-.card:has(.memo-ic) .head{padding-right:62px}
 .tip{position:relative}
 .tip::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 6px);background:#1f3b30;color:#fff;font-size:12.5px;font-weight:500;line-height:1.4;white-space:nowrap;padding:5px 9px;border-radius:7px;box-shadow:0 3px 10px rgba(0,0,0,.18);opacity:0;pointer-events:none;transform:translateY(3px);transition:opacity .15s,transform .15s;z-index:20}
 @media (hover:hover){.tip:hover::after{opacity:1;transform:none}}
@@ -210,7 +209,7 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .reachline{font-size:13.5px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
 .reachline b{color:var(--blue)}
 .rounds tr.tgt td{color:var(--blue);font-weight:700}
-.name .nw{white-space:nowrap}h1 .home{color:inherit;text-decoration:none}.name[data-copyaddr]{cursor:pointer}.name .cpa{color:var(--mute);font-weight:400;font-size:13px}.name:hover .cpa{color:var(--green)}.name{font-weight:700;font-size:15px;line-height:1.5;display:flex;align-items:flex-start;gap:4px}.name .nt{text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-width:0}.name .cpa{flex:none;line-height:1.75}
+.name .nw{white-space:nowrap}h1 .home{color:inherit;text-decoration:none}.name[data-copyaddr]{cursor:pointer}.name .cpa{color:var(--mute);font-weight:400;font-size:13px}.name:hover .cpa{color:var(--green)}.name{font-weight:700;font-size:15px;line-height:1.5;display:flex;align-items:flex-start;gap:4px}.name .nt{text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-width:0}.name .cpa{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 2px;color:#9aa8a3}.name:hover .cpa{color:var(--green)}.cpi{vertical-align:-2px;opacity:.85}.copy .cpi{margin-left:2px}.copied,.copied .cpi{color:var(--green)!important;opacity:1}.copy:hover .cpi{opacity:1}
 .head{min-height:74px}
 @media (max-width:600px){.name{font-size:14.5px}}
 @media (min-width:601px){.areas{min-height:2.9em}}.aline .a1.a2{white-space:normal}
@@ -471,6 +470,10 @@ const addrOf = it => {
   const a = m ? m[1] : '';
   return a && a.includes(it.emd || '@@') ? a : [it.sido, it.sgg, it.emd].filter(Boolean).join(' ');
 };
+// 복사 아이콘(겹친 네모 두 개) · 복사되면 잠깐 체크 표시
+const CP_IC = '<svg class="cpi" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a1.5 1.5 0 0 1-1.5-1.5v-10A1.5 1.5 0 0 1 4 2h10a1.5 1.5 0 0 1 1.5 1.5V5"/></svg>';
+const OK_IC = '<svg class="cpi ok" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+const flashCopied = (el, label) => { if (el._t) return; const h = el.innerHTML; el.innerHTML = label ? `${label} ${OK_IC}` : OK_IC; el.classList.add('copied'); el._t = setTimeout(() => { el.innerHTML = h; el.classList.remove('copied'); el._t = 0; }, 1300); };
 const toast = (msg, act) => { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
   t.textContent = msg; t.classList.toggle('act', !!act);
   if (act) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-btn'; b.textContent = act.label;
@@ -997,12 +1000,16 @@ function facStatus(name, mine) {
 //  · 집행 여부를 모르거나 소로뿐이면 → 배지 없음 (토지정보 칸에 참고로만)
 const exproLbl = (ex, up) => {
   if (!ex || !ex.length) return '';
-  if (ex.some(x => EXPRO_ZONE.test(x.n))) return '수용 가능';
+  // 재건축은 수용이 아니라 매도청구라 빼고, 그 밖의 진행형 사업구역 안이면 수용 가능
+  if (ex.some(x => EXPRO_ZONE.test(x.n) && !/재건축/.test(x.n))) return '수용 가능';
   const maj = ex.filter(x => FAC_MAJOR.test(x.n) && !/소로/.test(x.n));
-  const openNames = upisMine(ex, up).filter(x => /미집행|미개설/.test(x.e)).map(x => facBase(x.n));
+  const nowY = new Date().getFullYear();
+  // 미집행이어도 결정 후 18년 넘은 시설은 곧 실효(20년 일몰)되거나 이미 해제됐을 가능성이 커서 뺌
+  const open = upisMine(ex, up).filter(x => /미집행|미개설/.test(x.e) && !(x.d && nowY - +x.d.slice(0, 4) >= 18));
+  const openNames = open.map(x => facBase(x.n));
   const hit = maj.filter(x => { const a = facBase(x.n); return openNames.some(b => a.includes(b) || b.includes(a)); });
   if (!hit.length) return '';
-  return hit.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 수용';
+  return hit.some(x => /포함/.test(x.c)) ? '수용 가능' : '일부 저촉';
 };
 // 미보상 용지 (법률상 미지급용지, 실무에서 미불용지: 보상 안 된 채 도로로 쓰이는 개인 땅) — 아래 5가지를 모두 만족할 때만:
 //  ① 이 땅 전체가 도로(대로·중로·소로·광로)·공원·녹지 안(포함) — 일부 저촉은 제외
@@ -1027,7 +1034,7 @@ const miburChip = it => miburOf(it) ? `<span class="chip c-mibur" title="${MIBUR
 // 근생 호실 + 건물 주용도 공동주택 = '근생빌라' 의심
 const gnsHouse = it => isUnit(it) && /근린|상가|사무|소매|판매/.test(useOf(it)) && /공동주택|다세대|연립|아파트/.test((it.bld && it.bld.use) || '');
 const exproLblIt = it => exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it));
-const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음'};
+const EXPRO_TIP = { '수용 가능': '땅 전체가 진행 중인 사업구역이나 아직 안 만든(미집행) 큰 도시계획시설 안에 포함: 사업이 시작되면 보상받을 수 있어요. 결정 후 오래된 시설은 실효될 수 있으니 실시계획인가·예산 확인', '일부 저촉': '땅 일부만 아직 안 만든 도시계획시설에 걸림(저촉): 걸린 부분만 보상되고 나머지는 남아요. 걸린 면적은 토지이음 도면으로 확인' };
 const exproChip = (ex, up) => { const l = exproLbl(ex, up); if (!l) return ''; return `<span class="chip c-expro" title="${EXPRO_TIP[l]}">${l}</span>`; };
 // 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
 // 토지정보가 늦게 와서 '현황 도로'로 확인되면 그 카드의 실거래 줄을 다시 그림
@@ -1877,7 +1884,7 @@ function card(it) {
     <div class="head">
       ${!it.thumb ? '<div class="nopic">사진 없음</div>' : ''}${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="사진 크게 보기" title="사진 크게 보기" onerror="const h=this.parentElement;h.querySelectorAll('.pcnt').forEach(e=>e.remove());this.outerHTML='<div class=&quot;nopic&quot;>사진 없음</div>'">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
-        <div class="name" data-copyaddr="${esc(addrOf(it))}" title="${esc(it.name)}\n눌러서 주소 복사"><span class="nt">${nameHtml(shortName(it.name, it.useS))}</span><span class="cpa">⧉</span></div>
+        <div class="name" data-copyaddr="${esc(addrOf(it))}" title="${esc(it.name)}\n눌러서 주소 복사"><span class="nt">${nameHtml(shortName(it.name, it.useS))}</span><span class="cpa">${CP_IC}</span></div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
@@ -1898,7 +1905,7 @@ function card(it) {
     <div class="meta tail">
       <div style="grid-column:span 2">${it.pvct && (!it.end || daysLeft(it.end) < 0) ? `<b style="color:var(--blue)">수의계약 신청 가능</b> · 마지막 입찰 ${(() => { const a = (it.start || '').slice(2, 10), b = (it.end || '').slice(2, 10); return esc(!a ? (b || '미정') : !b || a === b ? a : a + ' ~ ' + b); })()}` : `입찰 <b>${esc(shortDt(it.start))} ~ ${esc(shortDt(it.end))}</b>`}</div>
       <div class="l1" style="grid-column:span 2" title="${esc(it.prpt)} · ${esc(it.org)}">${esc(it.prpt)} · ${esc(it.org)}</div>
-      <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span>${it.apsl ? ` · ${apslLink(it.apsl)}` : ''}</div>
+      <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ${CP_IC}</span>${it.apsl ? ` · ${apslLink(it.apsl)}` : ''}</div>
     </div>
     <div class="rounds" id="r-${esc(it.id)}"><button class="btn sm calc-btn" data-calc="${esc(it.id)}">🧮 수익 계산기</button><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${checkHtml(it)}${caseHtml(it)}${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${afterHtml(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
@@ -2031,7 +2038,7 @@ function renderResults() {
   const show = list.slice(0, 300);
   $('#rCnt').textContent = list.length > 300 ? `(${list.length}건 중 최근 300건)` : `(${list.length}건)`;
   $('#rList').innerHTML = `<tr><th>개찰일</th><th>물건명</th><th>용도</th><th>토지</th><th>회차</th><th>감정가</th><th>낙찰가</th><th>감정가 대비</th><th>최저가 대비</th><th>입찰자</th></tr>` +
-    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div class="rsub">${esc(x.pr || '')} · <span class="copy" data-copy="${esc(x.id)}" title="눌러서 복사">${esc(x.id)} ⧉</span></div>`
+    show.map(x => `<tr><td>${esc(x.d.slice(2))}</td><td class="nm">${x.sh ? '<span class="chip c-share">지분</span> ' : ''}${esc(x.nm)}<div class="rsub">${esc(x.pr || '')} · <span class="copy" data-copy="${esc(x.id)}" title="눌러서 복사">${esc(x.id)} ${CP_IC}</span></div>`
       // 휴대폰: 옆으로 밀어야 보이던 낙찰 정보를 이름 아래 두 줄로
       + `<div class="rm"><span class="rmd">${esc(x.d.slice(2))}</span> 낙찰 <b>${x.sold ? won(x.sold) : '-'}</b> · 감정가 대비 <b class="${rrCls(x.ra)}">${pct(x.ra)}</b>${(x.n === 1 || (x.bids && x.bids.length === 1)) ? ' · 단독' : x.n != null ? ' · ' + x.n + '명' : ''}`
       + `${x.bids && x.bids.length > 1 ? `<br>2등 ${won(x.bids[1])} (${gapTxt(x)})` : ''}${x.ap ? `<br><span class="rsub">감정가 ${won(x.ap)} · 최저가 대비 ${pct(x.rl)}${x.land ? ` · 토지 ${Math.round(x.land).toLocaleString()}㎡` : ''}</span>` : ''}</div></td><td>${esc(x.use || '')}</td><td>${x.land ? Math.round(x.land).toLocaleString() + '㎡<br><span class="rsub">' + py(x.land) + '평</span>' : '-'}</td><td>${x.nsq ? esc(x.pr === '압류재산' ? x.d.slice(2, 4) + '년 ' + (+x.nsq || x.nsq) + '회' : (+x.nsq || x.nsq) + '회차') : '-'}</td><td>${x.ap ? won(x.ap) : '-'}</td><td><b>${x.sold ? won(x.sold) : '-'}</b>${x.bids ? (x.bids.length > 1 ? `<div class="b2">2등 ${won(x.bids[1])} (${gapTxt(x)})</div>` : '<div class="b2">단독</div>') : ''}</td><td class="${rrCls(x.ra)}">${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n != null ? x.n + '명' : '-'}</td></tr>`).join('');
@@ -2232,7 +2239,7 @@ async function prefetchUses() {
   const todo = order.filter(it => (!it.uses && !fresh(it.pnu) && (it.pnu || addrOf(it))) || needUp(it));
   const total = todo.length; let done = 0, found = 0;
   const prog = $('#usesProg');
-  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용/.test(exproLblIt(i))).length}건</b> · 미보상 의심 <b>${state.data.items.filter(i => miburOf(i)).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
+  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용 가능|일부 저촉/.test(exproLblIt(i))).length}건</b> · 미보상 의심 <b>${state.data.items.filter(i => miburOf(i)).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
   if (!total) { show(true); return; }
   show(false);
   const queue = todo.slice();
@@ -2483,7 +2490,7 @@ $('#reset').addEventListener('click', () => {
 // 낙찰결과 표: 물건관리번호 눌러서 복사
 $('#rList').addEventListener('click', e => {
   const c = e.target.closest('[data-copy]'); if (!c) return;
-  const v = c.dataset.copy, t = c.textContent, done = () => { c.textContent = '복사됨 ✓'; setTimeout(() => c.textContent = t, 1200); };
+  const v = c.dataset.copy, done = () => flashCopied(c, '복사됨');
   try { navigator.clipboard.writeText(v).then(done, () => prompt('물건관리번호', v)); } catch (err) { prompt('물건관리번호', v); }
 });
 $('#list').addEventListener('click', e => {
@@ -2546,12 +2553,13 @@ $('#list').addEventListener('click', e => {
   const ca = e.target.closest('[data-copyaddr]');
   if (ca) {
     const v = ca.dataset.copyaddr;
-    try { navigator.clipboard.writeText(v).then(() => toast('주소 복사됨: ' + v), () => prompt('주소', v)); } catch (err) { prompt('주소', v); }
+    const ic = ca.querySelector('.cpa');
+    try { navigator.clipboard.writeText(v).then(() => { if (ic) flashCopied(ic); toast('주소 복사됨: ' + v); }, () => prompt('주소', v)); } catch (err) { prompt('주소', v); }
     return;
   }
   const c = e.target.closest('[data-copy]');
   if (c) {
-    const v = c.dataset.copy, done = () => { const t = c.textContent; c.textContent = '복사됨 ✓'; setTimeout(() => c.textContent = t, 1200); };
+    const v = c.dataset.copy, done = () => flashCopied(c, '복사됨');
     try { navigator.clipboard.writeText(v).then(done, () => { prompt('물건관리번호', v); }); } catch (err) { prompt('물건관리번호', v); }
     return;
   }
