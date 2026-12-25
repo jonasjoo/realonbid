@@ -2016,15 +2016,18 @@ const landKey = nm => { const m = String(nm || '').replace(/^\S+\s+/, '').match(
 const sameCache = {};
 let LAND_GROUP = {};
 const sameLandNow = it => { const g = LAND_GROUP[landKey(it.name)] || []; return g.length > 1 ? g.length - 1 : 0; };
+const dongKey = nm => String(nm || '').replace(/\s+/g, ' ').replace(/\s*(산\s*)?\d+(-\d+)?(\s.*)?$/, '').trim();
 function sameOf(it) {
   if (!RS.data) return null;
   if (it.id in sameCache) return sameCache[it.id];
   const lk = landKey(it.name), ck = /^\d{4}-\d{5}-\d{3}$/.test(it.id) ? it.id.slice(0, 10) : '';
+  const dk = dongKey(it.name), use = useOf(it);
   const from = daysAgo(730), land = [], cas = [];
   RS.data.items.forEach(x => {
     if (x.id === it.id || x.ra == null || x.d < from) return;
     if (lk && landKey(x.nm) === lk) land.push(x);
-    else if (ck && String(x.id || '').slice(0, 10) === ck) cas.push(x);
+    // 같은 사건이라도 다른 동네·다른 지목이면 비교 안 함 (같은 체납자의 전혀 다른 땅일 수 있음)
+    else if (ck && String(x.id || '').slice(0, 10) === ck && dongKey(x.nm) === dk && (x.use || '') === use) cas.push(x);
   });
   const byD = (a, b) => (b.d || '').localeCompare(a.d || '');
   return (sameCache[it.id] = (land.length || cas.length) ? { land: land.sort(byD), cas: cas.sort(byD) } : null);
