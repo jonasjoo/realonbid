@@ -277,7 +277,7 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .crow .na{color:var(--mute);font-size:12.5px}
 .l1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 시세 줄: 숫자 부분은 끝까지 보이고, 넘치면 뒤쪽 출처(지역·건수)만 … 처리 */
-.l1.lf{display:flex;align-items:baseline}.l1.lf>.lm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.l1.lf>.ls{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:5px}
+.l1.lf{display:flex;align-items:baseline}.l1.lf>.lm{flex:0 0 auto;max-width:100%;white-space:normal}.l1.lf>.ls{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:5px}
 .crow .lk{display:inline-block;min-width:44px;color:var(--sub);font-size:12.5px;font-weight:700;margin-right:4px}
 .crow .ls{color:var(--mute);font-size:12px;margin-left:2px}
 .crows .landinfo .expro{white-space:normal}
@@ -368,7 +368,8 @@ footer b{color:var(--green-deep)}
 @media (max-width:560px){.hist td,.hist th{padding-left:2px;padding-right:2px}.hist td.bnm{min-width:78px}}
 h1 .home{display:inline-flex;align-items:center;gap:10px}.logo-mk{width:42px;height:42px;flex:none;border-radius:12px;box-shadow:0 3px 10px rgba(42,143,120,.25)}
 @media (max-width:560px){.logo-mk{width:36px;height:36px;border-radius:10px}h1 .home{gap:8px}}
-footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:24px;height:24px;color:var(--green);flex:none}
+footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;height:30px;color:var(--green);flex:none}
+.l1.lf>.lm b{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -466,7 +467,7 @@ footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:24px;he
 
 <footer>
   <div class="wrap">
-    <div class="sig"><svg class="laurel" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><ellipse cx="8.4" cy="19.7" rx="1.6" ry="3.1" transform="rotate(-245 8.4 19.7)"/><ellipse cx="5.6" cy="17.6" rx="1.6" ry="3.1" transform="rotate(-221 5.6 17.6)"/><ellipse cx="3.9" cy="14.5" rx="1.6" ry="3.1" transform="rotate(-197 3.9 14.5)"/><ellipse cx="3.6" cy="11.0" rx="1.6" ry="3.1" transform="rotate(-173 3.6 11.0)"/><ellipse cx="4.7" cy="7.6" rx="1.6" ry="3.1" transform="rotate(-149 4.7 7.6)"/><ellipse cx="15.6" cy="19.7" rx="1.6" ry="3.1" transform="rotate(-115 15.6 19.7)"/><ellipse cx="18.4" cy="17.6" rx="1.6" ry="3.1" transform="rotate(-139 18.4 17.6)"/><ellipse cx="20.1" cy="14.5" rx="1.6" ry="3.1" transform="rotate(-163 20.1 14.5)"/><ellipse cx="20.4" cy="11.0" rx="1.6" ry="3.1" transform="rotate(-187 20.4 11.0)"/><ellipse cx="19.3" cy="7.6" rx="1.6" ry="3.1" transform="rotate(-211 19.3 7.6)"/></g></svg><span>by <b>카이사르</b> · 리얼원 경매 컨설팅 · <span style="white-space:nowrap">주현중 010-3100-8216</span></span></div>
+    <div class="sig"><svg class="laurel" viewBox="0 0 28 28" aria-hidden="true"><path d="M11 23.5 A9.5 9.5 0 0 1 6.5 8 M17 23.5 A9.5 9.5 0 0 0 21.5 8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/><g fill="currentColor"><ellipse cx="10.0" cy="22.6" rx="1.70" ry="3.70" transform="rotate(-273 10.0 22.6)"/><ellipse cx="6.5" cy="19.8" rx="1.60" ry="3.48" transform="rotate(-246 6.5 19.8)"/><ellipse cx="4.7" cy="15.8" rx="1.50" ry="3.26" transform="rotate(-219 4.7 15.8)"/><ellipse cx="4.9" cy="11.4" rx="1.39" ry="3.03" transform="rotate(-192 4.9 11.4)"/><ellipse cx="7.1" cy="7.5" rx="1.29" ry="2.81" transform="rotate(-165 7.1 7.5)"/><ellipse cx="18.0" cy="22.6" rx="1.70" ry="3.70" transform="rotate(-87 18.0 22.6)"/><ellipse cx="21.5" cy="19.8" rx="1.60" ry="3.48" transform="rotate(-114 21.5 19.8)"/><ellipse cx="23.3" cy="15.8" rx="1.50" ry="3.26" transform="rotate(-141 23.3 15.8)"/><ellipse cx="23.1" cy="11.4" rx="1.39" ry="3.03" transform="rotate(-168 23.1 11.4)"/><ellipse cx="20.9" cy="7.5" rx="1.29" ry="2.81" transform="rotate(-195 20.9 7.5)"/></g></svg><span>by <b>카이사르</b> · 리얼원 경매 컨설팅 · <span style="white-space:nowrap">주현중 010-3100-8216</span></span></div>
     <div>자료: 한국자산관리공사 온비드 OpenAPI (공공데이터포털) · 입찰 전 반드시 온비드 원문 확인</div>
   </div>
 </footer>
@@ -2345,7 +2346,7 @@ function updateStartCounts() {
   });
 }
 // 시세 줄 오른쪽 작은 글씨(출처)가 한두 글자만 남으면 아예 숨김
-const fitLs = () => document.querySelectorAll('.l1.lf>.ls').forEach(e => { e.classList.remove('cut'); if (e.textContent && e.clientWidth < 42 && e.scrollWidth > e.clientWidth + 1) e.classList.add('cut'); });
+const fitLs = () => document.querySelectorAll('.l1.lf>.ls').forEach(e => { e.classList.remove('cut'); if (e.textContent && (e.clientWidth < 42 || e.offsetTop > e.parentNode.offsetTop + 4) && e.scrollWidth >= e.clientWidth) e.classList.add('cut'); });
 let fitT = 0; const fitSoon = () => { cancelAnimationFrame(fitT); fitT = requestAnimationFrame(fitLs); };
 addEventListener('resize', fitSoon);
 document.addEventListener('DOMContentLoaded', () => { const l = document.getElementById('list'); if (l) new MutationObserver(fitSoon).observe(l, { childList: true, subtree: true }); });
