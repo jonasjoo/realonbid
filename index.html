@@ -1397,13 +1397,13 @@ function openCalc(it) {
     <div class="csec">세금</div>
     <div class="cg">
       <label>과세<select data-k="mode"><option value="pers">개인 (양도세)</option><option value="corp">법인</option></select></label>
-      <label>법인세율 %<input data-k="corp" type="number" step="0.1" value="9"></label>
+      <label>법인세율 %<input data-k="corp" type="number" step="0.1" value="10"></label>
       <label>비사업용 토지<select data-k="nonbiz"><option value="1"${house ? '' : ' selected'}>예 (+10%p)</option><option value="0"${house ? ' selected' : ''}>아니오</option></select></label>
       <label>기본공제 250만<select data-k="ded"><option value="1">적용</option><option value="0">이미 씀</option></select></label>
     </div>
     <div id="cOut"></div>
     <div class="cmax" id="cMax"></div>
-    <div class="cfoot">참고용 계산이에요. 양도세는 개인 기준 단기세율(1년 미만 토지 50%·주택 70%, 2년 미만 40%·60%)과 기본세율(비사업용 토지 +10%p) 중 큰 값, 지방소득세 10% 포함. 법인은 법인세율 + 비사업용 토지 추가 10%에 지방세 10%만 단순 적용(다른 손익과 합산 안 함). 실제 세액은 세무사와 확인하세요.</div>
+    <div class="cfoot">참고용 계산이에요. 양도세는 개인 기준 단기세율(1년 미만 토지 50%·주택 70%, 2년 미만 40%·60%)과 기본세율(비사업용 토지 +10%p) 중 큰 값, 지방소득세 10% 포함. 법인은 법인세율(2026년부터 과표 2억 이하 10%) + 비사업용 토지 추가 10%에 지방세 10%만 단순 적용(다른 손익과 합산 안 함). 2028년부터 비사업용 토지 중과를 +20%p로 올리는 정부안이 나와 있어요. 실제 세액은 세무사와 확인하세요.</div>
   </div>`;
   document.body.appendChild(bg);
   const g = k => { const e = bg.querySelector(`[data-k="${k}"]`); return e.tagName === 'SELECT' ? e.value : (+e.value || 0); };
