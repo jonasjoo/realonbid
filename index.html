@@ -182,10 +182,10 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .aline .a1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aline .area-sub{display:block;word-break:keep-all}
 @media (max-width:420px){.crow{grid-template-columns:28px minmax(0,1fr);gap:6px;padding:7px 8px}.card{padding:12px}}
 /* 배지: 카드 전체 폭 한 줄, 넘치면 옆으로 밀어 보기 (두 줄로 내려가 아래가 밀리지 않게) */
-.chips.crow1{align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-right:62px;margin-bottom:-2px}
+.chips.crow1{align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:62px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent);margin-bottom:-2px}
 .chips.crow1::-webkit-scrollbar{display:none}
 .chips.crow1 .chip{flex:0 0 auto}
-.card:has(.memo-ic) .chips.crow1{padding-right:92px}
+.card:has(.memo-ic) .chips.crow1{margin-right:92px}
 .chip.c-same{background:#e6f4ff;color:#1d5fa8;cursor:pointer}
 .addr{font-size:13.5px;color:var(--sub);margin-top:5px}
 .prices{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;background:#f7fbf9;border-radius:10px;padding:9px 11px}
