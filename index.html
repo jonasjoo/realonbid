@@ -38,7 +38,9 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 @media(min-width:900px){.filters{grid-template-columns:repeat(4,1fr)}.filters .fq{grid-column:auto}}
 .f label{display:block;font-size:12.5px;color:var(--sub);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .f input,.f select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fbfdfc;color:var(--ink)}
-.sortrow{display:flex;gap:6px}.sortrow select{flex:1;min-width:0}
+.sortrow{display:flex;gap:6px}
+.favbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 4px}.favbar .fs{width:230px}.favbar select{padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fbfdfc}
+.grouph{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;margin:6px 2px -4px;font-weight:700;font-size:15px;color:var(--green-deep)}.grouph span{font-weight:500;font-size:13px;color:var(--mute)}.sortrow select{flex:1;min-width:0}
 .sortdir{flex:none;width:6.6em;padding:0 6px;text-align:center;border:1px solid var(--line);border-radius:9px;background:#eef7f1;color:var(--green);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.sortdir:hover{border-color:var(--green)}
 .f input:focus,.f select:focus{outline:2px solid var(--green-soft);border-color:var(--green)}
 .uses{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:7px}
@@ -378,6 +380,7 @@ footer b{color:var(--green-deep)}
       <div><b>입찰 기록장</b> <span>★ 누른 물건이 기록장으로 모여요. 특징 칸엔 ✎ 메모가, 결과는 목요일 오후에 자동으로 채워져요.</span></div>
       <div class="ft-btns"><input id="addId" placeholder="물건번호로 추가"><button class="btn" id="addBtn">추가</button><button class="btn primary" id="logCopy" title="복사한 뒤 쓰시던 엑셀의 빈 줄에서 Ctrl+V">📋 내 엑셀에 붙여넣기</button><button class="btn" id="logXlsx" title="기록장을 새 엑셀 파일로 내려받기">⬇ 엑셀 파일 받기</button></div>
     </div>
+    <div class="favbar"><div class="sortrow fs"><select id="favSort" aria-label="관심물건 정렬"><option value="end">입찰일</option><option value="added">관심 추가</option><option value="low">최저가</option><option value="ratio">최저가율</option></select><button type="button" id="favDir" class="sortdir" title="눌러서 오름차순·내림차순 바꾸기"></button></div><div class="ulist" id="favTags"></div></div>
     <div id="favDone"></div>
   </section>
   <div id="hint"></div>
@@ -1257,6 +1260,34 @@ function updateSortBtn() {
   const s = $('#sort').value || 'end', d = SORT_DIR[s] || SORT_DIR.end, desc = sortDirOf(s) === 'desc';
   $('#sortBtn').textContent = (desc ? '↓ ' : '↑ ') + (desc ? d[2] : d[1]);
 }
+// 관심물건: 정렬(입찰일·관심 추가·최저가·최저가율) + 방향, 메모 태그로 거르기, 입찰일 순일 때 주 단위 묶음
+const FAV = (() => { try { return Object.assign({ sort: 'end', dir: '', tag: '' }, JSON.parse(localStorage.getItem('realgongmae-favview') || '{}')); } catch (e) { return { sort: 'end', dir: '', tag: '' }; } })();
+const saveFav = () => { try { localStorage.setItem('realgongmae-favview', JSON.stringify(FAV)); } catch (e) {} };
+const FAV_DIR = { end: ['asc', '빠른순', '늦은순'], added: ['desc', '오래된순', '최신순'], low: ['asc', '낮은순', '높은순'], ratio: ['asc', '낮은순', '높은순'] };
+const favDirOf = () => FAV.dir || (FAV_DIR[FAV.sort] || FAV_DIR.end)[0];
+const favGroup = it => {
+  const e = daysLeft(it.end);
+  if (e == null || e < 0) return '입찰 끝남 (수의계약 등)';
+  return startIn(it, 'w1') ? '이번 주 입찰' : startIn(it, 'w2') ? '다음 주 입찰' : (startIn(it, 'w3') || startIn(it, 'w4')) ? '3~4주 뒤' : '그 이후';
+};
+function favList() {
+  const order = [...state.favs];
+  let a = tabItems();
+  if (FAV.tag) a = a.filter(it => (memos[it.id] || '').includes(FAV.tag));
+  const big = Number.MAX_SAFE_INTEGER, d = favDirOf() === 'desc' ? -1 : 1;
+  const key = { end: it => it.end || '9999', added: it => order.indexOf(it.id), low: it => it.lowest ?? big, ratio: it => it.ratio ?? 999 }[FAV.sort] || (it => it.end || '9999');
+  const past = it => { const e = daysLeft(it.end); return e == null || e < 0 ? 1 : 0; };
+  // 입찰일 순은 묶음(이번 주→다음 주→…) 순서를 먼저 지켜서 같은 제목이 두 번 나오지 않게
+  const G = ['이번 주 입찰', '다음 주 입찰', '3~4주 뒤', '그 이후'], gi = it => G.indexOf(favGroup(it));
+  return a.sort((x, y) => (FAV.sort === 'end' ? (past(x) - past(y)) || (gi(x) - gi(y)) * d : 0) || (() => { const p = key(x), q = key(y); return (typeof p === 'number' ? p - q : String(p).localeCompare(String(q))) * d; })());
+}
+function updateFavBar() {
+  const s = FAV_DIR[FAV.sort] || FAV_DIR.end, desc = favDirOf() === 'desc';
+  $('#favSort').value = FAV.sort; $('#favDir').textContent = (desc ? '↓ ' : '↑ ') + (desc ? s[2] : s[1]);
+  const all = tabItems(), cnt = t => all.filter(it => (memos[it.id] || '').includes(t)).length;
+  const tags = MEMO_TAGS.filter(t => cnt(t) || FAV.tag === t);
+  $('#favTags').innerHTML = tags.length ? `<button class="uchip${FAV.tag ? '' : ' on'}" data-ftag="">전체 ${all.length}</button>` + tags.map(t => `<button class="uchip${FAV.tag === t ? ' on' : ''}" data-ftag="${esc(t)}">${esc(t)}<small>${cnt(t)}</small></button>`).join('') : '';
+}
 function filtered(noStart) {
   const sd = $('#sido').value, sg = $('#sgg').value;
   const maxP = parseFloat($('#maxPrice').value) * 1e4 || null;
@@ -1268,7 +1299,7 @@ function filtered(noStart) {
   const q = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const onlyNew = $('#onlyNew').checked, hideBatch = $('#hideBatch').checked;
   // 관심물건 탭: 검색 조건과 상관없이 담은 물건 전부
-  if (state.tab === 'fav') return tabItems().sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999'));
+  if (state.tab === 'fav') return favList();
   let out = tabItems().filter(it => {
     if (sd && it.sido !== sd) return false;
     if (sg) { const k = sg.split('|'); if (k.length > 1 ? (it.sido !== k[0] || it.sgg !== k[1]) : it.sgg !== sg) return false; }
@@ -2066,7 +2097,13 @@ function render() {
     $('#hint').innerHTML = hidden ? `<div class="hint">다른 조건 때문에 안 보이는 물건 <b>${hidden}건</b> <button class="btn sm" id="hintClear">조건 풀고 보기</button></div>` : '';
   }
   state.shown = Math.min(300, list.length);
-  $('#list').innerHTML = list.length ? list.slice(0, 300).map(card).join('') + moreBtn(list)
+  if (state.tab === 'fav') updateFavBar();
+  const cardsHtml = (state.tab === 'fav' && FAV.sort === 'end') ? (() => {
+    const cnt = {}; list.forEach(it => { const g = favGroup(it); cnt[g] = (cnt[g] || 0) + 1; });
+    let prev = null;
+    return list.slice(0, 300).map(it => { const g = favGroup(it); const h = g !== prev ? `<div class="grouph">${esc(g)} <span>${cnt[g]}건</span></div>` : ''; prev = g; return h + card(it); }).join('');
+  })() : list.slice(0, 300).map(card).join('');
+  $('#list').innerHTML = list.length ? cardsHtml + moreBtn(list)
     : `<div class="empty" style="grid-column:1/-1">${state.tab === 'fav' ? (state.favs.size ? '진행 중인 관심물건이 없습니다. 마감된 물건은 위 표에서 볼 수 있어요.' : '아직 관심물건이 없습니다. 카드 오른쪽 위 ☆를 누르면 여기에 모입니다.') : '조건에 맞는 물건이 없습니다.'}</div>`;
   hookLand();
   save();
@@ -2143,6 +2180,9 @@ FILTER_IDS.filter(id => id !== 'sido').forEach(id => {
 });
 $('#sort').addEventListener('change', () => { $('#sortDir').value = ''; }, true);
 $('#sortBtn').addEventListener('click', () => { const s = $('#sort').value || 'end'; $('#sortDir').value = sortDirOf(s) === 'desc' ? 'asc' : 'desc'; render(); });
+$('#favSort').addEventListener('change', () => { FAV.sort = $('#favSort').value; FAV.dir = ''; saveFav(); render(); });
+$('#favDir').addEventListener('click', () => { FAV.dir = favDirOf() === 'desc' ? 'asc' : 'desc'; saveFav(); render(); });
+$('#favTags').addEventListener('click', e => { const b = e.target.closest('[data-ftag]'); if (!b) return; FAV.tag = b.dataset.ftag; saveFav(); render(); });
 // 키워드만 남기고 다른 조건 모두 풀기
 document.addEventListener('click', e => {
   if (!e.target.closest('#hintClear')) return;
