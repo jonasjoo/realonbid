@@ -41,6 +41,30 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .sortrow{display:flex;gap:6px}
 .btnpair{margin-left:auto;display:flex;gap:8px;flex:none}
 @media(max-width:560px){.btnpair{width:100%}.btnpair .btn{flex:1}}
+/* 수익 계산기 (지분·토지 공매용) */
+.calc-btn{margin:2px 0 8px}
+.calc-bg{position:fixed;inset:0;background:rgba(20,40,30,.35);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
+.calc{background:#fff;border-radius:14px;max-width:760px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.18);padding:18px 18px 14px;font-size:14px}
+.calc h3{margin:0 0 2px;font-size:17px;color:var(--green-deep)}.calc .csub{color:var(--mute);font-size:12.5px;margin-bottom:10px}
+.calc .cx{float:right;border:none;background:none;font-size:20px;cursor:pointer;color:var(--mute)}
+.calc .cg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;margin:8px 0}
+.calc .cg label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--sub)}
+.calc .cg input,.calc .cg select{padding:7px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;background:#fbfdfc;color:var(--ink);text-align:right}
+.calc .cg select{text-align:left}
+.calc .cg2{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.calc .ctw{overflow-x:auto}
+.calc .csec{font-weight:700;font-size:13.5px;margin:12px 0 2px;color:var(--ink)}
+.calc .chint{font-size:12px;color:var(--mute);margin-top:2px}
+.calc .cbid{background:#f3faf6;border-radius:10px;padding:9px 12px;margin:6px 0 4px;line-height:1.6}
+.calc table{width:100%;border-collapse:collapse;margin-top:6px;font-size:13.5px}
+.calc th{font-weight:600;color:var(--mute);text-align:right;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.calc th:first-child,.calc td:first-child{text-align:left}
+.calc td{text-align:right;padding:5px 6px;border-bottom:1px solid #eef5f1;white-space:nowrap}
+.calc tr.tot td{font-weight:700;border-top:1px solid var(--line)}
+.calc .pos{color:var(--green-deep)}.calc .neg{color:var(--red)}
+.calc .cmax{margin-top:10px;background:#eef5ff;border-radius:10px;padding:9px 12px;line-height:1.6}
+.calc .cfoot{font-size:11.5px;color:var(--mute);margin-top:10px;line-height:1.5}
+@media(max-width:600px){.calc .cg{grid-template-columns:repeat(2,minmax(0,1fr))}.calc .cg2{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.calc{padding:14px 12px}.calc table{font-size:12.5px}.calc th,.calc td{padding:4px 3px}}
 .favbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 4px}.favbar .fs{width:230px}.favbar select{padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fbfdfc}
 .grouph{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;margin:6px 2px -4px;font-weight:700;font-size:15px;color:var(--green-deep)}.grouph span{font-weight:500;font-size:13px;color:var(--mute)}.sortrow select{flex:1;min-width:0}
 .sortdir{flex:none;width:6.6em;padding:0 6px;text-align:center;border:1px solid var(--line);border-radius:9px;background:#eef7f1;color:var(--green);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.sortdir:hover{border-color:var(--green)}
@@ -1317,6 +1341,106 @@ function shareText(it) {
   ];
   return lines.filter(Boolean).join('\n');
 }
+// ───────── 수익 계산기 (지분·토지 공매) ─────────
+// 출구 세 갈래: 공유자 협의 매도 / 가액보상(법원이 공유자에게 넘기고 값으로 정산) / 경매분할 배당. 대출·명도·수리는 뺌
+const CALC_TAX = it => /^(전|답|과수원)$/.test(it.useS || '') ? 3.4 : /주택|아파트|다세대|연립|다가구|빌라/.test(useOf(it) || '') ? 1.1 : 4.6;
+function convOf(it) { const t = it.trade, r = mktRatio(it); return r != null && it.lowest ? Math.round(it.lowest / (r / 100) / 1e4) * 1e4 : null; }
+// 개인 양도소득세(지방소득세 포함, 참고치): 보유 1년 미만 토지 50%·주택 70%, 2년 미만 40%·60%, 그 뒤는 기본세율(비사업용 토지 +10%p)
+const PIT = [[1400e4, .06, 0], [5000e4, .15, 126e4], [8800e4, .24, 576e4], [15000e4, .35, 1544e4], [30000e4, .38, 1994e4], [50000e4, .40, 2594e4], [100000e4, .42, 3594e4], [Infinity, .45, 6594e4]];
+const progTax = (b, add) => { if (b <= 0) return 0; const r = PIT.find(x => b <= x[0]); return Math.max(0, b * (r[1] + add) - r[2]); };
+function gainTax(gain, months, house, o) {
+  if (gain <= 0) return 0;
+  if (o.mode === 'corp') { const t = gain * (o.corp / 100) + (!house && o.nonbiz ? gain * 0.10 : 0); return Math.round(t * 1.1); }
+  const base = Math.max(0, gain - (o.ded ? 250e4 : 0));
+  let t;
+  if (months < 12) t = base * (house ? 0.7 : 0.5);
+  else if (months < 24) t = base * (house ? 0.6 : 0.4);
+  else t = progTax(base, !house && o.nonbiz ? 0.10 : 0);
+  if (months < 24 && !house && o.nonbiz) t = Math.max(t, progTax(base, 0.10));
+  return Math.round(t * 1.1);
+}
+function openCalc(it) {
+  const m = marketOf(it), ex = expOf(it, m), conv = convOf(it);
+  const low = it.lowest || 0, ap = it.appraisal || 0, house = CALC_TAX(it) === 1.1;
+  const r10 = v => Math.round(v / 1e4);
+  const bid0 = ex && ex.now ? r10(ex.v) : r10(low * 1.05);
+  const whole = conv || ap;   // 땅 전체가 팔릴 때 내 몫(실거래 환산), 없으면 감정가
+  const depTxt = it.dep || '';
+  const bg = document.createElement('div'); bg.className = 'calc-bg';
+  bg.innerHTML = `<div class="calc" role="dialog" aria-label="수익 계산기">
+    <button class="cx" title="닫기">✕</button>
+    <h3>수익 계산기</h3><div class="csub">${esc(shortName(it.name, it.useS))} · ${esc(it.id)}${it.share ? ' · 지분' : ''} — 칸의 숫자는 모두 바꿀 수 있어요 (만원)</div>
+    <div class="csec">입찰</div>
+    <div class="cg">
+      <label>입찰가<input data-k="bid" type="number" value="${bid0}"></label>
+      <label>최저가<input data-k="low" type="number" value="${r10(low)}"></label>
+      <label>감정가<input data-k="ap" type="number" value="${r10(ap)}"></label>
+    </div>
+    <div class="cbid" id="cBid"></div>
+    <div class="csec">비용</div>
+    <div class="cg">
+      <label>취득세율 %<input data-k="tax" type="number" step="0.1" value="${CALC_TAX(it)}"></label>
+      <label>등기비(법무사·채권)<input data-k="reg" type="number" value="30"></label>
+      <label>분할소송 비용<input data-k="suit" type="number" value="200"></label>
+    </div>
+    <div class="chint">취득세: 토지 4.6% · 농지 3.4% · 주택은 1주택 6억 이하 1.1% 기준(다주택·법인은 더 높음). 셀프등기면 등기비는 보통 10만원 안팎. 분할소송 비용은 인지·송달·감정·측량 합계 가정.</div>
+    <div class="csec">출구 (가정치)</div>
+    <div class="cg cg2">
+      <label>공유자 협의 매도가<input data-k="s1" type="number" value="${r10(ap * 0.7)}"></label>
+      <label>기간(개월)<input data-k="m1" type="number" value="6"></label>
+      <label>가액보상 받을 값<input data-k="s2" type="number" value="${r10(ap * 0.9)}"></label>
+      <label>기간(개월)<input data-k="m2" type="number" value="12"></label>
+      <label>경매분할 배당<input data-k="s3" type="number" value="${r10(whole * 0.7)}"></label>
+      <label>기간(개월)<input data-k="m3" type="number" value="18"></label>
+    </div>
+    <div class="chint">기본값: 협의 = 감정가의 70%, 가액보상 = 감정가의 90%, 경매분할 = ${conv ? `실거래로 환산한 이 ${it.share ? '지분 몫' : '땅 값'}(${won(conv)})` : '감정가'}의 70%. 물건마다 다르니 사례·현장을 보고 바꾸세요.</div>
+    <div class="csec">세금</div>
+    <div class="cg">
+      <label>과세<select data-k="mode"><option value="pers">개인 (양도세)</option><option value="corp">법인</option></select></label>
+      <label>법인세율 %<input data-k="corp" type="number" step="0.1" value="9"></label>
+      <label>비사업용 토지<select data-k="nonbiz"><option value="1"${house ? '' : ' selected'}>예 (+10%p)</option><option value="0"${house ? ' selected' : ''}>아니오</option></select></label>
+      <label>기본공제 250만<select data-k="ded"><option value="1">적용</option><option value="0">이미 씀</option></select></label>
+    </div>
+    <div id="cOut"></div>
+    <div class="cmax" id="cMax"></div>
+    <div class="cfoot">참고용 계산이에요. 양도세는 개인 기준 단기세율(1년 미만 토지 50%·주택 70%, 2년 미만 40%·60%)과 기본세율(비사업용 토지 +10%p) 중 큰 값, 지방소득세 10% 포함. 법인은 법인세율 + 비사업용 토지 추가 10%에 지방세 10%만 단순 적용(다른 손익과 합산 안 함). 실제 세액은 세무사와 확인하세요.</div>
+  </div>`;
+  document.body.appendChild(bg);
+  const g = k => { const e = bg.querySelector(`[data-k="${k}"]`); return e.tagName === 'SELECT' ? e.value : (+e.value || 0); };
+  const W = v => won(Math.round(v / 1e4) * 1e4), cls = v => v >= 0 ? 'pos' : 'neg';
+  const calc = () => {
+    const bid = g('bid') * 1e4, low2 = g('low') * 1e4;
+    const acq = bid * g('tax') / 100, reg = g('reg') * 1e4, suit = g('suit') * 1e4;
+    const o = { mode: g('mode'), corp: g('corp'), nonbiz: g('nonbiz') === '1', ded: g('ded') === '1' };
+    // 보증금: 공고가 '최저입찰가의 10%'면 최저가 기준, 아니면 입찰가 기준
+    const dep = (/최저/.test(depTxt) ? low2 : bid) * 0.1;
+    const pr = low2 ? bid / low2 * 100 : null;
+    const band = m && m.rl ? (pr == null ? '' : pr < (m.rlLo || m.rl) ? `<span class="neg">보통 낙찰보다 낮음</span> (사례: 최저가의 ${pct(m.rlLo || m.rl)}~${pct(m.rlHi || m.rl)})` : pr <= (m.rlHi || m.rl) ? `<span class="pos">보통 낙찰 범위 안</span> (사례: 최저가의 ${pct(m.rlLo || m.rl)}~${pct(m.rlHi || m.rl)})` : `보통 낙찰보다 높게 씀 (사례: 최저가의 ${pct(m.rlLo || m.rl)}~${pct(m.rlHi || m.rl)})`) : '';
+    bg.querySelector('#cBid').innerHTML = `입찰가는 최저가의 <b>${pr == null ? '-' : pct(pr)}</b>${band ? ' · ' + band : ''}<br>입찰 보증금 <b>${W(dep)}</b> · 낙찰되면 잔금 <b>${W(bid - dep)}</b>${it.pay ? ` <span class="chint">(${esc(String(it.pay).slice(0, 40))})</span>` : ''}`;
+    const sc = [['협의 매도', g('s1') * 1e4, g('m1'), 0], ['가액보상', g('s2') * 1e4, g('m2'), suit], ['경매분할', g('s3') * 1e4, g('m3'), suit]];
+    const rows = sc.map(([nm, sell, mo, sc2]) => {
+      const cost = bid + acq + reg + sc2, gain = sell - bid - acq - reg - sc2;
+      const tax = gainTax(gain, mo, house, o), net = gain - tax, roi = cost ? net / cost * 100 : 0, yr = mo > 0 ? roi * 12 / mo : null;
+      return { nm, sell, cost, gain, tax, net, roi, yr };
+    });
+    const tr = (lab, f) => `<tr><td>${lab}</td>${rows.map(r => `<td>${f(r)}</td>`).join('')}</tr>`;
+    bg.querySelector('#cOut').innerHTML = `<div class="ctw"><table><tr><th></th>${rows.map(r => `<th>${r.nm}</th>`).join('')}</tr>`
+      + tr('받는 돈', r => W(r.sell)) + tr('<span title="입찰가+취득세+등기비+(소송비)">총 투입</span>', r => W(r.cost)) + tr('세전 차익', r => `<span class="${cls(r.gain)}">${W(r.gain)}</span>`)
+      + tr('세금', r => W(r.tax)) + `<tr class="tot"><td>세후 순익</td>${rows.map(r => `<td class="${cls(r.net)}">${W(r.net)}</td>`).join('')}</tr>`
+      + tr('수익률', r => `<span class="${cls(r.roi)}">${r.roi.toFixed(1)}%</span>`) + tr('연 환산', r => r.yr == null ? '-' : `${r.yr.toFixed(0)}%`) + `</table></div>`;
+    // 목표 순익으로 최대 입찰가 거꾸로 계산 (공유자 협의 기준)
+    const target = 300e4, s1 = g('s1') * 1e4, mo1 = g('m1');
+    let lo = 0, hi = s1, best = null;
+    for (let i = 0; i < 40; i++) { const b = (lo + hi) / 2, a = b * g('tax') / 100, gn = s1 - b - a - reg, nt = gn - gainTax(gn, mo1, house, o); if (nt >= target) { best = b; lo = b; } else hi = b; }
+    const be = (() => { let l = 0, h = s1 || 1; for (let i = 0; i < 40; i++) { const b = (l + h) / 2, a = b * g('tax') / 100; if (s1 - b - a - reg >= 0) l = b; else h = b; } return l; })();
+    bg.querySelector('#cMax').innerHTML = `공유자 협의 매도가 <b>${W(s1)}</b> 기준 · 본전 입찰가 <b>${W(be)}</b> · 세후 300만원 남기려면 최대 <b>${best ? W(best) : '불가'}</b>${best && low2 && best < low2 ? ' <span class="neg">(최저가보다 낮아 이번 회차는 어려움)</span>' : ''}`;
+  };
+  bg.addEventListener('input', calc); bg.addEventListener('change', calc);
+  const close = () => bg.remove();
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('.cx')) close(); });
+  document.addEventListener('keydown', function esc1(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc1); } });
+  calc();
+}
 // 저장한 검색 조건 (이 기기에만)
 let PRESETS = []; try { PRESETS = JSON.parse(localStorage.getItem('realgongmae-presets') || '[]'); } catch (e) {}
 const savePresets = () => { try { localStorage.setItem('realgongmae-presets', JSON.stringify(PRESETS)); } catch (e) {} };
@@ -1695,7 +1819,7 @@ function card(it) {
       <div class="l1" style="grid-column:span 2" title="${esc(it.prpt)} · ${esc(it.org)}">${esc(it.prpt)} · ${esc(it.org)}</div>
       <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ⧉</span>${it.apsl ? ` · ${apslLink(it.apsl)}` : ''}</div>
     </div>
-    <div class="rounds" id="r-${esc(it.id)}"><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${caseHtml(it)}${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
+    <div class="rounds" id="r-${esc(it.id)}"><button class="btn sm calc-btn" data-calc="${esc(it.id)}">🧮 수익 계산기</button><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${caseHtml(it)}${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
       <a class="btn sm" href="https://map.naver.com/p/search/${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="네이버 지도에서 위치·거리뷰·지적편집도 보기">지도</a>
@@ -2310,6 +2434,8 @@ $('#list').addEventListener('click', e => {
     } catch (err) { prompt('아래 주소를 복사해서 토지이음에 붙여넣으세요', addr); go(); }
     return;
   }
+  const cb = e.target.closest('[data-calc]');
+  if (cb) { const it = state.data.items.find(i => i.id === cb.dataset.calc); if (it) openCalc(it); return; }
   const shb = e.target.closest('[data-share]');
   if (shb) {
     const it = state.data.items.find(i => i.id === shb.dataset.share); if (!it) return;
