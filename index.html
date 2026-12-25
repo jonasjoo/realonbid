@@ -168,7 +168,7 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .reachline{font-size:13.5px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
 .reachline b{color:var(--blue)}
 .rounds tr.tgt td{color:var(--blue);font-weight:700}
-.name .nw{white-space:nowrap}.name{text-wrap:pretty;font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.name .nw{white-space:nowrap}.name[data-copyaddr]{cursor:pointer}.name .cpa{color:var(--mute);font-weight:400;font-size:13px}.name:hover .cpa{color:var(--green)}.name{text-wrap:pretty;font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .head{min-height:74px}
 @media (max-width:600px){.name{font-size:14.5px}}
 @media (min-width:601px){.areas{min-height:2.9em}}.aline .a1.a2{white-space:normal}
@@ -1558,7 +1558,7 @@ function card(it) {
     <div class="head">
       ${!it.thumb ? '<div class="nopic">사진 없음</div>' : ''}${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="사진 크게 보기" title="사진 크게 보기" onerror="const h=this.parentElement;h.querySelectorAll('.pcnt').forEach(e=>e.remove());this.outerHTML='<div class=&quot;nopic&quot;>사진 없음</div>'">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
-        <div class="name" title="${esc(it.name)}">${nameHtml(shortName(it.name, it.useS))}</div>
+        <div class="name" data-copyaddr="${esc(addrOf(it))}" title="${esc(it.name)}\n눌러서 주소 복사">${nameHtml(shortName(it.name, it.useS))}<span class="cpa"> ⧉</span></div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
@@ -2143,6 +2143,12 @@ $('#list').addEventListener('click', e => {
       navigator.clipboard.writeText(addr).then(() => { toast('주소 복사됨: ' + addr + ' → 토지이음 검색창에 붙여넣기'); go(); },
         () => { prompt('아래 주소를 복사해서 토지이음에 붙여넣으세요', addr); go(); });
     } catch (err) { prompt('아래 주소를 복사해서 토지이음에 붙여넣으세요', addr); go(); }
+    return;
+  }
+  const ca = e.target.closest('[data-copyaddr]');
+  if (ca) {
+    const v = ca.dataset.copyaddr;
+    try { navigator.clipboard.writeText(v).then(() => toast('주소 복사됨: ' + v), () => prompt('주소', v)); } catch (err) { prompt('주소', v); }
     return;
   }
   const c = e.target.closest('[data-copy]');
