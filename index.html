@@ -1030,8 +1030,19 @@ const exproLblIt = it => exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it));
 const EXPRO_TIP = { '수용 가능': '땅이 도시계획시설·개발사업 구역 안에 포함', '일부 수용': '땅 일부가 도시계획시설에 걸림(저촉): 걸린 부분만 보상될 수 있음'};
 const exproChip = (ex, up) => { const l = exproLbl(ex, up); if (!l) return ''; return `<span class="chip c-expro" title="${EXPRO_TIP[l]}">${l}</span>`; };
 // 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
+// 토지정보가 늦게 와서 '현황 도로'로 확인되면 그 카드의 실거래 줄을 다시 그림
+function refreshRoadTrade(el, L) {
+  const cardEl = el.closest('.card'), id = cardEl && cardEl.querySelector('[data-fav]')?.dataset.fav;
+  const it = id && state.data && state.data.items.find(i => i.id === id);
+  if (!it || !it.trade) return;
+  if (L && !L.none) it._land = L;
+  if (!isRoadNow(it)) return;
+  const line = [...cardEl.querySelectorAll('.l1')].find(x => /실거래/.test(x.textContent));
+  if (line && !/현황 도로/.test(line.textContent)) line.outerHTML = tradeHtml(it);
+}
 function showLand(el, L) {
   el.innerHTML = landHtml(L, el); el.classList.remove('loading');
+  setTimeout(() => { refreshRoadTrade(el, L); setTimeout(() => refreshRoadTrade(el, L), 4000); }, 0);
   // 토지이용계획: 예전에 받은 토지정보에는 없으므로 따로 받아 붙임
   if (L && !L.none && L.pnu && !L._srv) {
     const su = USES[L.pnu] || USES[stdPnu(L.pnu)] || USES[el.dataset.pnu];
@@ -1664,7 +1675,18 @@ function bldHtml(it) {
   return `<div class="bldl l1" title="${bldDesc(b).replace(/<[^>]+>/g, '')}${more}">${bldDesc(b)}${more}</div>`;
 }
 // 시세 대비 최저가(%): 믿을 만한 실거래(3건 이상·편차 4배 이내)일 때만. 지분은 '땅 전체가 팔릴 때 내 몫' 대비
-const mktRatio = it => { const t = it.trade; if (!t || !t.med || !t.mine || t.ref || it.batch || t.n < 3 || t.sim === false || (t.lo && t.hi && t.hi / t.lo > 4) || gnsHouse(it)) return null; const v = t.mine / t.med * 100; return v >= 5 && v <= 1000 ? v : null; };  // 5% 미만·10배 초과는 비교 거래가 안 맞는 경우가 대부분이라 뺌
+// 현황이 도로인 땅: 지목 도로, 이용현황·유의사항에 '도로', 브이월드 이용상황 도로, 건축법상 도로 지정
+// → 주변 밭·대지 거래와 값이 전혀 달라(보상도 인근 땅값의 1/3 이하) 실거래 환산을 쓰지 않음
+const ROAD_TXT = /현황\s*['"‘’“”]?\s*도로|도로\s*(로|등으로)?\s*(이용|사용)|도로부지|도로\s*및\s*하천/;
+function isRoadNow(it) {
+  if (it.useS === '도로' || /\s도로$/.test(it.name || '')) return true;
+  if (ROAD_TXT.test([it.usep, it.caution, it.loc].filter(Boolean).join(' '))) return true;
+  const L = it._land || (it.pnu && typeof landCache !== 'undefined' ? landCache[it.pnu] : null);
+  if (L && !L.none && /도로/.test(L.sit || '')) return true;
+  const u = usesOf(it) || (L && !L.none && (L.uses || (L.pnu && (USES[stdPnu(L.pnu)] || USES[L.pnu])))) || [];
+  return u.some(x => /건축법.*도로/.test(x.n));
+}
+const mktRatio = it => { const t = it.trade; if (isRoadNow(it) || !t || !t.med || !t.mine || t.ref || it.batch || t.n < 3 || t.sim === false || (t.lo && t.hi && t.hi / t.lo > 4) || gnsHouse(it)) return null; const v = t.mine / t.med * 100; return v >= 5 && v <= 1000 ? v : null; };  // 5% 미만·10배 초과는 비교 거래가 안 맞는 경우가 대부분이라 뺌
 function tradeHtml(it) {
   const t = it.trade;
   if (!t || !t.med) return `<div class="l1"><b class="lk">실거래</b><span class="na">자료 없음</span></div>`;
@@ -1674,16 +1696,17 @@ function tradeHtml(it) {
   const rng = t.lo && t.hi && t.hi > t.lo ? `\n가운데 50% 범위: 평당 ${won(t.lo)} ~ ${won(t.hi)}` : '';
   const list = (t.recent || []).slice(0, 5).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${(+r.a).toLocaleString()}㎡ 평당 ${won(pp(r))}`).join('\n');
   // 믿을 만한 정도: 1~2건이거나 범위가 4배 넘게 벌어지면 흐리게
+  const road = isRoadNow(it);
   const few = t.n < 3, wide = !few && ((t.lo && t.hi && t.hi / t.lo > 4) || t.sim === false);
-  const weak = few || wide;
-  const tag = few ? '참고' : t.sim === false ? '면적 다름' : wide ? '편차 큼' : '';
-  const x = t.mine && !t.ref && !it.batch && t.mine <= 7e8 ? t.mine / t.med : null;
+  const weak = road || few || wide;
+  const tag = road ? '현황 도로' : few ? '참고' : t.sim === false ? '면적 다름' : wide ? '편차 큼' : '';
+  const x = !road && t.mine && !t.ref && !it.batch && t.mine <= 7e8 ? t.mine / t.med : null;
   const cls = x == null || weak ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
   // 시세 환산: 실거래 평당 가운데값 × 이 물건 면적(지분이면 지분 면적 = 땅 전체가 팔릴 때 내 몫)
   // 근생주택 의심 호실은 상가 실거래와 실제 쓰임이 달라 환산하지 않음
   const conv = x != null && it.lowest && !gnsHouse(it) ? Math.round(t.med * (it.lowest / t.mine) / 1e4) * 1e4 : null;
   const who = it.share ? '이 지분(땅 전체가 팔릴 때 몫)' : saleKind(it) === 'land' ? '이 땅' : '이 물건';
-  const tip = `${src}${rng}${t.sim === false ? '\n이 땅과 면적이 비슷한 거래가 모자라 면적이 다른 거래까지 썼어요' : ''}${conv ? `\n${who} 시세 환산 ${won(conv)} · 최저가는 그 ${Math.round(it.lowest / conv * 100)}%` : ''}${weak ? '\n거래가 적거나 값이 많이 벌어져 참고만 하세요' : ''}\n${list}`;
+  const tip = `${road ? '도로로 쓰이는 땅이라 주변 땅 거래와 비교하기 어려워요 (사실상 사도는 보상도 인근 땅값의 1/3 이하)\n' : ''}${src}${rng}${t.sim === false ? '\n이 땅과 면적이 비슷한 거래가 모자라 면적이 다른 거래까지 썼어요' : ''}${conv ? `\n${who} 시세 환산 ${won(conv)} · 최저가는 그 ${Math.round(it.lowest / conv * 100)}%` : ''}${weak ? '\n거래가 적거나 값이 많이 벌어져 참고만 하세요' : ''}\n${list}`;
   const extra = conv ? ` · ${it.share ? '몫' : '환산'} <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : gnsHouse(it) ? ' · 상가 기준(참고)' : '';
   return `<div class="l1 lf${weak ? ' weak' : ''}" title="${esc(tip)}"><span class="lm"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${extra}</span><span class="ls">${tag ? `<span class="wk">${tag}</span> · ` : ''}${esc(shortArea(t.area))} ${t.n}건</span></div>`;
 }
