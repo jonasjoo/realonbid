@@ -38,6 +38,8 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 @media(min-width:900px){.filters{grid-template-columns:repeat(4,1fr)}.filters .fq{grid-column:auto}}
 .f label{display:block;font-size:12.5px;color:var(--sub);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .f input,.f select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fbfdfc;color:var(--ink)}
+.sortrow{display:flex;gap:6px}.sortrow select{flex:1;min-width:0}
+.sortdir{flex:none;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#eef7f1;color:var(--green);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.sortdir:hover{border-color:var(--green)}
 .f input:focus,.f select:focus{outline:2px solid var(--green-soft);border-color:var(--green)}
 .uses{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:7px}
 .ugroup{display:grid;grid-template-columns:76px 1fr;gap:6px;align-items:start}
@@ -343,15 +345,15 @@ footer b{color:var(--green-deep)}
       <div class="f"><label>최저가 상한(만원)</label><input id="maxPrice" type="number" min="0" step="100" placeholder="예: 3000"></div>
       <div class="f"><label>최저가율(% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
       <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">0회 이상</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="4">4회 이상</option><option value="5">5회 이상</option></select></div>
-      <div class="f fsort"><label>정렬</label><select id="sort">
-        <option value="end">입찰일 빠른순</option>
-        <option value="new">신규 등록순</option>
-        <option value="low">최저가 낮은순</option>
-        <option value="ratio">최저가율 낮은순</option>
-        <option value="pyeong">평당 최저가 낮은순</option>
-        <option value="coown">공유자 적은순 (지분)</option>
-        <option value="reach" title="최저가 상한을 넣으면 나타나요">상한가 도달 빠른순</option>
-      </select></div>
+      <div class="f fsort"><label>정렬</label><div class="sortrow"><select id="sort">
+        <option value="end">입찰일</option>
+        <option value="new">등록일</option>
+        <option value="low">최저가</option>
+        <option value="ratio">최저가율</option>
+        <option value="pyeong">평당 최저가</option>
+        <option value="coown">공유자 수 (지분)</option>
+        <option value="reach" title="최저가 상한을 넣으면 나타나요">상한가 도달</option>
+      </select><button type="button" id="sortBtn" class="sortdir" title="눌러서 오름차순·내림차순 바꾸기"></button><input type="hidden" id="sortDir"></div></div>
       <div class="f fq"><label>키워드</label><input id="q" type="search" placeholder="예: 2026-19820-003, 도곡리, 수용"></div>
     </div>
     <div class="uses" id="uses"></div>
@@ -427,7 +429,7 @@ const USE_GROUPS = [
 ];
 const useOf = it => it.useS || it.useM || '기타';
 const groupOf = it => it.useM === '토지' ? '토지' : it.useM === '주거용건물' ? '주거용' : '상가·기타';
-const FILTER_IDS = ['sido','sgg','maxPrice','maxRatio','minFails','deadline','sort','q','onlyNow','onlyNew','hideBatch','hidePvct'];
+const FILTER_IDS = ['sido','sgg','maxPrice','maxRatio','minFails','deadline','sort','sortDir','q','onlyNow','onlyNew','hideBatch','hidePvct'];
 
 const won = n => {
   if (n == null) return '-';
@@ -1233,6 +1235,13 @@ function searchText(it) {
     it.bld && !it.bld.none ? [it.bld.use, it.bld.nm, saleKind(it) === 'land' ? '건물 있음' : ''].join(' ') : (it.bld && saleKind(it) !== 'land' ? '대장 없음' : ''), (usesOf(it) || []).map(x => x.n).join(' '),
     (it.hist || []).map(h => h.st).join(' '), memos[it.id] || ''].filter(Boolean).join(' ').toLowerCase();
 }
+// 정렬 기준마다 기본 방향과 버튼 글자
+const SORT_DIR = { end: ['asc', '빠른순', '늦은순'], new: ['desc', '오래된순', '최신순'], low: ['asc', '낮은순', '높은순'], ratio: ['asc', '낮은순', '높은순'], pyeong: ['asc', '낮은순', '높은순'], coown: ['asc', '적은순', '많은순'], reach: ['asc', '빠른순', '늦은순'] };
+const sortDirOf = s => { const v = $('#sortDir').value; return v === 'asc' || v === 'desc' ? v : (SORT_DIR[s] || SORT_DIR.end)[0]; };
+function updateSortBtn() {
+  const s = $('#sort').value || 'end', d = SORT_DIR[s] || SORT_DIR.end, desc = sortDirOf(s) === 'desc';
+  $('#sortBtn').textContent = (desc ? '↓ ' : '↑ ') + (desc ? d[2] : d[1]);
+}
 function filtered(noStart) {
   const sd = $('#sido').value, sg = $('#sgg').value;
   const maxP = parseFloat($('#maxPrice').value) * 1e4 || null;
@@ -1269,20 +1278,26 @@ function filtered(noStart) {
   const byEnd = (a,b) => (a.end||'9999').localeCompare(b.end||'9999');
   const byStart = (a,b) => (a.start||'9999').localeCompare(b.start||'9999');
   const then = (f, g) => (a,b) => f(a,b) || g(a,b);
-  const cmp = {
-    end: then(byEnd, byLow),
-    start: then(byStart, byLow),
-    low: then(byLow, byEnd),
-    high: then((a,b) => (b.lowest??-1) - (a.lowest??-1), byEnd),
-    ratio: (a,b) => (a.ratio??999) - (b.ratio??999),
-    fails: then((a,b) => b.fails - a.fails, byLow),
-    pyeong: (a,b) => (ppp(a)??big) - (ppp(b)??big),
-    new: (a,b) => (b.firstSeen||'').localeCompare(a.firstSeen||''),
-    // 등기상 공유자 수가 적은 지분 물건 먼저 (모르는 것은 뒤로)
-    coown: (a,b) => (coOwn(a) ?? 999) - (coOwn(b) ?? 999) || byEnd(a, b),
-    // 상한가 도달 빠른순: 이미 상한 이하인 물건 → 다음 회차에 상한 이하가 되는 물건(빠른 회차부터) → 나머지
-    reach: (a,b) => { const k = it => { const r = reachOf(it); return (it.lowest != null && (maxP || state.data.priceMax) && it.lowest <= (maxP || state.data.priceMax)) ? (it.start || '') : r ? 'R' + (r.start || '') : 'Z'; }; return k(a).localeCompare(k(b)) || byLow(a,b); },
-  }[s];
+  // 정렬: 기준(선택칸) + 방향(옆 버튼, 오름↔내림). 값을 모르는 물건은 방향과 상관없이 뒤로
+  const dir = sortDirOf(s) === 'desc' ? -1 : 1;
+  const capP = maxP || state.data.priceMax;
+  const key = {
+    end: it => it.end || null,
+    low: it => it.lowest ?? null,
+    ratio: it => it.ratio ?? null,
+    pyeong: it => ppp(it) ?? null,
+    new: it => it.firstSeen || null,
+    coown: it => coOwn(it) ?? null,
+    // 상한가 도달: 이미 상한 이하 → 다음 회차에 상한 이하가 되는 물건(빠른 회차부터) → 나머지는 모름
+    reach: it => { if (it.lowest != null && capP && it.lowest <= capP) return '0' + (it.start || ''); const r = reachOf(it); return r ? '1' + (r.start || '') : null; },
+  }[s] || (it => it.end || null);
+  const tie = s === 'end' ? byLow : byEnd;
+  const cmp = (a, b) => {
+    const x = key(a), y = key(b);
+    if (x == null || y == null) return (x == null) - (y == null) || tie(a, b);
+    const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y));
+    return c * dir || tie(a, b);
+  };
   // 입찰 기간이 지난 물건(수의계약만 남은 것 등)은 어떤 정렬이든 뒤로
   const nowK = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' '), past = it => (it.end && it.end < nowK) ? 1 : 0;
   return out.sort((a, b) => (past(a) - past(b)) || cmp(a, b));
@@ -1949,6 +1964,7 @@ function render() {
   const list = filtered();
   state.view = list;
   updateStartCounts();
+  updateSortBtn();
   const withRatio = list.filter(i => i.ratio != null);
   const avgR = withRatio.length ? (withRatio.reduce((s,i)=>s+i.ratio,0) / withRatio.length).toFixed(1) : '-';
   const soon = list.filter(i => { const d = daysLeft(i.end); return d != null && d >= 0 && d <= 7; }).length;
@@ -2042,6 +2058,8 @@ FILTER_IDS.filter(id => id !== 'sido').forEach(id => {
     el.addEventListener('change', render);
   }
 });
+$('#sort').addEventListener('change', () => { $('#sortDir').value = ''; }, true);
+$('#sortBtn').addEventListener('click', () => { const s = $('#sort').value || 'end'; $('#sortDir').value = sortDirOf(s) === 'desc' ? 'asc' : 'desc'; render(); });
 // 키워드만 남기고 다른 조건 모두 풀기
 document.addEventListener('click', e => {
   if (!e.target.closest('#hintClear')) return;
