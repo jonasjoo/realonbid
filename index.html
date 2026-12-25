@@ -368,6 +368,7 @@ footer b{color:var(--green-deep)}
 @media (max-width:560px){.hist td,.hist th{padding-left:2px;padding-right:2px}.hist td.bnm{min-width:78px}}
 h1 .home{display:inline-flex;align-items:center;gap:10px}.logo-mk{width:42px;height:42px;flex:none;border-radius:12px;box-shadow:0 3px 10px rgba(42,143,120,.25)}
 @media (max-width:560px){.logo-mk{width:36px;height:36px;border-radius:10px}h1 .home{gap:8px}}
+footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:24px;height:24px;color:var(--green);flex:none}
 </style>
 </head>
 <body>
@@ -375,23 +376,13 @@ h1 .home{display:inline-flex;align-items:center;gap:10px}.logo-mk{width:42px;hei
   <div class="wrap">
     <div class="top">
       <div class="brand">
-        <h1><a href="./" class="home" title="처음 화면으로"><svg class="logo-mk" viewBox="0 0 64 64" aria-hidden="true">  <defs>
-    <linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5cc79a"/>
-      <stop offset="1" stop-color="#2a8f8a"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="16" fill="url(#lg1)"/>
-  <!-- 땅(필지) -->
-  <path d="M10 46 L32 38 L54 46 L32 54 Z" fill="#ffffff" opacity=".28"/>
-  <path d="M32 38 L54 46 L32 54 Z" fill="#d9f6e8"/>
-  <!-- 집 -->
-  <path d="M19 31 L32 19 L45 31 V43 H19 Z" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/>
-  <!-- 지분 조각 -->
-  <path d="M32 31 H41.5 V39.5 H32 Z" fill="#fff"/>
-  <!-- 돋보기 -->
-  <circle cx="45.5" cy="17.5" r="5.5" fill="none" stroke="#fff" stroke-width="3"/>
-  <path d="M49.5 21.5 L53 25" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+        <h1><a href="./" class="home" title="처음 화면으로"><svg class="logo-mk" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ad6ae"/><stop offset="1" stop-color="#2a868f"/></linearGradient></defs>
+<rect width="64" height="64" rx="16" fill="url(#lg1)"/>
+<circle cx="28.5" cy="28.5" r="16" fill="#fff" fill-opacity=".22"/>
+<path d="M28.5 28.5 V12.5 A16 16 0 0 1 44.5 28.5 Z" fill="#fff"/>
+<path d="M28.5 13 V44 M13 28.5 H44" stroke="#fff" stroke-width="1.5" stroke-opacity=".65"/>
+<circle cx="28.5" cy="28.5" r="16" fill="none" stroke="#fff" stroke-width="4.2"/>
+<path d="M41 41 L52 52" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/>
 </svg><span class="lw"><span>리얼</span>공매</span></a></h1>
         <p>온비드 지분물건 · 토지 자동 검색기</p>
       </div>
@@ -475,7 +466,7 @@ h1 .home{display:inline-flex;align-items:center;gap:10px}.logo-mk{width:42px;hei
 
 <footer>
   <div class="wrap">
-    <div><b>리얼원 경매 컨설팅</b> · 주현중 010-3100-8216</div>
+    <div class="sig"><svg class="laurel" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><ellipse cx="8.4" cy="19.7" rx="1.6" ry="3.1" transform="rotate(-245 8.4 19.7)"/><ellipse cx="5.6" cy="17.6" rx="1.6" ry="3.1" transform="rotate(-221 5.6 17.6)"/><ellipse cx="3.9" cy="14.5" rx="1.6" ry="3.1" transform="rotate(-197 3.9 14.5)"/><ellipse cx="3.6" cy="11.0" rx="1.6" ry="3.1" transform="rotate(-173 3.6 11.0)"/><ellipse cx="4.7" cy="7.6" rx="1.6" ry="3.1" transform="rotate(-149 4.7 7.6)"/><ellipse cx="15.6" cy="19.7" rx="1.6" ry="3.1" transform="rotate(-115 15.6 19.7)"/><ellipse cx="18.4" cy="17.6" rx="1.6" ry="3.1" transform="rotate(-139 18.4 17.6)"/><ellipse cx="20.1" cy="14.5" rx="1.6" ry="3.1" transform="rotate(-163 20.1 14.5)"/><ellipse cx="20.4" cy="11.0" rx="1.6" ry="3.1" transform="rotate(-187 20.4 11.0)"/><ellipse cx="19.3" cy="7.6" rx="1.6" ry="3.1" transform="rotate(-211 19.3 7.6)"/></g></svg><span>by <b>카이사르</b> · 리얼원 경매 컨설팅 · <span style="white-space:nowrap">주현중 010-3100-8216</span></span></div>
     <div>자료: 한국자산관리공사 온비드 OpenAPI (공공데이터포털) · 입찰 전 반드시 온비드 원문 확인</div>
   </div>
 </footer>
