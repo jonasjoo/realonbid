@@ -210,7 +210,7 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .reachline{font-size:13.5px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
 .reachline b{color:var(--blue)}
 .rounds tr.tgt td{color:var(--blue);font-weight:700}
-.name .nw{white-space:nowrap}.name[data-copyaddr]{cursor:pointer}.name .cpa{color:var(--mute);font-weight:400;font-size:13px}.name:hover .cpa{color:var(--green)}.name{text-wrap:pretty;font-weight:700;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.name .nw{white-space:nowrap}h1 .home{color:inherit;text-decoration:none}.name[data-copyaddr]{cursor:pointer}.name .cpa{color:var(--mute);font-weight:400;font-size:13px}.name:hover .cpa{color:var(--green)}.name{font-weight:700;font-size:15px;line-height:1.5;display:flex;align-items:flex-start;gap:4px}.name .nt{text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-width:0}.name .cpa{flex:none;line-height:1.75}
 .head{min-height:74px}
 @media (max-width:600px){.name{font-size:14.5px}}
 @media (min-width:601px){.areas{min-height:2.9em}}.aline .a1.a2{white-space:normal}
@@ -367,7 +367,7 @@ footer b{color:var(--green-deep)}
   <div class="wrap">
     <div class="top">
       <div class="brand">
-        <h1><span>리얼</span>공매</h1>
+        <h1><a href="./" class="home" title="처음 화면으로"><span>리얼</span>공매</a></h1>
         <p>온비드 지분물건 · 토지 자동 검색기</p>
       </div>
       <div class="updated"><div id="updated">데이터 불러오는 중…</div><button class="gear" id="gear" title="브이월드 인증키 설정">⚙ 토지정보 설정</button></div>
@@ -1594,8 +1594,17 @@ const apslLink = a => {
 };
 const nameHtml = n => esc(String(n).replace(/\s+,/g, ',')).replace(/(외\s*\d+\s*(?:필지|건)|산?\d+(?:-\d+)?(?:번지)?(?:호|동|층)?,?)/g, '<span class="nw">$1</span>');
 // 물건명 앞의 시·도 이름을 줄여 주소가 두 줄 안에 들어가게 ('전북특별자치도 군산시 …' → '전북 군산시 …')
+
+// '(공유지분 1,928,000분의 482,000)' → '(지분 1/4)': 긴 분수를 줄여서 제목이 잘리지 않게
+const gcdN = (a, b) => b ? gcdN(b, a % b) : a;
+const gcd = gcdN;
+const shortShare = n => n.replace(/\(?\s*(?:공유)?지분\s*([\d,]+)\s*분의\s*([\d,]+)\s*\)?/g, (m, a, b) => {
+  const A = +a.replace(/,/g, ''), B = +b.replace(/,/g, ''); if (!A || !B) return m;
+  const g = gcdN(A, B), x = B / g, y = A / g;
+  return y <= 9999 ? `(지분 ${x}/${y})` : `(지분 ${(B / A * 100).toFixed(1)}%)`;
+});
 const shortName = (n, use) => {
-  n = n || '';
+  n = shortShare(n || '');
   const m = /^(\S+)\s/.exec(n);
   if (m && SIDO_SHORT[m[1]]) n = SIDO_SHORT[m[1]] + n.slice(m[1].length);
   // 끝에 붙은 용도·지목('산72(임야)', '… 답', '[토지]')은 배지에 이미 있으니 떼기
@@ -1868,7 +1877,7 @@ function card(it) {
     <div class="head">
       ${!it.thumb ? '<div class="nopic">사진 없음</div>' : ''}${it.thumb ? `<img class="thumb" data-zoom="${esc(it.id)}" src="${esc(it.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="사진 크게 보기" title="사진 크게 보기" onerror="const h=this.parentElement;h.querySelectorAll('.pcnt').forEach(e=>e.remove());this.outerHTML='<div class=&quot;nopic&quot;>사진 없음</div>'">${(it.photos || []).length > 1 ? `<span class="pcnt">${it.photos.length}장</span>` : ''}` : ''}
       <div>
-        <div class="name" data-copyaddr="${esc(addrOf(it))}" title="${esc(it.name)}\n눌러서 주소 복사">${nameHtml(shortName(it.name, it.useS))}<span class="cpa"> ⧉</span></div>
+        <div class="name" data-copyaddr="${esc(addrOf(it))}" title="${esc(it.name)}\n눌러서 주소 복사"><span class="nt">${nameHtml(shortName(it.name, it.useS))}</span><span class="cpa">⧉</span></div>
         ${it.sgg && (it.name || '').includes(it.sgg) ? '' : `<div class="addr">${esc([it.sido, it.sgg, it.emd].filter(Boolean).join(' '))}</div>`}
       </div>
     </div>
@@ -2118,7 +2127,7 @@ function addById(raw) {
   render();
 }
 // 특징 칸: [이름] + 지분 종류·비율(자동) + 메모. 메모를 '이름 / 내용'으로 쓰면 이름을 앞에 둠
-const gcd = (a, b) => b ? gcd(b, a % b) : a;
+
 function niceRatio(r) {
   const m = /^([\d.]+)\/([\d.]+)$/.exec(r || ''); if (!m) return r || '';
   const a = +m[1], b = +m[2];
@@ -2384,6 +2393,14 @@ function restore() {
     if (!v.pvctDef) $('#hidePvct').checked = true;
   } catch (e) {}
 }
+// 로고(리얼공매) 누르면 처음 화면: 전체 탭 + 맨 위로 (열린 창 닫기)
+document.addEventListener('click', e => {
+  const h = e.target.closest('h1 .home'); if (!h) return;
+  e.preventDefault();
+  document.querySelectorAll('.calc-bg,.satbox,.lb').forEach(x => x.remove());
+  if (state.tab !== 'all') setTab('all');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
 function setTab(t, silent) {
   state.tab = t;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
