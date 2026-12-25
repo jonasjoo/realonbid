@@ -294,6 +294,12 @@ def summarize(it, codes, now):
         shares = [r for r in pick if r.get("share")]
         if not full:
             return None
+        # 땅은 면적이 비슷한 거래(0.3~3배)가 3건 이상이면 그것만: 작은 땅과 큰 땅은 평당가가 크게 다름
+        whole = ((it.get("sqms") or {}).get("land") or {}).get("total") or it.get("landSqm")
+        if kind == "land" and whole:
+            sim = [r for r in full if r["area"] and 0.3 <= r["area"] / whole <= 3]
+            if len(sim) >= 3:
+                full = sim
         return area_name, full, label, shares
 
     # 1년 안에 3건이 안 되면 2년까지 넓혀서
@@ -311,11 +317,14 @@ def summarize(it, codes, now):
     if not per:
         return None
     med = statistics.median(per)
+    # 가운데 50% 범위(하위 25%~상위 25%): 편차가 크면 화면에서 흐리게 표시
+    q = lambda f: per[min(len(per) - 1, int(f * len(per)))]
+    lo, hi = (q(0.25), q(0.75)) if len(per) >= 4 else (per[0], per[-1])
     recent = sorted(pick, key=lambda r: (r["y"], r["m"], r["d"]), reverse=True)[:3]
     basis = item_basis(it, kind)
     mine = it["lowest"] / (basis / PY) if it.get("lowest") and basis else None
     return {
-        "k": kind, "area": area_name, "lbl": label, "n": len(pick), "yr": yr, "med": round(med),
+        "k": kind, "area": area_name, "lbl": label, "n": len(pick), "yr": yr, "med": round(med), "lo": round(lo), "hi": round(hi),
         "mine": round(mine) if mine else None,
         # 건물만 파는 물건: 거래가에는 땅값이 들어 있어 비교는 참고만
         "ref": (it.get("landSqm") or 0) == 0 and (it.get("bldSqm") or 0) > 0,

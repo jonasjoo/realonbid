@@ -274,7 +274,7 @@ a.apsl{display:inline-block;padding:1px 9px;border-radius:999px;background:var(-
 .hist th{color:var(--mute);font-weight:600;text-align:left;padding:3px 4px;border-bottom:1px solid var(--line)}
 .hist td{padding:3px 4px;border-bottom:1px solid #eef5f1}
 .hist .more{font-size:12.5px;color:var(--mute);margin-top:3px}
-.mkl{cursor:pointer}.hist td.bnm .rsub{color:var(--mute);font-size:12px}
+.mkl{cursor:pointer}.lf.weak .lm{opacity:.6}.lm .same{color:var(--green-deep);font-weight:700}.hist .same{display:inline-block;color:var(--green-deep);background:#eaf7ef;border-radius:5px;padding:0 4px;font-size:11.5px;font-weight:700;margin-right:3px}.lf .wk{color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 4px;font-size:11.5px}.hist td.bnm .rsub{color:var(--mute);font-size:12px}
 .st-f{color:var(--blue);font-weight:600}.st-c{color:var(--mute)}.st-o{color:var(--green-deep);font-weight:600}
 .cond{margin-top:8px;font-size:13px;color:var(--sub);background:#f6faf8;border-radius:8px;padding:6px 9px;line-height:1.55}
 .cond b{color:var(--ink)}
@@ -1346,16 +1346,19 @@ const shortName = (n, use) => {
   return n;
 };
 function mktHtml(it) {
-  const m = marketOf(it);
+  const m0 = marketOf(it), sm = sameOf(it);
+  // 같은 땅 → 같은 사건 낙찰 기록이 있으면 그걸 '보통'보다 먼저 씀
+  const sa = sm ? (sm.land.length ? ['같은 땅', sm.land] : ['같은 사건', sm.cas]) : null;
+  const m = sa ? { ...(m0 || {}), area: (m0 && m0.area) || it.sgg, ra: median(sa[1].map(x => x.ra)), rl: median(sa[1].map(x => x.rl).filter(v => v > 0)) || (m0 && m0.rl), same: sa[0], c: sa[1].length, per: '', lbl: '' } : m0;
   if (!m) return `<div class="l1"><b class="lk">낙찰</b><span class="na">비교 자료 없음</span></div>`;
   const r = it.ratio, cls = r == null ? '' : r <= m.ra * 1.15 ? 'mk-ok' : r <= m.ra * 2 ? 'mk-mid' : 'mk-hi';
-  const src = `${shortArea(m.area)} ${m.lbl} ${m.per} ${m.c}건`;
+  const src = m.same ? `${m.same} ${m.c}건` : `${shortArea(m.area)} ${m.lbl} ${m.per} ${m.c}건`;
   const ex = expOf(it, m);
   // 지금 최저가율은 위 가격칸에 크게 있으니, 이 줄은 '보통 몇 %'와 예상 낙찰가(또는 낙찰선)만
   const exTxt = ex ? (ex.now ? ` → 예상 <b class="mk-ok">${won(ex.v)}</b>` : ` → 낙찰선 <b class="mk-mid">${won(ex.v)}</b>`) : (r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : '');
-  const tip = `${m.area} ${m.lbl} 최근 ${m.per} ${m.c}건\n감정가 대비 보통 ${pct(m.ra)}${m.rl ? ` · 최저가 대비 보통 ${pct(m.rl)}` : ''}${m.nAvg ? ` · 평균 ${m.nAvg.toFixed(1)}명` : ''}`
+  const tip = (m.same ? `${m.same} 낙찰 ${m.c}건 기준 (${m.same === '같은 땅' ? '같은 지번의 다른 지분' : '같은 체납자의 다른 물건'})\n` : `${m.area} ${m.lbl} 최근 ${m.per} ${m.c}건\n`) + `감정가 대비 보통 ${pct(m.ra)}${m.rl ? ` · 최저가 대비 보통 ${pct(m.rl)}` : ''}${m.nAvg ? ` · 평균 ${m.nAvg.toFixed(1)}명` : ''}`
     + (ex ? (ex.now ? `\n예상 낙찰가: 이번 회차 최저가 × 보통 ${pct(m.rl)}` : `\n이 물건은 지금 ${Math.round(r)}%라 보통 낙찰 수준(${pct(m.ra)})보다 높아 유찰 가능성이 커요. 낙찰선 = 감정가 × ${pct(m.ra)}`) : '') + '\n회차표를 펼치면 비슷한 낙찰 사례';
-  return `<div class="l1 lf mkl" data-toggle="${esc(it.id)}" title="${esc(tip)}"><span class="lm"><b class="lk">낙찰</b>보통 <b>${pct(m.ra)}</b>${exTxt}</span><span class="ls">${esc(src)}</span></div>`;
+  return `<div class="l1 lf mkl" data-toggle="${esc(it.id)}" title="${esc(tip)}"><span class="lm"><b class="lk">낙찰</b>${m.same ? `<span class="same">${m.same}</span> ` : '보통 '}<b>${pct(m.ra)}</b>${exTxt}</span><span class="ls">${esc(src)}</span></div>`;
 }
 // 예상 낙찰가: 지금 최저가가 보통 낙찰 수준 안이면 '최저가 × 보통 최저가 대비 %', 아니면 '감정가 × 보통 낙찰가율'(그 근처까지 내려와야 낙찰)
 function expOf(it, m) {
@@ -1366,14 +1369,18 @@ function expOf(it, m) {
 }
 // 회차표 안: 비슷한 낙찰 사례 3건 + 요약(최저가 대비 범위·입찰자)
 function caseHtml(it) {
-  const m = marketOf(it); if (!m || !m.items) return '';
+  const m = marketOf(it) || (sameOf(it) ? { items: [], area: it.sgg, lbl: '', per: '', c: 0, ra: null } : null); if (!m || !m.items) return '';
   const use = useOf(it), area = it.landSqm || it.bldSqm || 0;
   const sim = x => (x.use === use ? 0 : 2) + (x.sg === it.sgg ? 0 : 1) + (area && (x.land || x.bld) ? Math.min(3, Math.abs(Math.log((x.land || x.bld) / area))) : 1.5);
-  const top = [...m.items].sort((a, b) => sim(a) - sim(b) || (b.d || '').localeCompare(a.d || '')).slice(0, 3);
+  const sm = sameOf(it), seen = new Set();
+  const pre = sm ? [...sm.land.slice(0, 3).map(x => [x, '같은 땅']), ...sm.cas.slice(0, 3).map(x => [x, '같은 사건'])] : [];
+  pre.forEach(([x]) => seen.add(x.id));
+  const rest = [...m.items].filter(x => !seen.has(x.id) && x.id !== it.id).sort((a, b) => sim(a) - sim(b) || (b.d || '').localeCompare(a.d || '')).slice(0, Math.max(2, 5 - pre.length)).map(x => [x, '']);
+  const top = [...pre, ...rest];
   const nm = x => String(x.nm || '').replace(/^\S+\s+/, '').replace(/^(\S+[시군])\s+(\S+구)\s+/, '$1 ').replace(/\*{2,}/g, '○○');
-  const rows = top.map(x => `<tr><td>${esc((x.d || '').slice(2))}</td><td class="bnm">${esc(nm(x))}<span class="rsub"> ${esc(x.use || '')}${(x.land || x.bld) ? ' · ' + Math.round(x.land || x.bld).toLocaleString() + '㎡' : ''}</span></td><td>${won(x.sold)}</td><td>${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ? x.n + '명' : '-'}</td></tr>`).join('');
-  const sum = [`감정가 대비 보통 <b>${pct(m.ra)}</b>`, m.rl ? `최저가 대비 보통 <b>${pct(m.rl)}</b>${m.rlLo && m.rlHi && m.rlHi > m.rlLo ? ` (${pct(m.rlLo)}~${pct(m.rlHi)})` : ''}` : '', m.nAvg ? `평균 ${m.nAvg.toFixed(1)}명` : '', m.solo != null ? `단독 ${Math.round(m.solo)}%` : ''].filter(Boolean).join(' · ');
-  return `<div class="hist"><b>비슷한 낙찰 사례</b> <span>${esc(shortArea(m.area))} ${esc(m.lbl)} ${esc(m.per)} ${m.c}건</span><div class="area-sub" style="margin-top:3px">${sum}</div><table><tr><th>개찰</th><th>물건</th><th>낙찰가</th><th>감정가<br>대비</th><th>최저가<br>대비</th><th>입찰</th></tr>${rows}</table></div>`;
+  const rows = top.map(([x, tg]) => `<tr><td>${esc((x.d || '').slice(2))}</td><td class="bnm">${tg ? `<span class="same">${tg}</span>` : ''}${esc(nm(x))}<span class="rsub"> ${esc(x.use || '')}${(x.land || x.bld) ? ' · ' + Math.round(x.land || x.bld).toLocaleString() + '㎡' : ''}</span></td><td>${won(x.sold)}</td><td>${pct(x.ra)}</td><td>${pct(x.rl)}</td><td>${x.n ? x.n + '명' : '-'}</td></tr>`).join('');
+  const sum = [m.ra != null ? `감정가 대비 보통 <b>${pct(m.ra)}</b>` : '', m.rl ? `최저가 대비 보통 <b>${pct(m.rl)}</b>${m.rlLo && m.rlHi && m.rlHi > m.rlLo ? ` (${pct(m.rlLo)}~${pct(m.rlHi)})` : ''}` : '', m.nAvg ? `평균 ${m.nAvg.toFixed(1)}명` : '', m.solo != null ? `단독 ${Math.round(m.solo)}%` : ''].filter(Boolean).join(' · ');
+  return `<div class="hist"><b>비슷한 낙찰 사례</b> <span>${m.c ? `${esc(shortArea(m.area))} ${esc(m.lbl)} ${esc(m.per)} ${m.c}건 기준` : '같은 땅·같은 사건 기록'}</span><div class="area-sub" style="margin-top:3px">${sum}</div><table><tr><th>개찰</th><th>물건</th><th>낙찰가</th><th>감정가<br>대비</th><th>최저가<br>대비</th><th>입찰</th></tr>${rows}</table></div>`;
 }
 // 실거래 시세: 같은 리·동(없으면 읍·면, 시·군·구) 최근 1년 비슷한 거래의 평당 중앙값
 // 건축물대장 한 줄: 건물 물건은 용도·구조·층수·연도, 토지만 물건은 '이 땅에 건물 있음'
@@ -1409,23 +1416,24 @@ function bldHtml(it) {
 function tradeHtml(it) {
   const t = it.trade;
   if (!t || !t.med) return `<div class="l1"><b class="lk">실거래</b><span class="na">자료 없음</span></div>`;
-  const src = `${shortArea(t.area)} ${t.lbl} ${t.yr || 1}년 ${t.n}건`;
-  // 마우스 설명: 최근 거래 몇 건과 평당가만 짧게
-  const tip = (t.recent || []).slice(0, 5).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${(+r.a).toLocaleString()}㎡ 평당 ${won(r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0))}`).join('\n');
-  // 1~2건: 평균 대신 거래 내역
-  if (t.n < 3) {
-    const rs = (t.recent || []).slice(0, t.n);
-    const segs = rs.map((r, i) => `${esc([i > 0 && r.u === rs[0].u ? '' : r.u, r.jb].filter(Boolean).join(' '))}${r.u || r.jb ? ' ' : ''}${(+r.a).toLocaleString()}㎡${r.s ? ' 지분' : ''} ${i === 0 ? '평당 ' : ''}<b>${won(r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0)) || '-'}</b>`).join(' · ');
-    return `<div class="l1 lf" title="${esc(src)}\n${esc(tip)}"><span class="lm"><b class="lk">실거래</b>${segs}</span><span class="ls">${esc(src)} · ${esc((rs[0] || {}).ym || '')}</span></div>`;
-  }
+  const pp = r => r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0);
+  // 마우스 설명: 어디서 몇 건, 범위, 최근 거래
+  const src = `${t.area} ${t.lbl} ${t.yr || 1}년 ${t.n}건`;
+  const rng = t.lo && t.hi && t.hi > t.lo ? `\n가운데 50% 범위: 평당 ${won(t.lo)} ~ ${won(t.hi)}` : '';
+  const list = (t.recent || []).slice(0, 5).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${(+r.a).toLocaleString()}㎡ 평당 ${won(pp(r))}`).join('\n');
+  // 믿을 만한 정도: 1~2건이거나 범위가 4배 넘게 벌어지면 흐리게
+  const few = t.n < 3, wide = !few && t.lo && t.hi && t.hi / t.lo > 4;
+  const weak = few || wide;
+  const tag = few ? '참고' : wide ? '편차 큼' : '';
   const x = t.mine && !t.ref && !it.batch && t.mine <= 7e8 ? t.mine / t.med : null;
-  const cls = x == null ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
-  // 시세 환산: 실거래 평당 가운데값 × 이 물건 면적(지분이면 지분 면적) → 돈으로 바로 비교
+  const cls = x == null || weak ? '' : x <= 0.7 ? 'mk-ok' : x <= 1 ? 'mk-mid' : 'mk-hi';
+  // 시세 환산: 실거래 평당 가운데값 × 이 물건 면적(지분이면 지분 면적 = 땅 전체가 팔릴 때 내 몫)
   // 근생주택 의심 호실은 상가 실거래와 실제 쓰임이 달라 환산하지 않음
   const conv = x != null && it.lowest && !gnsHouse(it) ? Math.round(t.med * (it.lowest / t.mine) / 1e4) * 1e4 : null;
-  const who = it.share ? '이 지분' : saleKind(it) === 'land' ? '이 땅' : '이 물건';
-  const tip2 = conv ? `\n${who} 시세 환산 ${won(conv)}` : '';
-  return `<div class="l1 lf" title="${esc(src)}${esc(tip2)}\n${esc(tip)}"><span class="lm"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${conv ? ` · 환산 <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : gnsHouse(it) ? ' · 상가 기준(참고)' : ''}</span><span class="ls">${esc(src)}</span></div>`;
+  const who = it.share ? '이 지분(땅 전체가 팔릴 때 몫)' : saleKind(it) === 'land' ? '이 땅' : '이 물건';
+  const tip = `${src}${rng}${conv ? `\n${who} 시세 환산 ${won(conv)}` : ''}${weak ? '\n거래가 적거나 값이 많이 벌어져 참고만 하세요' : ''}\n${list}`;
+  const extra = conv ? ` · 환산 <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : gnsHouse(it) ? ' · 상가 기준(참고)' : '';
+  return `<div class="l1 lf${weak ? ' weak' : ''}" title="${esc(tip)}"><span class="lm"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${extra}</span><span class="ls">${tag ? `<span class="wk">${tag}</span> · ` : ''}${esc(shortArea(t.area))} ${t.n}건</span></div>`;
 }
 function histHtml(it) {
   const h = (it.hist || []).filter(x => x.d).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
@@ -1748,6 +1756,22 @@ const MK_SUB = [['아파트', /아파트|오피스텔/], ['빌라', /다세대|�
 const MK_BLD = /(아파트|오피스텔|다세대|연립|도시형|빌라|단독주택|다가구|상가주택|주거용건물|근린생활|업무시설|빌딩|판매|숙박|창고시설|공장$)/;
 const mkSubOf = use => (MK_SUB.find(([, re]) => re.test(use || '')) || [''])[0];
 const mkIsBld = x => (x.bld > 0 && !/^(대지|전|답|임야|주차장|공장용지|창고용지)$/.test(x.use || '')) || MK_BLD.test(x.use || '');
+// 같은 땅(같은 지번)·같은 사건(같은 체납자, 물건번호 앞자리 같음)의 낙찰 기록: 지분 비교에 가장 정확
+const landKey = nm => { const m = String(nm || '').replace(/^\S+\s+/, '').match(/^(.*?\d+(?:-\d+)?)(?=\s|,|$)/); return m ? m[1].replace(/\s+/g, '') : ''; };
+const sameCache = {};
+function sameOf(it) {
+  if (!RS.data) return null;
+  if (it.id in sameCache) return sameCache[it.id];
+  const lk = landKey(it.name), ck = /^\d{4}-\d{5}-\d{3}$/.test(it.id) ? it.id.slice(0, 10) : '';
+  const from = daysAgo(730), land = [], cas = [];
+  RS.data.items.forEach(x => {
+    if (x.id === it.id || x.ra == null || x.d < from) return;
+    if (lk && landKey(x.nm) === lk) land.push(x);
+    else if (ck && String(x.id || '').slice(0, 10) === ck) cas.push(x);
+  });
+  const byD = (a, b) => (b.d || '').localeCompare(a.d || '');
+  return (sameCache[it.id] = (land.length || cas.length) ? { land: land.sort(byD), cas: cas.sort(byD) } : null);
+}
 function marketOf(it) {
   if (!RS.data) return null;
   const sh = !!it.share, use = useOf(it);
