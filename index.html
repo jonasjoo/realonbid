@@ -2702,7 +2702,7 @@ const localDoc = () => {
   });
   new Set([...Object.keys(memos), ...Object.keys(syncMeta.memo)]).forEach(id => { memo[id] = { x: memos[id] || '', t: syncMeta.memo[id] || 1 }; });
   const snap = {}; state.favs.forEach(id => { if (favSnap[id]) snap[id] = favSnap[id]; });
-  return { app: '리얼공매', v: 1, at: Date.now(), fav, memo, favsnap: snap, presets: PRESETS, presetsT: syncMeta.presets || 0 };
+  return { app: '리얼공매', v: 1, at: Date.now(), fav, memo, favsnap: snap, presets: PRESETS, presetsT: syncMeta.presets || 0, vw: vwKey(), vwT: syncMeta.vw || 0 };
 };
 // 두 문서를 합침: 물건마다 더 최근에 바꾼 쪽이 이김(뺀 것도 기록되어 있어 다른 기기에서 다시 살아나지 않음)
 function mergeDocs(a, b) {
@@ -2712,7 +2712,9 @@ function mergeDocs(a, b) {
   Object.entries(b.memo || {}).forEach(([id, m]) => { if (!memo[id] || (m && m.t > memo[id].t)) memo[id] = m; });
   const favsnap = { ...(b.favsnap || {}), ...(a.favsnap || {}) };
   const pb = (b.presetsT || 0) > (a.presetsT || 0);
-  return { app: '리얼공매', v: 1, at: Date.now(), fav, memo, favsnap, presets: pb ? b.presets || [] : a.presets || [], presetsT: Math.max(a.presetsT || 0, b.presetsT || 0) };
+  // 브이월드 키: 더 최근에 바꾼 쪽, 한쪽에만 있으면 있는 쪽
+  const vb = (b.vwT || 0) > (a.vwT || 0) || (!a.vw && b.vw);
+  return { app: '리얼공매', v: 1, at: Date.now(), fav, memo, favsnap, presets: pb ? b.presets || [] : a.presets || [], presetsT: Math.max(a.presetsT || 0, b.presetsT || 0), vw: vb ? b.vw || '' : a.vw || '', vwT: vb ? b.vwT || 0 : a.vwT || 0 };
 }
 function applyDoc(d) {
   let changed = 0;
@@ -2725,6 +2727,7 @@ function applyDoc(d) {
   Object.entries(d.favsnap || {}).forEach(([id, v]) => { if (!favSnap[id]) favSnap[id] = v; });
   if ((d.presetsT || 0) > (syncMeta.presets || 0)) { PRESETS = d.presets || []; savePresets(true); if (typeof renderPresets === 'function') renderPresets(); }
   syncMeta.presets = Math.max(syncMeta.presets || 0, d.presetsT || 0);
+  if (d.vw && d.vw !== vwKey()) { try { localStorage.setItem('realgongmae-vworld', d.vw); } catch (e) {} syncMeta.vw = d.vwT || 0; changed++; setTimeout(() => { toast('☁ 토지정보 인증키도 받아왔어요'); render(); }, 300); }
   saveSyncMeta();
   try { localStorage.setItem('realgongmae-favs', JSON.stringify([...state.favs])); localStorage.setItem('realgongmae-memo', JSON.stringify(memos)); localStorage.setItem('realgongmae-favsnap', JSON.stringify(favSnap)); } catch (e) {}
   return changed;
@@ -2770,7 +2773,7 @@ $('#syncOpen').addEventListener('click', () => {
   const c = syncCfg() || {};
   const bg = document.createElement('div'); bg.className = 'calc-bg';
   bg.innerHTML = `<div class="snapbox" role="dialog" aria-label="GitHub 동기화"><h3>☁ GitHub 동기화</h3>
-  <p class="sub">관심물건·메모·저장한 조건을 <b>내 GitHub 비공개 저장소</b>의 파일 하나에 자동 저장해요. PC·폰에 같은 저장소와 접근 키를 한 번씩 넣으면 어디서나 똑같이 보여요. 접근 키는 이 브라우저에만 저장되고, 백업 파일에도 들어가지 않아요.</p>
+  <p class="sub">관심물건·메모·저장한 조건을 <b>내 GitHub 비공개 저장소</b>의 파일 하나에 자동 저장해요. PC·폰에 같은 저장소와 접근 키를 한 번씩 넣으면 어디서나 똑같이 보여요. 토지정보(브이월드) 인증키도 같이 맞춰져서, 새 기기에선 GitHub 접근 키만 넣으면 돼요. GitHub 접근 키는 이 브라우저에만 저장되고, 백업 파일에도 들어가지 않아요.</p>
   <label for="syRepo">저장소 (계정/저장소 이름)</label><input id="syRepo" placeholder="jonasjoo/realonbid-mydata" value="${esc(c.repo || '')}" autocomplete="off" spellcheck="false">
   <label for="syTok">접근 키 (github_pat_로 시작)</label><input id="syTok" type="password" placeholder="${c.token ? '저장되어 있음 · 바꿀 때만 새로 넣기' : 'github_pat_…'}" autocomplete="off" spellcheck="false">
   <div class="st" id="syStat">${c.repo ? (syncErr ? '⚠ ' + esc(syncErr) : syncLast ? '마지막 동기화 ' + new Date(syncLast).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '연결되어 있어요') : ''}</div>
@@ -2847,7 +2850,8 @@ $('#gear').addEventListener('click', () => {
   const v = prompt('브이월드 인증키를 붙여 넣으세요.\n(이 브라우저에만 저장되고 다른 곳으로 보내지지 않습니다. 지우려면 비워 두고 확인)', cur);
   if (v === null) return;
   try { if (v.trim()) localStorage.setItem('realgongmae-vworld', v.trim()); else localStorage.removeItem('realgongmae-vworld'); } catch (e) {}
-  toast(v.trim() ? '저장했습니다. 카드에 토지정보가 나타납니다' : '키를 지웠습니다');
+  if (v.trim() !== cur) { syncMeta.vw = Date.now(); saveSyncMeta(); syncPushSoon(); }
+  toast(v.trim() ? (syncCfg() ? '저장했습니다 · 동기화된 다른 기기에도 들어가요' : '저장했습니다. 카드에 토지정보가 나타납니다') : '키를 지웠습니다');
   render();
 });
 $('#csv').addEventListener('click', exportCsv);
