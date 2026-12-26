@@ -2315,7 +2315,7 @@ async function prefetchUses() {
   const todo = order.filter(it => (!it.uses && !fresh(it.pnu) && (it.pnu || addrOf(it))) || needUp(it));
   const total = todo.length; let done = 0, found = 0;
   const prog = $('#usesProg');
-  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용 가능|일부 저촉/.test(exproLblIt(i))).length}건</b> · 미보상 추정 <b>${state.data.items.filter(i => miburOf(i)).length}건</b> (토지이용계획 확인 완료)` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
+  const show = (fin) => { if (prog) prog.innerHTML = fin ? `수용 가능 <b>${state.data.items.filter(i => /수용 가능|일부 저촉/.test(exproLblIt(i))).length}건</b> · 미보상 추정 <b>${state.data.items.filter(i => miburOf(i)).length}건</b>` : `수용 가능 확인 중 <b>${done}/${total}</b>`; };
   if (!total) { show(true); return; }
   show(false);
   const queue = todo.slice();
