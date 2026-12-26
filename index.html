@@ -370,10 +370,14 @@ h1 .home{display:inline-flex;align-items:center;gap:10px}.logo-mk{width:42px;hei
 @media (max-width:560px){.logo-mk{width:36px;height:36px;border-radius:10px}h1 .home{gap:8px}}
 footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;height:30px;color:var(--green);flex:none}
 .l1.lf>.lm b{white-space:nowrap}
-.bk{display:flex;gap:12px;justify-content:flex-end;margin-top:6px}.bk button{background:none;border:0;padding:2px 0;font-size:12.5px;color:var(--sub);cursor:pointer;text-decoration:underline;text-underline-offset:3px}.bk button:hover{color:var(--green)}
+.bk{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:flex-end;margin-top:6px}.bk button{white-space:nowrap;background:none;border:0;padding:2px 0;font-size:12.5px;color:var(--sub);cursor:pointer;text-decoration:underline;text-underline-offset:3px}.bk button:hover{color:var(--green)}
 .snapbox{background:#fff;border-radius:14px;max-width:420px;width:100%;padding:18px 18px 14px;box-shadow:0 10px 30px rgba(0,0,0,.15)}.snapbox h3{margin:0 0 4px;font-size:16px}.snapbox .sub{margin:0 0 12px;font-size:12.5px;color:var(--sub);line-height:1.5}
 .snaprow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}.snaprow .d{font-weight:700;min-width:84px}.snaprow .n{color:var(--sub);flex:1}.snaprow button{flex:none}
 .snapbox .x{margin-top:10px;text-align:right}
+.snapbox label{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}.snapbox input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:9px;font-size:14px}
+.snapbox .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}.snapbox .st{margin-top:10px;font-size:13px;min-height:18px}.snapbox .st.bad{color:#c0392b}.snapbox .st.ok{color:var(--green)}
+.snapbox ol{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--sub);line-height:1.6}
+#syncOpen.on{color:var(--green);text-decoration:none}#syncOpen span{display:inline!important;font-size:inherit;color:inherit;margin:0}
 </style>
 </head>
 <body>
@@ -445,7 +449,7 @@ footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;he
     <div class="favtools">
       <div><b>입찰 기록장</b> <span>★ 누른 물건이 기록장으로 모여요. 특징 칸엔 ✎ 메모가, 결과는 목요일 오후에 자동으로 채워져요.</span></div>
       <div class="ft-btns"><input id="addId" placeholder="물건번호로 추가"><button class="btn" id="addBtn">추가</button><button class="btn primary" id="logCopy" title="복사한 뒤 쓰시던 엑셀의 빈 줄에서 Ctrl+V">📋 내 엑셀에 붙여넣기</button><button class="btn" id="logXlsx" title="기록장을 새 엑셀 파일로 내려받기">⬇ 엑셀 파일 받기</button></div>
-      <div class="bk"><button type="button" id="bkSave" title="관심물건·메모·저장한 조건을 파일 하나로 내려받기">💾 백업 저장</button><button type="button" id="snapOpen" title="이 브라우저가 날마다 자동으로 보관한 관심물건·메모">🕘 자동 저장본</button><button type="button" id="bkLoad" title="백업 파일로 관심물건·메모 되살리기">백업 불러오기</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
+      <div class="bk"><button type="button" id="syncOpen" title="내 GitHub 비공개 저장소로 PC·폰 관심물건 맞추기">☁ <span id="syncLbl">동기화 설정</span></button><button type="button" id="snapOpen" title="이 브라우저가 날마다 자동으로 보관한 관심물건·메모">🕘 자동 저장본</button><button type="button" id="bkSave" title="관심물건·메모·저장한 조건을 파일 하나로 내려받기">💾 백업 저장</button><button type="button" id="bkLoad" title="백업 파일로 관심물건·메모 되살리기">백업 불러오기</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
     </div>
     <div class="favbar"><div class="sortrow fs"><select id="favSort" aria-label="관심물건 정렬"><option value="end">입찰일</option><option value="added">관심 추가</option><option value="low">최저가</option><option value="ratio">최저가율</option></select><button type="button" id="favDir" class="sortdir" title="눌러서 오름차순·내림차순 바꾸기"></button></div><div class="ulist" id="favTags"></div></div>
     <div id="favDone"></div>
@@ -483,10 +487,31 @@ window.PRELOAD = null; /* 미리보기용 자리. 실제 배포에서는 data/it
 const $ = s => document.querySelector(s);
 const state = { tab: 'all', data: null, uses: new Set(), favs: new Set() };
 try { state.favs = new Set(JSON.parse(localStorage.getItem('realgongmae-favs') || '[]')); } catch (e) {}
-const saveFavs = () => { snapTake(); try { localStorage.setItem('realgongmae-favs', JSON.stringify([...state.favs])); } catch (e) {} };
+const SYNC_META_KEY = 'realgongmae-syncmeta';
+const syncMeta = (() => { try { return Object.assign({ fav: {}, memo: {}, presets: 0 }, JSON.parse(localStorage.getItem(SYNC_META_KEY) || '{}')); } catch (e) { return { fav: {}, memo: {}, presets: 0 }; } })();
+const saveSyncMeta = () => { try { localStorage.setItem(SYNC_META_KEY, JSON.stringify(syncMeta)); } catch (e) {} };
+let syncPushSoon = () => {}; // 아래 동기화 부분에서 채움
+const saveFavs = () => {
+  snapTake();
+  let prev = []; try { prev = JSON.parse(localStorage.getItem('realgongmae-favs') || '[]'); } catch (e) {}
+  const now = Date.now(), ps = new Set(prev);
+  state.favs.forEach(id => { if (!ps.has(id)) syncMeta.fav[id] = now; });
+  prev.forEach(id => { if (!state.favs.has(id)) syncMeta.fav[id] = -now; }); // 음수 = 뺀 시각
+  saveSyncMeta();
+  try { localStorage.setItem('realgongmae-favs', JSON.stringify([...state.favs])); } catch (e) {}
+  syncPushSoon();
+};
 // 관심물건 메모: 이 기기(브라우저)에만 저장
 let memos = {}; try { memos = JSON.parse(localStorage.getItem('realgongmae-memo') || '{}'); } catch (e) {}
-const saveMemos = () => { snapTake(); try { localStorage.setItem('realgongmae-memo', JSON.stringify(memos)); } catch (e) {} };
+const saveMemos = () => {
+  snapTake();
+  let prev = {}; try { prev = JSON.parse(localStorage.getItem('realgongmae-memo') || '{}'); } catch (e) {}
+  const now = Date.now();
+  new Set([...Object.keys(prev), ...Object.keys(memos)]).forEach(id => { if ((prev[id] || '') !== (memos[id] || '')) syncMeta.memo[id] = now; });
+  saveSyncMeta();
+  try { localStorage.setItem('realgongmae-memo', JSON.stringify(memos)); } catch (e) {}
+  syncPushSoon();
+};
 // ===== 자동 저장본: 하루에 한 번, 그날 처음 바뀌기 '직전' 상태를 이 브라우저에 보관(최근 7일) =====
 const SNAP_KEY = 'realgongmae-autosnap', SNAP_KEEP = 7;
 const todayKey = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
@@ -1551,7 +1576,7 @@ function openCalc(it) {
 }
 // 저장한 검색 조건 (이 기기에만)
 let PRESETS = []; try { PRESETS = JSON.parse(localStorage.getItem('realgongmae-presets') || '[]'); } catch (e) {}
-const savePresets = () => { try { localStorage.setItem('realgongmae-presets', JSON.stringify(PRESETS)); } catch (e) {} };
+const savePresets = (fromSync) => { try { localStorage.setItem('realgongmae-presets', JSON.stringify(PRESETS)); } catch (e) {} if (!fromSync) { syncMeta.presets = Date.now(); saveSyncMeta(); syncPushSoon(); } };
 function renderPresets() {
   const el = $('#presets'); if (!el) return;
   el.innerHTML = PRESETS.length ? `<span class="gl">내 조건 ▸</span><div class="ulist">${PRESETS.map((p, i) => `<span class="uchip preset" data-preset="${i}" title="눌러서 이 조건으로 보기">${esc(p.name)}<button class="pdel" data-pdel="${i}" title="지우기">×</button></span>`).join('')}</div>` : '';
@@ -2145,7 +2170,7 @@ function marketOf(it) {
 // ───────── 입찰 기록장 (관심물건) ─────────
 // 마감돼 목록에서 사라져도 기록할 수 있게 관심물건 정보를 이 기기에 따로 보관
 let favSnap = {}; try { favSnap = JSON.parse(localStorage.getItem('realgongmae-favsnap') || '{}'); } catch (e) {}
-const saveSnap = () => { try { localStorage.setItem('realgongmae-favsnap', JSON.stringify(favSnap)); } catch (e) {} };
+const saveSnap = () => { try { localStorage.setItem('realgongmae-favsnap', JSON.stringify(favSnap)); } catch (e) {} syncPushSoon(); };
 function snapOf(it) {
   return { id: it.id, name: it.name, prpt: it.prpt, share: it.share, smallLand: it.smallLand, appraisal: it.appraisal, useS: it.useS || it.useM, sqms: it.sqms || null, bld: it.bldSqm || 0,
     rounds: (it.rounds || []).map(r => ({ nsq: r.nsq, start: r.start, end: r.end, lowest: r.lowest })), at: state.data.updatedAt };
@@ -2645,6 +2670,137 @@ $('#bkSave').addEventListener('click', () => {
   toast(`백업 파일을 받았어요 · 관심 ${state.favs.size}건, 메모 ${Object.keys(memos).length}건`);
 });
 
+
+// ===== GitHub 동기화: 내 비공개 저장소의 realgongmae.json 한 파일에 관심물건·메모를 저장 =====
+const SYNC_CFG_KEY = 'realgongmae-ghsync', SYNC_FILE = 'realgongmae.json';
+const syncCfg = () => { try { return JSON.parse(localStorage.getItem(SYNC_CFG_KEY) || 'null'); } catch (e) { return null; } };
+const b64e = t => btoa(unescape(encodeURIComponent(t)));
+const b64d = b => decodeURIComponent(escape(atob(String(b).replace(/\s/g, ''))));
+let syncBusy = false, syncAgain = false, syncLast = 0, syncErr = '';
+const syncLabel = () => {
+  const el = $('#syncLbl'); if (!el) return; const btn = $('#syncOpen');
+  const c = syncCfg();
+  if (!c) { el.textContent = '동기화 설정'; btn.classList.remove('on'); return; }
+  btn.classList.add('on');
+  if (syncErr) el.textContent = '동기화 오류'; else if (syncBusy) el.textContent = '동기화 중…';
+  else if (syncLast) { const d = new Date(syncLast); el.textContent = `동기화됨 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  else el.textContent = '동기화 켜짐';
+};
+async function ghReq(c, method, body) {
+  const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${SYNC_FILE}`, {
+    method, cache: 'no-store',
+    headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return r;
+}
+const localDoc = () => {
+  const fav = {}, memo = {};
+  new Set([...Object.keys(syncMeta.fav), ...state.favs]).forEach(id => {
+    const t = Math.abs(syncMeta.fav[id] || 0) || 1;
+    fav[id] = state.favs.has(id) ? t : -t; // 양수 = 담은 시각, 음수 = 뺀 시각
+  });
+  new Set([...Object.keys(memos), ...Object.keys(syncMeta.memo)]).forEach(id => { memo[id] = { x: memos[id] || '', t: syncMeta.memo[id] || 1 }; });
+  const snap = {}; state.favs.forEach(id => { if (favSnap[id]) snap[id] = favSnap[id]; });
+  return { app: '리얼공매', v: 1, at: Date.now(), fav, memo, favsnap: snap, presets: PRESETS, presetsT: syncMeta.presets || 0 };
+};
+// 두 문서를 합침: 물건마다 더 최근에 바꾼 쪽이 이김(뺀 것도 기록되어 있어 다른 기기에서 다시 살아나지 않음)
+function mergeDocs(a, b) {
+  const fav = { ...a.fav };
+  Object.entries(b.fav || {}).forEach(([id, t]) => { if (!(id in fav) || Math.abs(t) > Math.abs(fav[id])) fav[id] = t; });
+  const memo = { ...a.memo };
+  Object.entries(b.memo || {}).forEach(([id, m]) => { if (!memo[id] || (m && m.t > memo[id].t)) memo[id] = m; });
+  const favsnap = { ...(b.favsnap || {}), ...(a.favsnap || {}) };
+  const pb = (b.presetsT || 0) > (a.presetsT || 0);
+  return { app: '리얼공매', v: 1, at: Date.now(), fav, memo, favsnap, presets: pb ? b.presets || [] : a.presets || [], presetsT: Math.max(a.presetsT || 0, b.presetsT || 0) };
+}
+function applyDoc(d) {
+  let changed = 0;
+  Object.entries(d.fav).forEach(([id, t]) => {
+    syncMeta.fav[id] = t;
+    if (t > 0 && !state.favs.has(id)) { state.favs.add(id); changed++; }
+    if (t < 0 && state.favs.has(id)) { state.favs.delete(id); changed++; }
+  });
+  Object.entries(d.memo).forEach(([id, m]) => { syncMeta.memo[id] = m.t; if ((memos[id] || '') !== (m.x || '')) { if (m.x) memos[id] = m.x; else delete memos[id]; changed++; } });
+  Object.entries(d.favsnap || {}).forEach(([id, v]) => { if (!favSnap[id]) favSnap[id] = v; });
+  if ((d.presetsT || 0) > (syncMeta.presets || 0)) { PRESETS = d.presets || []; savePresets(true); if (typeof renderPresets === 'function') renderPresets(); }
+  syncMeta.presets = Math.max(syncMeta.presets || 0, d.presetsT || 0);
+  saveSyncMeta();
+  try { localStorage.setItem('realgongmae-favs', JSON.stringify([...state.favs])); localStorage.setItem('realgongmae-memo', JSON.stringify(memos)); localStorage.setItem('realgongmae-favsnap', JSON.stringify(favSnap)); } catch (e) {}
+  return changed;
+}
+async function syncNow(manual) {
+  const c = syncCfg(); if (!c) return { ok: false, msg: '설정 없음' };
+  if (syncBusy) { syncAgain = true; return { ok: true, msg: '진행 중' }; }
+  syncBusy = true; syncErr = ''; syncLabel();
+  try {
+    for (let tries = 0; tries < 3; tries++) {
+      const g = await ghReq(c, 'GET');
+      let remote = null, sha;
+      if (g.status === 200) { const j = await g.json(); sha = j.sha; try { remote = JSON.parse(b64d(j.content)); } catch (e) { remote = null; } }
+      else if (g.status !== 404) throw new Error(g.status === 401 ? '접근 키가 맞지 않거나 기간이 끝났어요' : g.status === 403 ? '접근 키에 이 저장소 쓰기 권한이 없어요' : `GitHub 응답 ${g.status}`);
+      const local = localDoc();
+      const merged = remote && remote.app === '리얼공매' ? mergeDocs(local, remote) : local;
+      const n = applyDoc(merged);
+      if (n) { render(); if (!manual) toast(`☁ 다른 기기에서 바뀐 ${n}건을 맞췄어요`); }
+      const same = remote && JSON.stringify({ ...remote, at: 0 }) === JSON.stringify({ ...merged, at: 0 });
+      if (same) break;
+      const p = await ghReq(c, 'PUT', { message: '관심물건 동기화', content: b64e(JSON.stringify(merged)), ...(sha ? { sha } : {}) });
+      if (p.status === 200 || p.status === 201) break;
+      if (p.status === 409 || p.status === 422) continue; // 다른 기기와 동시에 저장됨 → 다시 받아서 합침
+      throw new Error(p.status === 403 || p.status === 404 ? '접근 키에 이 저장소 쓰기 권한이 없어요 (Contents: Read and write)' : `GitHub 저장 실패 ${p.status}`);
+    }
+    syncLast = Date.now();
+    return { ok: true, msg: '동기화했어요' };
+  } catch (e) {
+    syncErr = e.message || '네트워크 오류';
+    return { ok: false, msg: syncErr };
+  } finally {
+    syncBusy = false; syncLabel();
+    if (syncAgain) { syncAgain = false; setTimeout(() => syncNow(), 500); }
+  }
+}
+let syncT = 0;
+syncPushSoon = () => { if (!syncCfg()) return; clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 2500); syncLabel(); };
+if (syncCfg()) setTimeout(() => syncNow(), 1200);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && syncCfg() && Date.now() - syncLast > 20000) syncNow(); });
+setInterval(() => { if (document.visibilityState === 'visible' && syncCfg()) syncNow(); }, 10 * 60 * 1000);
+syncLabel();
+$('#syncOpen').addEventListener('click', () => {
+  const c = syncCfg() || {};
+  const bg = document.createElement('div'); bg.className = 'calc-bg';
+  bg.innerHTML = `<div class="snapbox" role="dialog" aria-label="GitHub 동기화"><h3>☁ GitHub 동기화</h3>
+  <p class="sub">관심물건·메모·저장한 조건을 <b>내 GitHub 비공개 저장소</b>의 파일 하나에 자동 저장해요. PC·폰에 같은 저장소와 접근 키를 한 번씩 넣으면 어디서나 똑같이 보여요. 접근 키는 이 브라우저에만 저장되고, 백업 파일에도 들어가지 않아요.</p>
+  <label for="syRepo">저장소 (계정/저장소 이름)</label><input id="syRepo" placeholder="jonasjoo/realonbid-mydata" value="${esc(c.repo || '')}" autocomplete="off" spellcheck="false">
+  <label for="syTok">접근 키 (github_pat_로 시작)</label><input id="syTok" type="password" placeholder="${c.token ? '저장되어 있음 · 바꿀 때만 새로 넣기' : 'github_pat_…'}" autocomplete="off" spellcheck="false">
+  <div class="st" id="syStat">${c.repo ? (syncErr ? '⚠ ' + esc(syncErr) : syncLast ? '마지막 동기화 ' + new Date(syncLast).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '연결되어 있어요') : ''}</div>
+  <div class="acts">${c.repo ? '<button class="btn" data-syoff>연결 끊기</button>' : ''}<button class="btn" data-syclose>닫기</button><button class="btn primary" data-sysave>${c.repo ? '저장하고 지금 동기화' : '연결하기'}</button></div></div>`;
+  document.body.appendChild(bg);
+  const st = bg.querySelector('#syStat');
+  bg.addEventListener('click', async e => {
+    if (e.target === bg || e.target.closest('[data-syclose]')) { bg.remove(); return; }
+    if (e.target.closest('[data-syoff]')) { localStorage.removeItem(SYNC_CFG_KEY); syncErr = ''; syncLast = 0; syncLabel(); bg.remove(); toast('동기화를 끊었어요 · 이 기기의 관심물건은 그대로예요'); return; }
+    if (!e.target.closest('[data-sysave]')) return;
+    const repo = bg.querySelector('#syRepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
+    const tok = bg.querySelector('#syTok').value.trim() || c.token || '';
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { st.className = 'st bad'; st.textContent = '저장소는 "계정/저장소이름" 모양으로 넣어 주세요'; return; }
+    if (!tok) { st.className = 'st bad'; st.textContent = '접근 키를 넣어 주세요'; return; }
+    if (repo.toLowerCase() === 'jonasjoo/realonbid') { st.className = 'st bad'; st.textContent = '리얼공매 사이트 저장소는 공개라서 안 돼요. 비공개 저장소를 따로 만들어 주세요'; return; }
+    st.className = 'st'; st.textContent = '확인 중…';
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}`, { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      if (r.status === 401) throw new Error('접근 키가 맞지 않아요');
+      if (r.status === 404) throw new Error('저장소를 못 찾았어요 (이름 확인, 또는 접근 키에 이 저장소가 선택됐는지)');
+      if (!r.ok) throw new Error('GitHub 응답 ' + r.status);
+      const j = await r.json();
+      if (!j.private) throw new Error('공개 저장소예요. 메모가 남에게 보일 수 있으니 비공개(Private)로 바꿔 주세요');
+    } catch (err) { st.className = 'st bad'; st.textContent = '⚠ ' + err.message; return; }
+    try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify({ repo, token: tok })); } catch (err) {}
+    const res = await syncNow(true);
+    st.className = 'st ' + (res.ok ? 'ok' : 'bad'); st.textContent = res.ok ? `✓ 연결됐어요 · 관심 ${state.favs.size}건 동기화` : '⚠ ' + res.msg;
+    if (res.ok) setTimeout(() => bg.remove(), 1400);
+  });
+});
 $('#snapOpen').addEventListener('click', () => {
   const list = snapList().slice().reverse(), day = todayKey();
   const wk = ['일', '월', '화', '수', '목', '금', '토'];
