@@ -2663,12 +2663,12 @@ $('#list').addEventListener('click', e => {
   }
   const b = e.target.closest('[data-toggle]'); if (!b) return;
   const box = document.getElementById('r-' + b.dataset.toggle); if (!box) return;
-  const card = box.closest('.card'), grid = card && card.parentElement;
-  const sibs = grid ? [...grid.children].filter(c => c !== card && c.classList.contains('card') && Math.abs(c.offsetTop - card.offsetTop) < 4) : [];
-  const h0 = card ? card.offsetHeight : 0;
+  const rcard = box.closest('.card'), rgrid = rcard && rcard.parentElement;
+  const sibs = rgrid ? [...rgrid.children].filter(c => c !== rcard && c.classList.contains('card') && Math.abs(c.offsetTop - rcard.offsetTop) < 4) : [];
+  const h0 = rcard ? rcard.offsetHeight : 0;
   box.classList.toggle('open');
   const open = box.classList.contains('open');
-  if (card) fixRow(card, sibs, h0);
+  if (rcard) fixRow(rcard, sibs, h0);
   // 낙찰 줄을 눌러 열었어도 글자는 회차표 버튼에만 바꿈
   const btn = b.tagName === 'BUTTON' ? b : (b.closest('.card') || document).querySelector('button[data-toggle]');
   if (btn) { btn.textContent = open ? '회차표 ▲' : '회차표 ▼'; btn.classList.toggle('on', open); }
