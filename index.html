@@ -112,7 +112,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .stats{display:flex;gap:8px;flex-wrap:wrap}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px;color:var(--sub)}
 .stat b{color:var(--ink);font-size:15px;margin-left:4px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;padding-bottom:30px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;padding-bottom:30px}
 .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:9px;transition:box-shadow .15s}
 .card.fav{border-color:#9ccfb6;box-shadow:0 0 0 1px #9ccfb6 inset}
 .head{display:grid;grid-template-columns:112px 1fr;gap:12px;align-items:start;padding-right:28px}
@@ -395,6 +395,8 @@ footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;he
   #rArea td:first-child{white-space:normal;word-break:keep-all}
   #rArea .bar-c{display:none}
 }
+.card>.actions{margin-top:auto}
+.card.short{align-self:start}
 </style>
 </head>
 <body>
@@ -2657,12 +2659,28 @@ $('#list').addEventListener('click', e => {
   }
   const b = e.target.closest('[data-toggle]'); if (!b) return;
   const box = document.getElementById('r-' + b.dataset.toggle); if (!box) return;
+  const card = box.closest('.card'), grid = card && card.parentElement;
+  const sibs = grid ? [...grid.children].filter(c => c !== card && c.classList.contains('card') && Math.abs(c.offsetTop - card.offsetTop) < 4) : [];
+  const h0 = card ? card.offsetHeight : 0;
   box.classList.toggle('open');
   const open = box.classList.contains('open');
+  if (card) fixRow(card, sibs, h0);
   // 낙찰 줄을 눌러 열었어도 글자는 회차표 버튼에만 바꿈
   const btn = b.tagName === 'BUTTON' ? b : (b.closest('.card') || document).querySelector('button[data-toggle]');
   if (btn) { btn.textContent = open ? '회차표 ▲' : '회차표 ▼'; btn.classList.toggle('on', open); }
 });
+// 펼친 카드가 있는 줄: 나머지 카드는 펼치기 전 높이로 고정(버튼 줄 위치도 그대로)
+function fixRow(card, sibs, h0) {
+  const grid = card.parentElement;
+  const rowOpen = c => [...grid.children].some(x => Math.abs(x.offsetTop - c.offsetTop) < 4 && x.querySelector('.rounds.open'));
+  sibs.forEach(c => {
+    if (rowOpen(c) && !c.querySelector('.rounds.open')) { if (!c.classList.contains('short')) { c.style.minHeight = h0 + 'px'; c.classList.add('short'); } }
+    else { c.classList.remove('short'); c.style.minHeight = ''; }
+  });
+  if (card.querySelector('.rounds.open')) { card.classList.remove('short'); card.style.minHeight = ''; }
+  else if (sibs.some(c => c.querySelector('.rounds.open'))) { card.style.minHeight = h0 + 'px'; card.classList.add('short'); }
+}
+addEventListener('resize', () => document.querySelectorAll('.card.short').forEach(c => { c.classList.remove('short'); c.style.minHeight = ''; }));
 $('#uses').addEventListener('click', e => {
   const chip = e.target.closest('.uchip'), gl = e.target.closest('.gl[data-group]');
   if (chip && chip.id === 'useAll') { state.uses.clear(); render(); return; }
