@@ -123,7 +123,7 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .satbox.open{display:flex}
 html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly body{background:#111}
 .lb .pbody{flex:1;min-height:0;background:#111;display:flex;align-items:center;justify-content:center;position:relative}
-.lb .pbody img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}:fullscreen .lb .pbody img{cursor:zoom-out}
+.lb .pbody{overflow:hidden;touch-action:none}.lb .pbody img{width:100%;height:100%;object-fit:contain;cursor:zoom-in;transform-origin:0 0;user-select:none;-webkit-user-drag:none}.lb .pbody img.zoomed{cursor:grab}.lb .pbody img.drag{cursor:grabbing}.lb .pbody img.anim{transition:transform .18s ease-out}.lb .zb{border:0;background:var(--green-soft);color:var(--green-deep);min-width:32px;height:32px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;flex:0 0 auto;padding:0 6px}.lb .zb.zr{font-size:12px;min-width:46px}.lb .zb:disabled{opacity:.4;cursor:default}
 .lb .nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:56px;border:0;border-radius:10px;background:rgba(255,255,255,.18);color:#fff;font-size:28px;cursor:pointer}
 .lb .nav.p{left:8px}.lb .nav.n{right:8px}.lb .cnt{font-weight:600;color:var(--sub)}
 .satpanel{background:#fff;border-radius:14px;width:min(96vw,820px);height:min(82vh,640px);display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:0 10px 40px rgba(0,0,0,.3)}
@@ -1296,19 +1296,23 @@ function openPhotoBox(list, idx, title) {
   let lb = document.querySelector('.lb');
   if (!lb) {
     lb = document.createElement('div'); lb.className = 'satbox lb';
-    lb.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="cnt"></span>' + fsBtn() + '<button class="satx" aria-label="닫기" title="닫기">✕</button></div><div class="pbody"><button class="nav p" aria-label="이전 사진">‹</button><img alt=""><button class="nav n" aria-label="다음 사진">›</button></div></div>';
+    lb.innerHTML = '<div class="satpanel"><div class="sathead"><span class="sattitle"></span><span class="cnt"></span><button class="zb zo" aria-label="축소" title="축소 (마우스 휠 아래)">−</button><button class="zb zr" aria-label="원래 크기" title="원래 크기">1:1</button><button class="zb zi" aria-label="확대" title="확대 (마우스 휠 위)">＋</button>' + fsBtn() + '<button class="satx" aria-label="닫기" title="닫기">✕</button></div><div class="pbody"><button class="nav p" aria-label="이전 사진">‹</button><img alt=""><button class="nav n" aria-label="다음 사진">›</button></div></div>';
     document.body.appendChild(lb);
     lb.addEventListener('click', ev => {
       if (lb._swiped) return;
       if (ev.target.closest('.nav')) { lbShow(lb, lb._i + (ev.target.closest('.p') ? -1 : 1)); return; }
       if (ev.target.closest('.satx')) { closeView(); return; }
-      // 사진을 눌러도 ⛶와 똑같이 전체화면 켜기/끄기
-      if (ev.target.tagName === 'IMG' && document.fullscreenEnabled) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+      if (ev.target.closest('.zi')) { zoomBy(lb, 1.5); return; }
+      if (ev.target.closest('.zo')) { zoomBy(lb, 1 / 1.5); return; }
+      if (ev.target.closest('.zr')) { zoomSet(lb, 1, 0, 0, true); return; }
+      // 사진을 누르면: 원래 크기면 누른 곳을 2.5배로, 확대 중이면 원래 크기로 (끌어서 옮긴 뒤엔 무시)
+      if (ev.target.tagName === 'IMG') { if (lb._moved || lb._ptype === 'touch') return; const z = lb._z; if (z.s > 1.01) zoomSet(lb, 1, 0, 0, true); else zoomAt(lb, 2.5, ev.clientX, ev.clientY, true); }
     });
+    zoomInit(lb);
     document.addEventListener('keydown', ev => { if (/Arrow(Left|Right)/.test(ev.key)) lbShow(lb, lb._i + (ev.key === 'ArrowLeft' ? -1 : 1)); });
     let sx = null;
-    lb.addEventListener('touchstart', ev => { sx = ev.touches[0].clientX; }, { passive: true });
-    lb.addEventListener('touchend', ev => { if (sx == null) return; const dx = ev.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { lbShow(lb, lb._i + (dx > 0 ? -1 : 1)); lb._swiped = true; setTimeout(() => lb._swiped = false, 300); } });
+    lb.addEventListener('touchstart', ev => { sx = ev.touches.length === 1 && lb._z.s <= 1.01 ? ev.touches[0].clientX : null; }, { passive: true });
+    lb.addEventListener('touchend', ev => { if (sx == null || lb._z.s > 1.01) { sx = null; return; } const dx = ev.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { lbShow(lb, lb._i + (dx > 0 ? -1 : 1)); lb._swiped = true; setTimeout(() => lb._swiped = false, 300); } });
   }
   lb.querySelector('.sattitle').textContent = title || '사진';
   lb._list = list;
@@ -1791,12 +1795,73 @@ function batchLine(it) {
   return `<div class="batl" style="grid-column:span 2">일괄 <b>${b.n}건</b> 합계${parts ? ' · ' + parts : ''}${uses ? `<br><span class="area-sub">${uses}${b.n > (b.uses || []).reduce((s, [, n]) => s + n, 0) ? ' 등' : ''}</span>` : ''}</div>`;
 }
 // 사진 크게 보기: 원본을 먼저, 안 되면 썸네일
+// ───────── 사진 확대·축소: 휠·＋/−·핀치로 계속 키우고 줄이기, 끌어서 옮기기
+const ZMAX = 6;
+function zoomSet(lb, s, tx, ty, anim) {
+  const img = lb.querySelector('.pbody img'), box = lb.querySelector('.pbody');
+  s = Math.min(ZMAX, Math.max(1, s));
+  const W = box.clientWidth, H = box.clientHeight;
+  if (s <= 1.001) { s = 1; tx = 0; ty = 0; }
+  tx = Math.min(0, Math.max(W - W * s, tx)); ty = Math.min(0, Math.max(H - H * s, ty));
+  lb._z = { s, tx, ty };
+  img.classList.toggle('anim', !!anim);
+  img.style.transform = s === 1 ? '' : `translate(${tx}px,${ty}px) scale(${s})`;
+  img.classList.toggle('zoomed', s > 1);
+  const zo = lb.querySelector('.zo'), zr = lb.querySelector('.zr'), zi = lb.querySelector('.zi');
+  if (zo) { zo.disabled = s === 1; zr.disabled = s === 1; zi.disabled = s >= ZMAX; zr.textContent = s === 1 ? '1:1' : Math.round(s * 100) + '%'; }
+}
+function zoomAt(lb, s2, cx, cy, anim) {
+  const box = lb.querySelector('.pbody').getBoundingClientRect(), z = lb._z;
+  s2 = Math.min(ZMAX, Math.max(1, s2));
+  const px = cx - box.left, py = cy - box.top, k = s2 / z.s;
+  zoomSet(lb, s2, px - (px - z.tx) * k, py - (py - z.ty) * k, anim);
+}
+function zoomBy(lb, f) { const r = lb.querySelector('.pbody').getBoundingClientRect(); zoomAt(lb, lb._z.s * f, r.left + r.width / 2, r.top + r.height / 2, true); }
+function zoomInit(lb) {
+  const box = lb.querySelector('.pbody'), img = box.querySelector('img');
+  lb._z = { s: 1, tx: 0, ty: 0 }; zoomSet(lb, 1, 0, 0);
+  box.addEventListener('wheel', ev => { ev.preventDefault(); zoomAt(lb, lb._z.s * Math.exp(-ev.deltaY * 0.0022), ev.clientX, ev.clientY); }, { passive: false });
+  // 마우스·손가락: 한 손가락은 끌기, 두 손가락은 벌리고 오므려 확대·축소
+  const pts = new Map(); let start = null;
+  const snap = () => { const a = [...pts.values()]; const z = lb._z; start = { z: { ...z }, a: a.map(p => ({ ...p })) }; lb._moved = false; };
+  box.addEventListener('pointerdown', ev => {
+    lb._ptype = ev.pointerType;
+    if (ev.target.closest('.nav')) return;
+    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); snap();
+    if (lb._z.s > 1 || pts.size > 1) { box.setPointerCapture(ev.pointerId); img.classList.add('drag'); }
+  });
+  box.addEventListener('pointermove', ev => {
+    if (!pts.has(ev.pointerId) || !start) return;
+    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    const a = [...pts.values()], b = start.a, z0 = start.z;
+    if (a.length >= 2 && b.length >= 2) {
+      const d0 = Math.hypot(b[0].x - b[1].x, b[0].y - b[1].y) || 1, d1 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      const r = box.getBoundingClientRect();
+      const m0x = (b[0].x + b[1].x) / 2 - r.left, m0y = (b[0].y + b[1].y) / 2 - r.top;
+      const m1x = (a[0].x + a[1].x) / 2 - r.left, m1y = (a[0].y + a[1].y) / 2 - r.top;
+      const s2 = Math.min(ZMAX, Math.max(1, z0.s * d1 / d0)), k = s2 / z0.s;
+      zoomSet(lb, s2, m1x - (m0x - z0.tx) * k, m1y - (m0y - z0.ty) * k); lb._moved = true;
+    } else if (z0.s > 1) {
+      const dx = a[0].x - b[0].x, dy = a[0].y - b[0].y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) lb._moved = true;
+      zoomSet(lb, z0.s, z0.tx + dx, z0.ty + dy);
+    }
+  });
+  const up = ev => { if (!pts.delete(ev.pointerId)) return; if (pts.size) snap(); else { start = null; img.classList.remove('drag'); setTimeout(() => { lb._moved = false; }, 0); } };
+  box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  // 휴대폰: 두 번 톡 치면 확대/원래 크기
+  let lastTap = 0;
+  box.addEventListener('touchend', ev => { if (ev.touches.length || ev.changedTouches.length !== 1 || lb._moved) return; const t = Date.now(), p = ev.changedTouches[0]; if (t - lastTap < 300) { lastTap = 0; if (lb._z.s > 1.01) zoomSet(lb, 1, 0, 0, true); else zoomAt(lb, 2.5, p.clientX, p.clientY, true); } else lastTap = t; });
+  document.addEventListener('keydown', ev => { if (ev.key === '+' || ev.key === '=') zoomBy(lb, 1.5); else if (ev.key === '-') zoomBy(lb, 1 / 1.5); else if (ev.key === '0') zoomSet(lb, 1, 0, 0, true); });
+  window.addEventListener('resize', () => zoomSet(lb, 1, 0, 0));
+}
 function lbShow(lb, i) {
   const L = lb._list, n = L.length; i = (i + n) % n; lb._i = i;
   const img = lb.querySelector('img'), thumb = L[i];
   img.referrerPolicy = 'no-referrer';
   img.onerror = () => { img.onerror = null; img.src = thumb; };
   img.src = thumb.replace(/([?&])downloadImageKind=THNL_NM&?/, '$1').replace(/[?&]$/, '');
+  if (lb._z) zoomSet(lb, 1, 0, 0);
   lb.querySelectorAll('.nav').forEach(b => b.style.display = n > 1 ? '' : 'none');
   lb.querySelector('.cnt').textContent = n > 1 ? `${i + 1} / ${n}` : '';
 }
