@@ -150,7 +150,8 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .satpanel .pj-n{color:#7e22ce;background:#f6f0ff;font-size:12.5px;line-height:1.5;margin-top:6px;padding:4px 8px;border-radius:6px}
 .satpanel .leaflet-popup-content{margin:9px 12px}
 .star{position:absolute;top:10px;right:10px;border:none;background:none;font-size:21px;line-height:1;cursor:pointer;color:#c5d3cc;padding:2px}
-.star.on{color:#f2c200}
+.star.on{color:#f2c200;text-shadow:0 0 0 #f2c200}
+@keyframes starpop{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}.star.pop{animation:starpop .35s ease}
 .share-ic{position:absolute;top:11px;right:38px;z-index:3;display:flex;align-items:center;justify-content:center;border:1px solid #c9dcf2;background:#f1f7ff;color:#2f6fb8;font-size:14px;line-height:1;width:26px;height:26px;border-radius:7px;cursor:pointer;padding:0}.share-ic:hover{border-color:var(--green);color:var(--green)}
 .memo-ic.on{background:var(--green);border-color:var(--green);color:#fff}
 .memo-ic{position:absolute;top:11px;right:68px;border:1px solid #bfe4d8;background:#f2fbf8;color:#23866b;font-size:14px;line-height:1;width:26px;height:26px;border-radius:7px;cursor:pointer;padding:0}
@@ -171,7 +172,7 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .memoedit .mstate{flex:1;font-size:12.5px;color:var(--sub)}
 .memoedit .mdel,.memoedit .mdone{border:0;font:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:6px 12px;cursor:pointer}
 .memoedit .mdel{background:#eef2f1;color:var(--sub)}.memoedit .mdone{background:#2a9d7f;color:#fff}
-.star:hover{color:#e0b400}
+.star:hover{color:#9fb5aa}.star.on:hover{color:#d9ad00}
 .tab .n.favn{color:#c9a400}
 .actions .btn.sm{flex:0 0 auto;padding:7px 9px}
 .actions .btn.sm.on{background:var(--green-soft);border-color:var(--green);color:var(--green-deep);font-weight:600}
@@ -2598,7 +2599,8 @@ $('#list').addEventListener('click', e => {
     const refresh = () => { saveFavs(); updateFavCount();
       if (state.tab === 'fav') { render(); return; }
       const it = state.data.items.find(i => i.id === id), cardEl = document.querySelector('.card [data-fav="' + CSS.escape(id) + '"]')?.closest('.card');
-      if (it && cardEl) { cardEl.outerHTML = card(it); hookLand(); } };
+      if (it && cardEl) { cardEl.outerHTML = card(it); hookLand(); }
+      const ns = document.querySelector('.card [data-fav="' + CSS.escape(id) + '"]'); if (ns && state.favs.has(id)) ns.classList.add('pop'); };
     if (state.favs.has(id)) {
       const snap = favSnap[id];
       state.favs.delete(id);
