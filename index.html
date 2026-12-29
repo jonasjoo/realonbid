@@ -397,6 +397,8 @@ footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;he
 }
 .card>.actions{margin-top:auto}
 .card.short{align-self:start}
+.memo-slot{display:none}
+@media (max-width:600px){.head{min-height:64px}}
 </style>
 </head>
 <body>
@@ -1847,30 +1849,30 @@ function rgParts(it, bold, short) {
 function noteLine(it) {
   const parts = [], tips = [];
   const b = it.bld, kind = saleKind(it);
-  if (b && b.none && kind !== 'land') { parts.push('<b class="bad">건축물대장 없음</b>(무허가 가능)'); tips.push('매각 건물이 건축물대장에 없음: 무허가·미등재 건물일 수 있음'); }
+  if (b && b.none && kind !== 'land') { parts.push('<b class="bad">건축물대장 없음</b>(무허가 가능)'); tips.push('건물: 건축물대장 없음'); }
   else if (b && !b.none) {
     const d = [b.use, b.up ? `${b.up}층` : '', b.yr && +b.yr >= 1920 ? `${b.yr}년` : ''].filter(Boolean).map(esc).join('·') + (b.n > 1 ? ` 외 ${b.n - 1}동` : '');
     parts.push(kind === 'land' ? `<b class="bad">땅 위 건물 있음</b> ${d}` : `건물 ${d}`);
-    tips.push((kind === 'land' ? '토지만 매각: 땅 위 건물은 다른 사람 소유일 수 있음 → 법정지상권·지료 확인\n' : '') + bldDesc(b).replace(/<[^>]+>/g, ''));
+    tips.push(`${kind === 'land' ? '땅 위 건물' : '건물'}: ${bldDesc(b).replace(/<[^>]+>/g, '')}${b.n > 1 ? ` 외 ${b.n - 1}동` : ''}`);
   }
   const named = !!(it.owner || (it.coown || []).length);
   const rg = rgParts(it, false, named);
   const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
   const le = Object.entries(ls).map(([t, mvs]) => { const m = mvs.filter(Boolean).sort()[0]; return `${esc(t)} ${mvs.length}${RG_UNIT(t)}${m ? `(전입 ${esc(m.slice(2, 7).replace('-', '.'))})` : ''}`; });
   if (rg.length) {
-    tips.push('온비드 공고의 등기부상 권리' + (named ? '\n' + rgParts(it, false, false).join(' · ') + '\n이름은 성만 표시 (소유자는 감정평가서 기준)' : ''));
+    tips.push('등기: ' + rgParts(it, false, false).join(' · ').replace(/<[^>]+>/g, ''));
     // 이름이 붙으면 짧은 표기(소유 김○○ · 공유 권·손)로, 등기 머리말 없이
     parts.push(named ? rg.join(' · ') : `등기 ${rg.join(' · ')}`);
   }
-  if (le.length) { parts.push(`<b>점유</b> ${le.join('·')}`); tips.push('온비드 공고의 임대차 정보'); }
-  return parts.length ? `<div class="note" title="${esc(tips.join('\\n'))}">${parts.join(' <span class="ls">|</span> ')}</div>` : '';
+  if (le.length) { parts.push(`<b>점유</b> ${le.join('·')}`); tips.push('점유: ' + le.join(' · ')); }
+  return parts.length ? `<div class="note" title="${esc(tips.join('\n'))}">${parts.join(' <span class="ls">|</span> ')}</div>` : '';
 }
 function rightsLine(it) {
   const rg = rgParts(it, true);
   const ls = {}; (it.lease || []).forEach(x => { (ls[x.t] = ls[x.t] || []).push(x.mv); });
   const le = Object.entries(ls).map(([t, mvs]) => { const m = mvs.filter(Boolean).sort()[0]; return `${esc(t)} <b>${mvs.length}${RG_UNIT(t)}</b>${m ? ` (전입 ${esc(m.slice(2, 7).replace('-', '.'))})` : ''}`; });
   if (!rg.length && !le.length) return '';
-  return `<div class="rgl" title="온비드 공고의 등기부상 권리·임대차 정보 (이름은 성만 표시)">${rg.length ? `<div class="l1"><span class="k">등기</span> ${rg.join(' · ')}</div>` : ''}${le.length ? `<div class="l1"><span class="k">점유</span> ${le.join(' · ')}</div>` : ''}</div>`;
+  return `<div class="rgl" >${rg.length ? `<div class="l1"><span class="k">등기</span> ${rg.join(' · ')}</div>` : ''}${le.length ? `<div class="l1"><span class="k">점유</span> ${le.join(' · ')}</div>` : ''}</div>`;
 }
 // 회차표 펼침: 위치·이용 현황, 배분요구 종기
 function infoHtml(it) {
