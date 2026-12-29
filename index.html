@@ -434,14 +434,14 @@ footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;he
     <div class="filters">
       <div class="f"><label>시·도</label><select id="sido"><option value="">전체</option></select></div>
       <div class="f"><label>시·군·구</label><select id="sgg"><option value="">전체</option></select></div>
-      <div class="f"><label>입찰 시작</label><select id="deadline" title="달력 주(월~일) 기준 · 이번 주는 진행 중인 회차 포함 · 한 달 뒤 = 5~8주 뒤 · 두 달 이후 = 9주 뒤부터"><option value="">전체</option><option value="w1">이번 주</option><option value="w2">다음 주</option><option value="w3">3주 뒤</option><option value="w4">4주 뒤</option><option value="m1">한 달 뒤</option><option value="m2p">두 달 이후</option></select></div>
+      <div class="f"><label>입찰 주간</label><select id="deadline" title="달력 주(월~일) 기준 · 이번 주는 진행 중인 회차 포함 · 한 달 뒤 = 5~8주 뒤 · 두 달 이후 = 9주 뒤부터"><option value="">전체</option><option value="w1">이번 주</option><option value="w2">다음 주</option><option value="w3">3주 뒤</option><option value="w4">4주 뒤</option><option value="m1">한 달 뒤</option><option value="m2p">두 달 이후</option></select></div>
       <div class="f"><label>최저가 상한(만원)</label><input id="maxPrice" type="number" min="0" step="100" placeholder="예: 3000"></div>
       <div class="f"><label>최저가율(% 이하)</label><input id="maxRatio" type="number" min="0" max="100" step="5" placeholder="예: 70"></div>
       <div class="f"><label>유찰 횟수 (이상)</label><select id="minFails"><option value="0">0회 이상</option><option value="1">1회 이상</option><option value="2">2회 이상</option><option value="3">3회 이상</option><option value="4">4회 이상</option><option value="5">5회 이상</option></select></div>
       <div class="f fsort"><label>정렬</label><div class="sortrow"><select id="sort">
+        <option value="low">최저가</option>
         <option value="end">입찰일</option>
         <option value="new">등록일</option>
-        <option value="low">최저가</option>
         <option value="ratio">최저가율</option>
         <option value="pyeong">평당 최저가</option>
         <option value="mkt" title="실거래 환산가 대비 최저가 (거래 3건 미만·편차 큰 물건은 뒤로)">시세 대비 최저가</option>
@@ -1418,7 +1418,7 @@ function searchText(it) {
 const SORT_DIR = { end: ['asc', '빠른순', '늦은순'], new: ['desc', '오래된순', '최신순'], low: ['asc', '낮은순', '높은순'], ratio: ['asc', '낮은순', '높은순'], pyeong: ['asc', '낮은순', '높은순'], mkt: ['asc', '낮은순', '높은순'], coown: ['asc', '적은순', '많은순'], reach: ['asc', '빠른순', '늦은순'] };
 const sortDirOf = s => { const v = $('#sortDir').value; return v === 'asc' || v === 'desc' ? v : (SORT_DIR[s] || SORT_DIR.end)[0]; };
 function updateSortBtn() {
-  const s = $('#sort').value || 'end', d = SORT_DIR[s] || SORT_DIR.end, desc = sortDirOf(s) === 'desc';
+  const s = $('#sort').value || 'low', d = SORT_DIR[s] || SORT_DIR.low, desc = sortDirOf(s) === 'desc';
   $('#sortBtn').textContent = (desc ? '↓ ' : '↑ ') + (desc ? d[2] : d[1]);
 }
 // 관심물건: 정렬(입찰일·관심 추가·최저가·최저가율) + 방향, 메모 태그로 거르기, 입찰일 순일 때 주 단위 묶음
@@ -1618,7 +1618,7 @@ function filtered(noStart) {
   const sd = $('#sido').value, sg = $('#sgg').value;
   const maxP = parseFloat($('#maxPrice').value) * 1e4 || null;
   { const lb = $('#onlyNow').closest('label'); const show = !!(state.data.priceMax || maxP); lb.style.display = show ? '' : 'none'; if (!show) $('#onlyNow').checked = false; }
-  { const o = $('#sort option[value="reach"]'); if (o) { const show = !!(state.data.priceMax || maxP); o.hidden = !show; if (!show && $('#sort').value === 'reach') $('#sort').value = 'end'; } }
+  { const o = $('#sort option[value="reach"]'); if (o) { const show = !!(state.data.priceMax || maxP); o.hidden = !show; if (!show && $('#sort').value === 'reach') $('#sort').value = 'low'; } }
   const maxR = parseFloat($('#maxRatio').value) || null;
   const minF = +$('#minFails').value || 0;
   const dl = noStart ? '' : $('#deadline').value;
@@ -1644,7 +1644,7 @@ function filtered(noStart) {
     }
     return true;
   });
-  if (!$('#sort').value) $('#sort').value = 'end';
+  if (!$('#sort').value) $('#sort').value = 'low';
   const s = $('#sort').value, big = Number.MAX_SAFE_INTEGER;
   const byLow = (a,b) => (a.lowest??big) - (b.lowest??big);
   const byEnd = (a,b) => (a.end||'9999').localeCompare(b.end||'9999');
@@ -2476,7 +2476,7 @@ function render() {
 
 function save() {
   try {
-    const v = { tab: state.tab, uses: [...state.uses], pvctDef: 1 };
+    const v = { tab: state.tab, uses: [...state.uses], pvctDef: 1, sortDef: 'low' };
     FILTER_IDS.forEach(id => { const el = $('#' + id); v[id] = el.type === 'checkbox' ? el.checked : el.value; });
     localStorage.setItem('realgongmae-filters', JSON.stringify(v));
   } catch (e) {}
@@ -2494,6 +2494,8 @@ function restore() {
     });
     // 수의계약 빼기를 기본으로 바꾸기 전에 저장된 조건이면 한 번 켜 줌
     if (!v.pvctDef) $('#hidePvct').checked = true;
+    // 정렬 기본을 최저가로 바꾸기 전에 저장된 조건이면 한 번 최저가로
+    if (!v.sortDef && (!v.sort || v.sort === 'end')) { $('#sort').value = 'low'; $('#sortDir').value = ''; }
   } catch (e) {}
 }
 // 로고(리얼공매) 누르면 처음 화면: 전체 탭 + 맨 위로 (열린 창 닫기)
@@ -2552,7 +2554,7 @@ FILTER_IDS.filter(id => id !== 'sido').forEach(id => {
   }
 });
 $('#sort').addEventListener('change', () => { $('#sortDir').value = ''; }, true);
-$('#sortBtn').addEventListener('click', () => { const s = $('#sort').value || 'end'; $('#sortDir').value = sortDirOf(s) === 'desc' ? 'asc' : 'desc'; render(); });
+$('#sortBtn').addEventListener('click', () => { const s = $('#sort').value || 'low'; $('#sortDir').value = sortDirOf(s) === 'desc' ? 'asc' : 'desc'; render(); });
 $('#favSort').addEventListener('change', () => { FAV.sort = $('#favSort').value; FAV.dir = ''; saveFav(); render(); });
 $('#favDir').addEventListener('click', () => { FAV.dir = favDirOf() === 'desc' ? 'asc' : 'desc'; saveFav(); render(); });
 $('#favTags').addEventListener('click', e => { const b = e.target.closest('[data-ftag]'); if (!b) return; FAV.tag = b.dataset.ftag; saveFav(); render(); });
@@ -2580,7 +2582,7 @@ document.addEventListener('click', e => {
   setTab('all');
 });
 $('#reset').addEventListener('click', () => {
-  FILTER_IDS.forEach(id => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = id === 'hidePvct'; else el.value = id === 'sort' ? 'end' : id === 'minFails' ? '0' : ''; });
+  FILTER_IDS.forEach(id => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = id === 'hidePvct'; else el.value = id === 'sort' ? 'low' : id === 'minFails' ? '0' : ''; });
   state.uses.clear(); updateSgg(''); render();
 });
 // 낙찰결과 표: 물건관리번호 눌러서 복사
