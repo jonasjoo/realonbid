@@ -147,8 +147,8 @@ def main():
     sizes = json.load(open(SIZES, encoding="utf-8")) if os.path.exists(SIZES) else {}
     items = data["items"]
     todo, seen = [], set()
-    # 압류재산(캠코 양식)만. 마감 빠른 것 먼저
-    for it in sorted(items, key=lambda x: x.get("end") or "9999"):
+    # 압류재산(캠코 양식)만. 지분 물건 먼저(누구 지분인지가 중요), 그 안에서 마감 빠른 것 먼저
+    for it in sorted(items, key=lambda x: (0 if x.get("share") else 1, x.get("end") or "9999")):
         a = it.get("apsl")
         if it.get("prpt") != "압류재산" or not a or not a.get("url"):
             continue

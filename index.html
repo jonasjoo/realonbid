@@ -1880,6 +1880,7 @@ function rgParts(it, bold, short) {
     const o = short && it.owner.length > 11 && !/○/.test(it.owner) ? it.owner.slice(0, 10) + '…' : it.owner;
     out.push(`${short ? '소유' : '소유자'} ${B(esc(o))}`);
   }
+  else if (it.share && it.prpt === '압류재산' && it.apsl && it.apsl.url) out.push(`${short ? '소유' : '소유자'} <span class="na">확인 중</span>`);  // 감정평가서를 아직 못 읽음
   (it.rgst || []).forEach(([t, n]) => {
     const nm = t === '공유자' ? (it.coown || []) : [];
     if (nm.length) {
