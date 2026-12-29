@@ -49,8 +49,8 @@ header{background:linear-gradient(135deg,#e3f5ec 0%,#e4eefb 100%);border-bottom:
 .btnpair{margin-left:auto;display:flex;gap:8px;flex:none}
 @media(max-width:560px){.btnpair{width:100%}.btnpair .btn{flex:1}}
 /* 수익 계산기 (지분·토지 공매용) */
-.chk ul{list-style:none;margin:5px 0 0;padding:0}.chk li{display:flex;align-items:baseline;padding:3px 0;font-size:13px;line-height:1.5;border-bottom:1px solid #eef5f1}.chk li i{font-style:normal;flex:none;width:16px;text-align:center;margin-right:4px}.chk li b{margin-right:4px}
-.ck-bad i{color:var(--red)}.ck-warn i{color:var(--blue)}.ck-ok i{color:var(--green-deep)}.ck-info i{color:var(--mute)}
+.chk ul{list-style:none;margin:5px 0 0;padding:0}.chk li{display:flex;align-items:baseline;padding:3px 0;font-size:13px;line-height:1.5;border-bottom:1px solid #eef5f1}.chk li i{font-style:normal;flex:none;width:14px;text-align:center;margin-right:4px;font-size:9px;position:relative;top:-1px}.chk li b{margin-right:4px}
+.ck-bad i{color:var(--red)}.ck-warn i{color:var(--blue)}.ck-ok i{color:var(--green-deep)}.ck-info i{color:#c5d3cc}
 .after ol{margin:5px 0 0;padding-left:20px;font-size:13px;line-height:1.6}
 .calc-btn{margin:2px 0 8px}
 .calc-bg{position:fixed;inset:0;background:rgba(20,40,30,.35);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
@@ -400,6 +400,20 @@ footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;he
 .card.short{align-self:start}
 .memo-slot{display:none}
 @media (max-width:600px){.head{min-height:64px}}
+.rounds td .rf{margin-left:6px;font-size:11.5px;color:var(--mute);white-space:nowrap}
+.rounds tr.cur td .rf,.rounds tr.tgt td .rf{color:inherit;opacity:.8}
+.rounds .rclose{display:block;margin:10px auto 0}
+.caution ul{margin:3px 0 0;padding-left:16px}.caution li{margin:2px 0;line-height:1.5}
+details.after summary{cursor:pointer;list-style:none}details.after summary::-webkit-details-marker{display:none}
+details.after summary::after{content:' ▸';color:var(--mute)}details.after[open] summary::after{content:' ▾'}
+.dtabs{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px}
+.dtabbar{display:inline-flex;background:#eef5f1;border-radius:10px;padding:3px;gap:2px}
+.dtab{border:0;background:none;padding:6px 12px;border-radius:8px;font-size:13px;color:var(--sub);cursor:pointer;font-weight:600}
+.dtab.on{background:#fff;color:var(--green-deep);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.dtabs .calc-btn{margin:0}
+.dpane{display:none}.dpane.on{display:block}
+.dpane>.hist:first-child,.dpane>.chk:first-child,.dpane>.info:first-child{margin-top:0}
+@media (max-width:400px){.dtab{padding:6px 9px}}
 </style>
 </head>
 <body>
@@ -1488,16 +1502,33 @@ function checkHtml(it) {
   const ex = exproLblIt(it);
   if (ex) add('info', '수용·도시계획', esc(ex) + ' — 보상 가능성과 시기 확인');
   if (!rows.length) return '';
-  const ic = { bad: '●', warn: '▲', ok: '✓', info: '·' };
-  return `<div class="hist chk"><b>지분·토지 체크</b> <span>공고·등기·토지 정보로 자동 표시 · 현장과 서류로 꼭 확인</span><ul>${rows.map(([lv, k, v]) => `<li class="ck-${lv}"><i>${ic[lv]}</i><span><b>${esc(k)}</b> ${v}</span></li>`).join('')}</ul></div>`;
+  const ic = { bad: '●', warn: '●', ok: '●', info: '●' };
+  return `<div class="hist chk"><b>지분·토지 체크</b> <span>자동 표시 · 서류로 확인</span><ul>${rows.map(([lv, k, v]) => `<li class="ck-${lv}"><i>${ic[lv]}</i><span><b>${esc(k)}</b> ${v}</span></li>`).join('')}</ul></div>`;
 }
 // 공매 낙찰 뒤 할 일 (압류재산: 캠코가 등기를 촉탁 / 신탁 공매: 직접 신청)
+// 회차표 펼침을 탭으로 나눠 한 번에 하나만: 회차 / 체크 / 사례 / 정보
+function detailTabs(it, rounds) {
+  const panes = [
+    ['회차', `<table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${histHtml(it)}${condHtml(it)}`],
+    ['체크', `${checkHtml(it)}${cautionHtml(it)}`],
+    ['사례', caseHtml(it)],
+    ['정보', `${infoHtml(it)}${batchTable(it)}${afterHtml(it)}`],
+  ].filter(([, h]) => h && h.trim());
+  const tabs = panes.map(([k], i) => `<button type="button" class="dtab${i ? '' : ' on'}" data-dtab="${i}">${k}</button>`).join('');
+  return `<div class="dtabs"><div class="dtabbar">${tabs}</div><button class="btn sm calc-btn" data-calc="${esc(it.id)}">🧮 계산기</button></div>${panes.map(([, h], i) => `<div class="dpane${i ? '' : ' on'}" data-dpane="${i}">${h}</div>`).join('')}`;
+}
+function cautionHtml(it) {
+  const items = String(it.caution || '').split(/\n+|(?:^|\s)-\s+(?=\S)/).map(x => x.trim().replace(/^-\s*/, '')).filter(Boolean);
+  const ev = it.evict && !/매수|낙찰/.test(it.evict) ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : '';  // 매수인 책임은 체크 목록에 이미 있음
+  if (!items.length) return ev;
+  return `<div class="caution"><b>유의사항</b>${items.length > 1 ? `<ul>${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ' ' + esc(items[0])}</div>${ev}`;
+}
 function afterHtml(it) {
   if (it.prpt !== '압류재산' && !(it.org || '').includes('신탁')) return '';
   const trust = (it.org || '').includes('신탁');
   const steps = trust ? ['잔금 납부 (공고의 기한 안)', '취득세 신고·납부 (취득일부터 60일 안)', '신탁사와 소유권이전등기 신청 (관공서 촉탁 대상이 아님)', '명도·인수 조건은 공고문대로 처리']
     : ['매각결정 뒤 잔금 완납 → 이때 소유권을 취득', '취득세 신고·납부 (취득일부터 60일 안) · 영수필확인서 받기', '국민주택채권 매입 (대상·금액은 시가표준액 기준)', '캠코에 등기청구서 제출: 취득세 영수필확인서 · 국민주택채권 납부확인서 · 등기신청수수료 · 주민등록초본 등' + (/^(전|답|과수원)$/.test(it.useS || '') ? ' · 농지면 농취증' : ''), '캠코가 등기소에 촉탁 → 압류·공매공고 등 말소도 함께 → 등기필정보를 캠코에서 받기'];
-  return `<div class="hist after"><b>낙찰 뒤 할 일</b> <span>${trust ? '신탁 공매' : '압류재산 공매'} · 세부 서류는 낙찰 뒤 안내문 기준</span><ol>${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
+  return `<details class="hist after"><summary><b>낙찰 뒤 할 일</b> <span>${trust ? '신탁 공매' : '압류재산 공매'} 절차 보기</span></summary><ol>${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="more">세부 서류는 낙찰 뒤 안내문 기준</div></details>`;
 }
 // ───────── 수익 계산기 (지분·토지 공매) ─────────
 // 출구 세 갈래: 공유자 협의 매도 / 가액보상(법원이 공유자에게 넘기고 값으로 정산) / 경매분할 배당. 대출·명도·수리는 뺌
@@ -1527,7 +1558,7 @@ function openCalc(it) {
   const bg = document.createElement('div'); bg.className = 'calc-bg';
   bg.innerHTML = `<div class="calc" role="dialog" aria-label="수익 계산기">
     <button class="cx" title="닫기">✕</button>
-    <h3>수익 계산기</h3><div class="csub">${esc(shortName(it.name, it.useS))} · ${esc(it.id)}${it.share ? ' · 지분' : ''} — 칸의 숫자는 모두 바꿀 수 있어요 (만원)</div>
+    <h3>수익 계산기</h3><div class="csub">${esc(shortName(it.name, it.useS))} · ${esc(it.id)}${it.share ? ' · 지분' : ''}</div>
     <div class="csec">입찰</div>
     <div class="cg">
       <label>입찰가<input data-k="bid" type="number" value="${bid0}"></label>
@@ -1817,6 +1848,18 @@ function tradeHtml(it) {
   const extra = conv ? ` · ${it.share ? '지분 환산' : '환산'} <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : gnsHouse(it) ? ' · 상가 기준(참고)' : '';
   return `<div class="l1 lf${weak ? ' weak' : ''}" title="${esc(tip)}"><span class="lm"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${extra}</span><span class="ls">${tag ? `<span class="wk">${tag}</span> · ` : ''}${esc(shortArea(t.area))} ${t.n}건</span></div>`;
 }
+// 회차마다 '그 회차 전까지 실제 유찰 몇 번' (취소된 회차는 세지 않음)
+// 끝난 회차: 지난 결과 기록으로 / 앞으로 회차: 지금까지 유찰 수 + 앞으로 한 번씩 더
+function failsByRound(it, rl) {
+  const now = nowKST(), h = (it.hist || []).filter(x => x.st === '유찰' && x.d);
+  const done = it.failsReal ?? (h.length || it.fails);
+  if (done == null) return rl.map(() => null);
+  let c = rl.findIndex(r => (r.end || '9999') >= now); if (c < 0) c = rl.length;
+  const past = rl.map((r, i) => { if (i >= c || !h.length) return null; const st = (r.start || '').slice(0, 10); return h.filter(x => x.d.slice(0, 10) < st).length; });
+  // 결과 기록이 늦게 들어와도, 끝난 직전 회차는 유찰로 셈
+  const base = Math.max(done, c > 0 && past[c - 1] != null ? past[c - 1] + 1 : 0);
+  return rl.map((r, i) => i < c ? past[i] : base + (i - c));
+}
 function histHtml(it) {
   const h = (it.hist || []).filter(x => x.d).sort((a, b) => (b.d || '').localeCompare(a.d || ''));
   if (!h.length) return '';
@@ -1966,7 +2009,8 @@ function card(it) {
   const p = ppp(it);
   // 두 줄로 딱 나눔: 1줄 언제 얼마로 내려오는지 / 2줄 지금 회차 가격
   const reachLine = rc ? `<div class="reachline"><div class="l1"><b>${esc(nsqLabel(rc.nsq, rc.start, it))} (${esc((rc.start||'').slice(5,10))}~)</b> 최저가 <b>${won(rc.lowest)}</b>으로 내려와요</div><div class="l1 rsub">지금 회차 ${won(it.lowest)}</div></div>` : '';
-  const rounds = (it.rounds || []).map(r => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (rc && r.nsq === rc.nsq && r.start === rc.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}</td><td>${esc(rangeTxt(r.start, r.end))}</td><td class="nw">${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
+  const rlist = it.rounds || [], rfail = failsByRound(it, rlist);
+  const rounds = rlist.map((r, i) => `<tr class="${r.nsq === it.nsq && r.end === it.end ? 'cur' : (rc && r.nsq === rc.nsq && r.start === rc.start ? 'tgt' : '')}"><td>${esc(nsqLabel(r.nsq, r.start, it))}${rfail[i] == null ? '' : `<span class="rf">${rfail[i] ? `유찰 ${rfail[i]}` : '신건'}</span>`}</td><td>${esc(rangeTxt(r.start, r.end))}</td><td class="nw">${r.lowest ? won(r.lowest) : esc(r.lowestText || '-')}</td></tr>`).join('');
   return `<article class="card ${fav ? 'fav' : ''}">
     <button class="star ${fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="관심물건 ${fav ? '해제' : '추가'}">${fav ? '★' : '☆'}</button>
     <button class="share-ic" data-share="${esc(it.id)}" title="공유: 카톡 등에 보낼 요약 복사" aria-label="공유"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
@@ -1998,7 +2042,6 @@ function card(it) {
       <div class="l1" style="grid-column:span 2" title="${esc(it.prpt)} · ${esc(it.org)}">${esc(it.prpt)} · ${esc(it.org)}</div>
       <div class="mng l1" style="grid-column:span 2">물건번호 <span class="copy" data-copy="${esc(it.id)}" title="눌러서 복사">${esc(it.id)} ${CP_IC}</span>${it.apsl ? apslLink(it.apsl) : ''}</div>
     </div>
-    <div class="rounds" id="r-${esc(it.id)}"><button class="btn sm calc-btn" data-calc="${esc(it.id)}">🧮 수익 계산기</button><table><tr><th>공매 회차</th><th>입찰기간</th><th>최저입찰가</th></tr>${rounds}</table>${checkHtml(it)}${caseHtml(it)}${histHtml(it)}${condHtml(it)}${infoHtml(it)}${batchTable(it)}${afterHtml(it)}${it.caution ? `<div class="caution"><b>유의사항</b> ${esc(it.caution)}</div>` : ''}${it.evict ? `<div class="caution"><b>명도책임</b> ${esc(it.evict)}</div>` : ''}</div>
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
       <a class="btn sm" href="https://map.naver.com/p/search/${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="네이버 지도에서 위치·거리뷰·지적편집도 보기">지도</a>
@@ -2006,6 +2049,7 @@ function card(it) {
       ${it.pnu && eumLink(stdPnu(it.pnu)) ? `<a class="btn sm" href="${esc(eumLink(stdPnu(it.pnu)))}" target="_blank" rel="noopener" title="토지이음: 이 필지의 토지이용계획·도시계획시설 저촉 확인">토지이음</a>` : ''}
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
     </div>
+    <div class="rounds" id="r-${esc(it.id)}">${detailTabs(it, rounds)}<button class="btn sm rclose" data-toggle="${esc(it.id)}">회차표 접기 ▲</button></div>
   </article>`;
 }
 
@@ -2423,7 +2467,7 @@ const fitLs = () => document.querySelectorAll('.l1.lf>.ls').forEach(e => { e.cla
 let fitT = 0; const fitSoon = () => { cancelAnimationFrame(fitT); fitT = requestAnimationFrame(fitLs); };
 addEventListener('resize', fitSoon);
 document.addEventListener('DOMContentLoaded', () => { const l = document.getElementById('list'); if (l) new MutationObserver(fitSoon).observe(l, { childList: true, subtree: true }); });
-const rangeTxt = (a, b) => { a = String(a || '').slice(5); b = String(b || '미정').slice(5); return a.slice(0, 5) === b.slice(0, 5) && b.length > 6 ? `${a} ~ ${b.slice(6)}` : `${a} ~ ${b}`; };
+const rangeTxt = (a, b) => { const hm = t => t.replace(/ (\d\d):00$/, ' $1시'); a = hm(String(a || '').slice(5)); b = hm(String(b || '미정').slice(5)); return a.slice(0, 5) === b.slice(0, 5) && b.length > 6 ? `${a}~${b.slice(6)}` : `${a} ~ ${b}`; };
 function render() {
   if (!state.data) return;
   const isR = state.tab === 'result';
@@ -2663,16 +2707,24 @@ $('#list').addEventListener('click', e => {
     try { navigator.clipboard.writeText(v).then(done, () => { prompt('물건관리번호', v); }); } catch (err) { prompt('물건관리번호', v); }
     return;
   }
+  const dt = e.target.closest('[data-dtab]');
+  if (dt) { const box = dt.closest('.rounds'); box.querySelectorAll('.dtab').forEach(x => x.classList.toggle('on', x === dt)); box.querySelectorAll('.dpane').forEach(x => x.classList.toggle('on', x.dataset.dpane === dt.dataset.dtab)); return; }
   const b = e.target.closest('[data-toggle]'); if (!b) return;
   const box = document.getElementById('r-' + b.dataset.toggle); if (!box) return;
   const rcard = box.closest('.card'), rgrid = rcard && rcard.parentElement;
   const sibs = rgrid ? [...rgrid.children].filter(c => c !== rcard && c.classList.contains('card') && Math.abs(c.offsetTop - rcard.offsetTop) < 4) : [];
   const h0 = rcard ? rcard.offsetHeight : 0;
+  // 펼칠 때 버튼 줄이 위로 끌려 올라가지 않게 지금 자리를 기억
+  const acts = rcard && rcard.querySelector('.actions'), prevEl = acts && acts.previousElementSibling;
+  const gap0 = acts && prevEl ? acts.getBoundingClientRect().top - prevEl.getBoundingClientRect().bottom : 0;
   box.classList.toggle('open');
+  if (acts) acts.style.marginTop = box.classList.contains('open') && gap0 > 9 ? gap0 + 'px' : '';
   const open = box.classList.contains('open');
   if (rcard) fixRow(rcard, sibs, h0);
   // 낙찰 줄을 눌러 열었어도 글자는 회차표 버튼에만 바꿈
-  const btn = b.tagName === 'BUTTON' ? b : (b.closest('.card') || document).querySelector('button[data-toggle]');
+  const btn = (b.closest('.card') || document).querySelector('.actions button[data-toggle]');
+  // 맨 아래 '접기'로 닫으면 카드 윗부분이 보이게 올려 줌
+  if (!open && b.classList.contains('rclose') && rcard) { const top = rcard.getBoundingClientRect().top; if (top < 0) rcard.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   if (btn) { btn.textContent = open ? '회차표 ▲' : '회차표 ▼'; btn.classList.toggle('on', open); }
 });
 // 펼친 카드가 있는 줄: 나머지 카드는 펼치기 전 높이로 고정(버튼 줄 위치도 그대로)
