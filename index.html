@@ -444,7 +444,7 @@ footer .sig{display:flex;align-items:center;gap:6px}footer .laurel{width:30px;he
         <option value="low">최저가</option>
         <option value="ratio">최저가율</option>
         <option value="pyeong">평당 최저가</option>
-        <option value="mkt" title="실거래 시세(지분은 내 몫) 대비 최저가. 실거래가 적거나 편차 큰 물건은 뒤로">시세 대비 최저가</option>
+        <option value="mkt" title="실거래 환산가 대비 최저가 (거래 3건 미만·편차 큰 물건은 뒤로)">시세 대비 최저가</option>
         <option value="coown">공유자 수 (지분)</option>
         <option value="reach" title="최저가 상한을 넣으면 나타나요">상한가 도달</option>
       </select><button type="button" id="sortBtn" class="sortdir" title="눌러서 오름차순·내림차순 바꾸기"></button><input type="hidden" id="sortDir"></div></div>
@@ -1116,12 +1116,12 @@ const miburOf = it => {
   if (!rd.length) return '';
   return upisMine(rd, upisOf(it)).some(x => !/미/.test(x.e)) ? '미보상 용지' : '';
 };
-const MIBUR_TIP = '도로·공원이 이미 만들어져 그렇게 쓰이는데 지목은 그대로인 개인 땅: 보상 안 된 땅(미보상 용지, 법률상 미지급용지)일 수 있어요.\n다만 소유자가 건설·개발회사이거나 바로 옆에 빌라·단지가 있으면, 개발할 때 스스로 낸 길(사실상 사도)일 가능성이 커요. 이 경우 보상은 인근 땅값의 1/3 이하이고 사용료 청구도 어려워요.\n확인: 지자체 미불용지 목록·보상 계획, 토지대장 분할 시기와 주변 건물 준공 시기';
+const MIBUR_TIP = '기준: 지목은 그대로인데 현황이 도로·공원 등인 개인 소유 땅\n사실상 사도면 보상 인근 땅값의 1/3 이하';
 const miburChip = it => miburOf(it) ? `<span class="chip c-mibur" title="${MIBUR_TIP}">미보상 추정</span>` : '';
 // 근생 호실 + 건물 주용도 공동주택 = '근생빌라' 의심
 const gnsHouse = it => isUnit(it) && /근린|상가|사무|소매|판매/.test(useOf(it)) && /공동주택|다세대|연립|아파트/.test((it.bld && it.bld.use) || '');
 const exproLblIt = it => exproLbl(exproOf({ uses: usesOf(it) }), upisOf(it));
-const EXPRO_TIP = { '수용 가능': '땅 전체가 진행 중인 사업구역이나 아직 안 만든(미집행) 큰 도시계획시설 안에 포함: 사업이 시작되면 보상받을 수 있어요. 결정 후 오래된 시설은 실효될 수 있으니 실시계획인가·예산 확인', '일부 저촉': '땅 일부만 아직 안 만든 도시계획시설에 걸림(저촉): 걸린 부분만 보상되고 나머지는 남아요. 걸린 면적은 토지이음 도면으로 확인' };
+const EXPRO_TIP = { '수용 가능': '기준: 수용 사업구역 또는 미집행 도시계획시설에 포함(결정 18년 미만)', '일부 저촉': '기준: 미집행 도시계획시설에 일부 저촉' };
 const exproChip = (ex, up) => { const l = exproLbl(ex, up); if (!l) return ''; return `<span class="chip c-expro" title="${EXPRO_TIP[l]}">${l}</span>`; };
 // 토지정보 그리기 + (주택이면) 주택공시가격을 받아 다시 그리기
 // 토지정보가 늦게 와서 '현황 도로'로 확인되면 그 카드의 실거래 줄을 다시 그림
@@ -1550,7 +1550,7 @@ function openCalc(it) {
       <label>경매분할 배당<input data-k="s3" type="number" value="${r10(whole * 0.7)}"></label>
       <label>기간(개월)<input data-k="m3" type="number" value="18"></label>
     </div>
-    <div class="chint">기본값: 협의 = 감정가의 70%, 가액보상 = 감정가의 90%, 경매분할 = ${conv ? `실거래로 환산한 이 ${it.share ? '지분 몫' : '땅 값'}(${won(conv)})` : '감정가'}의 70%. 물건마다 다르니 사례·현장을 보고 바꾸세요.</div>
+    <div class="chint">기본값: 협의 = 감정가의 70%, 가액보상 = 감정가의 90%, 경매분할 = ${conv ? `실거래로 환산한 이 ${it.share ? '지분 환산가' : '땅 값'}(${won(conv)})` : '감정가'}의 70%. 물건마다 다르니 사례·현장을 보고 바꾸세요.</div>
     <div class="csec">세금</div>
     <div class="cg">
       <label>과세<select data-k="mode"><option value="pers">개인 (양도세)</option><option value="corp">법인</option></select></label>
@@ -1723,8 +1723,8 @@ function mktHtml(it) {
   const ex = expOf(it, m);
   // 지금 최저가율은 위 가격칸에 크게 있으니, 이 줄은 '보통 몇 %'와 예상 낙찰가(또는 낙찰선)만
   const exTxt = ex ? (ex.now ? ` → 예상 <b class="mk-ok">${won(ex.v)}</b>` : ` → 낙찰선 <b class="mk-mid">${won(ex.v)}</b>`) : (r != null ? ` · 이 물건 <b class="${cls}">${Math.round(r)}%</b>` : '');
-  const tip = (m.same ? `${m.same} 낙찰 ${m.c}건 기준 (${m.same === '같은 땅' ? '같은 지번의 다른 지분' : '같은 체납자의 다른 물건'})\n` : `${m.area} ${m.lbl} 최근 ${m.per} ${m.c}건\n`) + `감정가 대비 보통 ${pct(m.ra)}${m.rl ? ` · 최저가 대비 보통 ${pct(m.rl)}` : ''}${m.nAvg ? ` · 평균 ${m.nAvg.toFixed(1)}명` : ''}`
-    + (ex ? (ex.now ? `\n예상 낙찰가: 이번 회차 최저가 × 보통 ${pct(m.rl)}` : `\n이 물건은 지금 ${Math.round(r)}%라 보통 낙찰 수준(${pct(m.ra)})보다 높아 유찰 가능성이 커요. 낙찰선 = 감정가 × ${pct(m.ra)}`) : '') + '\n회차표를 펼치면 비슷한 낙찰 사례';
+  const tip = (m.same ? `${m.same} 낙찰 ${m.c}건\n` : `${m.area} ${m.lbl} ${m.per} ${m.c}건\n`) + `감정가 대비 ${pct(m.ra)}${m.rl ? ` · 최저가 대비 ${pct(m.rl)}` : ''}${m.nAvg ? ` · 평균 ${m.nAvg.toFixed(1)}명` : ''} (가운데값)`
+    + (ex ? (ex.now ? `\n예상 = 최저가 × ${pct(m.rl)}` : `\n낙찰선 = 감정가 × ${pct(m.ra)} (지금 ${Math.round(r)}%)`) : '');
   return `<div class="l1 lf mkl" data-toggle="${esc(it.id)}" title="${esc(tip)}"><span class="lm"><b class="lk">낙찰</b>${m.same ? `<span class="same">${m.same}</span> ` : '보통 '}<b>${pct(m.ra)}</b>${exTxt}</span><span class="ls">${esc(src)}</span></div>`;
 }
 // 예상 낙찰가: 지금 최저가가 보통 낙찰 수준 안이면 '최저가 × 보통 최저가 대비 %', 아니면 '감정가 × 보통 낙찰가율'(그 근처까지 내려와야 낙찰)
@@ -1799,7 +1799,7 @@ function tradeHtml(it) {
   const pp = r => r.pp || (r.a ? Math.round(r.amt * 1e4 / (r.a / 3.3058)) : 0);
   // 마우스 설명: 어디서 몇 건, 범위, 최근 거래
   const src = `${t.area} ${t.lbl} ${t.yr || 1}년 ${t.n}건`;
-  const rng = t.lo && t.hi && t.hi > t.lo ? `\n가운데 50% 범위: 평당 ${won(t.lo)} ~ ${won(t.hi)}` : '';
+  const rng = t.lo && t.hi && t.hi > t.lo ? `\n평당 ${won(t.lo)} ~ ${won(t.hi)} (가운데 50%)` : '';
   const list = (t.recent || []).slice(0, 5).map(r => `${r.ym} ${[r.u, r.jb].filter(Boolean).join(' ')} ${(+r.a).toLocaleString()}㎡ 평당 ${won(pp(r))}`).join('\n');
   // 믿을 만한 정도: 1~2건이거나 범위가 4배 넘게 벌어지면 흐리게
   const road = isRoadNow(it);
@@ -1811,9 +1811,9 @@ function tradeHtml(it) {
   // 시세 환산: 실거래 평당 가운데값 × 이 물건 면적(지분이면 지분 면적 = 땅 전체가 팔릴 때 내 몫)
   // 근생주택 의심 호실은 상가 실거래와 실제 쓰임이 달라 환산하지 않음
   const conv = x != null && it.lowest && !gnsHouse(it) ? Math.round(t.med * (it.lowest / t.mine) / 1e4) * 1e4 : null;
-  const who = it.share ? '이 지분(땅 전체가 팔릴 때 몫)' : saleKind(it) === 'land' ? '이 땅' : '이 물건';
-  const tip = `${road ? '도로로 쓰이는 땅이라 주변 땅 거래와 비교하기 어려워요 (사실상 사도는 보상도 인근 땅값의 1/3 이하)\n' : ''}${src}${rng}${t.sim === false ? '\n이 땅과 면적이 비슷한 거래가 모자라 면적이 다른 거래까지 썼어요' : ''}${conv ? `\n${who} 시세 환산 ${won(conv)} · 최저가는 그 ${Math.round(it.lowest / conv * 100)}%` : ''}${weak ? '\n거래가 적거나 값이 많이 벌어져 참고만 하세요' : ''}\n${list}`;
-  const extra = conv ? ` · ${it.share ? '몫' : '환산'} <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : gnsHouse(it) ? ' · 상가 기준(참고)' : '';
+  const pyAr = conv ? it.lowest / t.mine : 0;
+  const tip = `${src}${rng}${road ? '\n현황 도로' : ''}${t.sim === false ? '\n면적이 다른 거래 포함' : ''}${wide && t.lo && t.hi ? `\n최고/최저 ${(t.hi / t.lo).toFixed(1)}배` : ''}${conv ? `\n${it.share ? '지분 환산' : '환산'} ${won(conv)} = 평당 ${won(t.med)} × ${pyAr.toFixed(1)}평 · 최저가 ${Math.round(it.lowest / conv * 100)}%` : ''}\n${list}`;
+  const extra = conv ? ` · ${it.share ? '지분 환산' : '환산'} <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : gnsHouse(it) ? ' · 상가 기준(참고)' : '';
   return `<div class="l1 lf${weak ? ' weak' : ''}" title="${esc(tip)}"><span class="lm"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${extra}</span><span class="ls">${tag ? `<span class="wk">${tag}</span> · ` : ''}${esc(shortArea(t.area))} ${t.n}건</span></div>`;
 }
 function histHtml(it) {
