@@ -50,9 +50,17 @@ def key_of(url):
 
 def mask(raw):
     """이름을 공개해도 되는 꼴로: 단체는 그대로(최대 24자), 사람은 성 + ○○ (외 n인 유지)"""
-    raw = re.sub(r"\s+", " ", raw or "").strip(" :：()")
+    raw = re.sub(r"\s+", " ", raw or "").strip(" :：")
+    # 돌아가신 분 표시: '송길동(망)', '亡송길동', '망 송길동' → 이름 뒤에 (망)
+    dead = bool(re.search(r"\(\s*(?:망|亡)\s*\)|^\s*(?:亡|망)\s*(?=[가-힣]{2,4}\b)|亡", raw))
+    raw = re.sub(r"\(\s*(?:망|亡)\s*\)|^\s*(?:亡|망)\s+|亡", "", raw).strip(" :：()")
     if not raw:
         return None
+    r = _mask(raw)
+    return (r + "(망)") if r and dead else r
+
+
+def _mask(raw):
     more = re.search(r"외\s*(\d+)\s*(?:인|명)?", raw)
     tail = f" 외 {more.group(1)}명" if more else ""
     base = raw[:more.start()].strip() if more else raw
