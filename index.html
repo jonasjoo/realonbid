@@ -1320,6 +1320,9 @@ async function load() {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       data = await r.json();
     }
+    // 매각이 아닌 '사용허가(임대)' 공고(학교·관공서 안 전기차 충전시설 운영자 선정 등)는 빼기 — 수집기에서도 거름
+    const PERMIT_RX = /전기차|충전시설|충전소|사용허가|사용·수익허가|운영\s*사업자|운영권|자판기/;
+    data.items = (data.items || []).filter(it => !PERMIT_RX.test(it.name || ''));
     state.data = data;
     if (VIEW_MODE) { data.items.forEach(it => { if (!it.pnu && it.pnu2) it.pnu = it.pnu2; }); startView(data); return; }
     // 압류재산: 감정가에서 10%씩 내려가므로 '최저가율'로 유찰 횟수를 거꾸로 계산 (온비드 값이 초기화된 경우 보완)

@@ -151,6 +151,9 @@ def fetch_all(key, extra):
 
 
 # ---------------------------------------------------------------- 정리
+PERMIT_RX = re.compile(r"전기차|충전시설|충전소|사용허가|사용·수익허가|운영\s*사업자|운영권|자판기")
+
+
 def to_int(v):
     if v is None:
         return None
@@ -243,6 +246,9 @@ def build_items(raw_items, price_max, days_ahead, now, prev_rounds=None):
         )
         base = rows[cur_idx] or next(r for r in rows if r)
         cur = rounds[cur_idx]
+        # 매각 조건으로 받아도 '사용허가(임대)' 공고가 섞여 오는 경우가 있음 (예: 학교·경찰서 안 전기차 충전시설 운영 사업자 선정)
+        if PERMIT_RX.search(base.get("onbidCltrNm") or ""):
+            continue
 
         # 기간 안의 회차: 아직 안 끝났고, 오늘부터 days_ahead 일 안에 시작(또는 진행 중)
         def in_window(rd):
