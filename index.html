@@ -1812,7 +1812,7 @@ function tradeHtml(it) {
   // 근생주택 의심 호실은 상가 실거래와 실제 쓰임이 달라 환산하지 않음
   const conv = x != null && it.lowest && !gnsHouse(it) ? Math.round(t.med * (it.lowest / t.mine) / 1e4) * 1e4 : null;
   const pyAr = conv ? it.lowest / t.mine : 0;
-  const tip = `${src}${rng}${road ? '\n현황 도로' : ''}${t.sim === false ? '\n면적이 다른 거래 포함' : ''}${wide && t.lo && t.hi ? `\n최고/최저 ${(t.hi / t.lo).toFixed(1)}배` : ''}${conv ? `\n${it.share ? '지분 환산' : '환산'} ${won(conv)} = 평당 ${won(t.med)} × ${pyAr.toFixed(1)}평 · 최저가 ${Math.round(it.lowest / conv * 100)}%` : ''}\n${list}`;
+  const tip = `${src}${rng}${road ? '\n주의: 현황 도로' : ''}${t.sim === false ? '\n주의: 면적이 다른 거래 포함' : ''}${few ? '\n주의: 거래 3건 미만' : ''}${wide && t.lo && t.hi ? `\n주의: 편차 큼 (최고/최저 ${(t.hi / t.lo).toFixed(1)}배)` : wide ? '\n주의: 편차 큼' : ''}${conv ? `\n${it.share ? '지분 환산' : '환산'} ${won(conv)} = 평당 ${won(t.med)} × ${pyAr.toFixed(1)}평 · 최저가 ${Math.round(it.lowest / conv * 100)}%` : ''}\n${list}`;
   const extra = conv ? ` · ${it.share ? '지분 환산' : '환산'} <b class="${cls}">${won(conv)}</b>` : t.ref ? ' · 참고용(땅값 포함)' : gnsHouse(it) ? ' · 상가 기준(참고)' : '';
   return `<div class="l1 lf${weak ? ' weak' : ''}" title="${esc(tip)}"><span class="lm"><b class="lk">실거래</b>평당 <b>${won(t.med)}</b>${extra}</span><span class="ls">${tag ? `<span class="wk">${tag}</span> · ` : ''}${esc(shortArea(t.area))} ${t.n}건</span></div>`;
 }
