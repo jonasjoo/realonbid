@@ -1305,8 +1305,17 @@ function openPhotoBox(list, idx, title) {
       if (ev.target.closest('.zi')) { zoomBy(lb, 1.5); return; }
       if (ev.target.closest('.zo')) { zoomBy(lb, 1 / 1.5); return; }
       if (ev.target.closest('.zr')) { zoomSet(lb, 1, 0, 0, true); return; }
-      // 사진을 누르면: 원래 크기면 누른 곳을 2.5배로, 확대 중이면 원래 크기로 (끌어서 옮긴 뒤엔 무시)
-      if (ev.target.tagName === 'IMG') { if (lb._moved || lb._ptype === 'touch') return; const z = lb._z; if (z.s > 1.01) zoomSet(lb, 1, 0, 0, true); else zoomAt(lb, 2.5, ev.clientX, ev.clientY, true); }
+      // 사진 한 번 클릭: 확대 중이면 원래 크기로, 아니면 전체화면 켜기/끄기 (예전처럼)
+      // 사진 두 번 클릭: 누른 곳을 2.5배로 확대 (끌어서 옮긴 뒤엔 무시)
+      if (ev.target.tagName === 'IMG' || (lb._z.s > 1.01 && ev.target.closest('.pbody'))) {
+        if (lb._moved || lb._ptype === 'touch') return;
+        clearTimeout(lb._ct);
+        if (ev.detail >= 2) { if (lb._z.s <= 1.01) zoomAt(lb, 2.5, ev.clientX, ev.clientY, true); return; }
+        lb._ct = setTimeout(() => {
+          if (lb._z.s > 1.01) zoomSet(lb, 1, 0, 0, true);
+          else if (document.fullscreenEnabled) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+        }, 260);
+      }
     });
     zoomInit(lb);
     document.addEventListener('keydown', ev => { if (/Arrow(Left|Right)/.test(ev.key)) lbShow(lb, lb._i + (ev.key === 'ArrowLeft' ? -1 : 1)); });
