@@ -2093,14 +2093,10 @@ function rowsHtml(it) {
   // 건물·등기·점유는 자료가 있는 물건만 칸 대신 짧은 한 줄로
   return `<div class="crows">${R.join('')}</div>${noteLine(it)}`;
 }
-// 맨 위 태그: 어느 쪽 지분인지 (토지 지분 / 건물 지분 / 토지·건물 지분). 공고에 한쪽 비율만 있으면 짐작하지 않고 '지분'
+// 맨 위 태그: 토지만 → '토지 지분', 건물만 → '건물 지분', 토지·건물 함께(아파트 대지권 포함) → '지분'
 function shareTag(it) {
   const k = saleKind(it);
-  if (k === 'land') return '토지 지분';
-  if (k === 'bld') return '건물 지분';
-  if (isUnit(it)) return '지분';
-  const has = kind => { const d = it.sqms && it.sqms[kind]; if (!d) return false; const f = d.ratio ? fracOf(d.ratio) : null; if (f && f > 0 && f < 1) return true; const a = shareArea(d, null); return !!(a && d.total && a < d.total * 0.999); };
-  return has('land') && has('bld') ? '토지·건물 지분' : '지분';
+  return k === 'land' ? '토지 지분' : k === 'bld' ? '건물 지분' : '지분';
 }
 function card(it) {
   const fav = state.favs.has(it.id);
