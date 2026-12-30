@@ -2083,12 +2083,21 @@ function rowsHtml(it) {
   // 건물·등기·점유는 자료가 있는 물건만 칸 대신 짧은 한 줄로
   return `<div class="crows">${R.join('')}</div>${noteLine(it)}`;
 }
+// 맨 위 태그: 어느 쪽 지분인지 (토지 지분 / 건물 지분 / 토지·건물 지분). 공고에 한쪽 비율만 있으면 짐작하지 않고 '지분'
+function shareTag(it) {
+  const k = saleKind(it);
+  if (k === 'land') return '토지 지분';
+  if (k === 'bld') return '건물 지분';
+  if (isUnit(it)) return '지분';
+  const has = kind => { const d = it.sqms && it.sqms[kind]; if (!d) return false; const f = d.ratio ? fracOf(d.ratio) : null; if (f && f > 0 && f < 1) return true; const a = shareArea(d, null); return !!(a && d.total && a < d.total * 0.999); };
+  return has('land') && has('bld') ? '토지·건물 지분' : '지분';
+}
 function card(it) {
   const fav = state.favs.has(it.id);
   const dl = daysLeft(it.end);
   const chips = [];
   // 한 줄에 들어가도록 중요한 것부터: 지분 → 용도 → D-day → 신규 → 신탁 → 농취증 → 수의계약 ('토지'는 용도로 보이므로 생략)
-  if (it.share) chips.push('<span class="chip c-share">지분</span>');
+  if (it.share) chips.push(`<span class="chip c-share">${shareTag(it)}</span>`);
   if (it.useS || it.useM) chips.push(`<span class="chip c-use">${esc(it.useS || it.useM)}</span>`);
   { const n = sameLandNow(it); if (n) chips.push(`<span class="chip c-same" data-sameland="${esc(addrOf(it))}" title="같은 지번의 다른 물건(다른 지분 등) ${n}건도 지금 공매 중 · 눌러서 모아 보기">같은 땅 +${n}</span>`); }
   if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
