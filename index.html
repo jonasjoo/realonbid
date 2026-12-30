@@ -644,7 +644,15 @@ function landSuspect(it) {
   const la = shareArea(q.land, it.landSqm), bt = b.total || shareArea(q.bld, it.bldSqm);
   return !!(la && bt && la > bt * 1.5);
 }
+// 전체 면적: 중복 행으로 부풀려졌으면 요약 면적 ÷ 지분율로 다시 계산
+function totalOf(d, fallback) {
+  if (!d || !d.total) return null;
+  if (d.area && fallback && Math.abs(d.area - fallback) > fallback * 0.05 && d.ratio) { const f = fracOf(d.ratio); return f > 0 ? fallback / f : null; }
+  return d.total;
+}
 function shareArea(d, fallback) {
+  // 상세 면적 행이 중복으로 와서 합계가 온비드 요약 면적과 5% 넘게 다르면 요약 면적을 믿음
+  if (d && d.area && fallback && Math.abs(d.area - fallback) > fallback * 0.05 && d.ratio) return fallback;
   const area = (d && d.area) || fallback;
   const f = d && d.ratio ? fracOf(d.ratio) : null;
   if (area && f && f < 1 && d.total && Math.abs(area - d.total) < 0.01) return d.total * f;
@@ -667,7 +675,8 @@ function areaLines(it) {
       const frac = d && d.ratio && d.ratio.length <= 15 && !(den > 10000) ? d.ratio : '';
       const ratio = pctTxt ? ` · <span class="area-share">${pctTxt}</span>` : '';
       // 둘째 줄: 전체 면적(지분 면적보다 작으면 자료가 어긋난 것이라 뺌) · 지분 분수
-      const subs = [d && d.total && d.total >= area ? `전체 ${sqmTxt(d.total)}` : '', frac ? `지분 ${esc(frac)}` : ''].filter(Boolean);
+      const tot = totalOf(d, fallback);
+      const subs = [tot && tot >= area * 0.999 ? `전체 ${sqmTxt(tot)}` : '', frac ? `지분 ${esc(frac)}` : ''].filter(Boolean);
       return { h: `${label}${unit ? '' : ' 지분'} <b>${sqmTxt(area)}</b>${ratio}`, sub: subs.join(' · ') };
     }
     // 일괄매각은 공고 면적이 대표 필지 하나뿐인 경우가 많아 '전체' 대신 '대표 필지'로 (합계는 아래 일괄 줄)
@@ -711,8 +720,8 @@ function areaLines(it) {
     else if (L.key) who = `${lab('land')} ${show(L)} · ${lab('bld')} 비율은 공고에 없음`;
     else if (B.key) who = `${lab('bld')} ${show(B)} · ${lab('land')} 비율은 공고에 없음`;
     else who = '지분 비율 미상';
-    const k = unit ? 'bld' : 'land', d = it.sqms && it.sqms[k] || {};
-    sub = [`<b>지분</b> ${who}`, d.total && d.total >= (ar(k) || 0) ? `<span class="nw">전체 ${lab(k)} ${sqmTxt(d.total)}</span>` : ''].filter(Boolean).join(' · ');
+    const k = unit ? 'bld' : 'land', d = it.sqms && it.sqms[k] || {}, tot = totalOf(d, k === 'land' ? it.landSqm : it.bldSqm);
+    sub = [`<b>지분</b> ${who}`, tot && tot >= (ar(k) || 0) * 0.999 ? `<span class="nw">전체 ${lab(k)} ${sqmTxt(tot)}</span>` : ''].filter(Boolean).join(' · ');
   }
   return `<div class="aline" style="grid-column:span 2"><div class="a1 a2">${a1}</div>${sub ? `<div class="area-sub">${sub}</div>` : ''}</div>`;
 }
@@ -1025,6 +1034,7 @@ async function fetchHousePrice(key, el, pnu) {
 // 실제로 땅을 사들이는(보상하는) 도시계획시설만: 도로·공원·녹지·광장·주차장·학교·철도 등 (상하수도·전기선 같은 선형 시설은 땅을 잘 안 사들여서 뺌)
 const EXPRO_FAC = /(대로|중로|소로|광로|도로|공원|녹지|광장|주차장|학교|유원지|철도|공공청사|공공공지|유수지|저수지|시장|체육시설|문화시설|도서관|운동장)/;
 // 지금 진행 중이라 땅을 사들일 가능성이 큰 사업구역만 (택지개발지구·산업단지 등은 사업이 끝나도 계속 남아 있어서 뺌)
+// '환경정비구역'(수도법: 상수원보호구역 안에서 행위 제한을 풀어 주는 구역)은 수용과 무관 → 아래 hit에서 뺌
 const EXPRO_ZONE = /(정비구역|재개발|재건축|도시개발구역|공공주택지구|예정지구|예정지|역세권개발구역|도로구역)/;
 // 실제로 보상해 사들이는 큰 시설 (소로 = 폭 12m 미만 작은 도로는 계획만 있고 안 만드는 경우가 많아 배지에서 뺌)
 const FAC_MAJOR = /(광로|대로|중로|공원|녹지|광장|주차장|학교|철도|공공청사|유원지|체육시설|문화시설|도서관|운동장|공공공지|유수지|저수지|시장)/;
@@ -1052,7 +1062,7 @@ function exproOf(L) {
   const u = (L && L.uses) || [];
   // 땅이 시설·사업구역 안에 '포함'되거나 '저촉'된 것만 (접합·접함 = 옆에 붙기만 한 것, 표시 없는 것은 뺌)
   // 국립·도립·군립공원과 공원○○지구(자연공원법 지정 구역), 철도보호지구 같은 '보호지구'는 땅을 사들이는 게 아니라 빼고
-  const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || EXPRO_FAC.test(x.n)) && /포함|저촉/.test(x.c) && !/지역$|지구단위|국립공원|도립공원|군립공원|^공원.+지구|보호지구|공원구역|보전구역|보호구역/.test(x.n));
+  const hit = u.filter(x => (EXPRO_ZONE.test(x.n) || EXPRO_FAC.test(x.n)) && /포함|저촉/.test(x.c) && !/지역$|지구단위|국립공원|도립공원|군립공원|^공원.+지구|보호지구|공원구역|보전구역|보호구역|(?<!주거)환경정비구역/.test(x.n));
   const seen = new Set(); return hit.filter(x => !seen.has(x.n) && seen.add(x.n));
 }
 // ───── 도시계획시설 자세히: 필지에 걸린 시설의 집행 여부·결정 연도 (브이월드 도시계획 레이어) ─────

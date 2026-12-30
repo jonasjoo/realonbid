@@ -343,7 +343,13 @@ def _fmt(x):
 def parse_sqms(rows):
     """면적상세 목록 -> {'land': {...}, 'bld': {...}}  (area 지분/해당면적, total 전체, ratio '1/3')"""
     out = {}
+    seen = set()
     for r in rows or []:
+        # 온비드가 같은 면적 행을 두 번 보내는 경우가 있어 같은 행은 한 번만 셈
+        sig = (r.get("clandCont"), r.get("sqmsCont"), r.get("dtlCltrNm"), r.get("pursAlcCont"))
+        if sig in seen:
+            continue
+        seen.add(sig)
         kind = "bld" if str(r.get("clandCont", "")).startswith("건물") else "land"
         m = AREA_RE.search(str(r.get("sqmsCont") or ""))
         area = _num(m.group(1)) if m else _num(r.get("sqmsCont"))
