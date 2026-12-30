@@ -1878,10 +1878,19 @@ function bldDesc(b) {
   const fl = b.up ? `지상${b.up}층${b.dn ? `·지하${b.dn}층` : ''}` : '';
   return [b.use, b.st, fl, b.yr && +b.yr >= 1920 && `${b.yr}년 사용승인`].filter(Boolean).map(esc).join(' · ');
 }
+// 건축물대장이 없을 때 이유 추정: 유의사항·이용현황 글로 미준공/무허가 구분
+function noBldWhy(it) {
+  const t = [it.caution, it.usep, it.name].join(' ');
+  if (/미준공|준공\s*(전|미필|안\s*된)|사용승인\s*(전|미필|안\s*된|받지)|공사\s*(중단|중지)|골조\s*상태/.test(t)) return { s: '미준공', l: '사용승인 전(미준공) 건물이라 대장이 아직 없어요' };
+  if (/무허가|미등기\s*(의\s*)?(건물|제시외)/.test(t)) return { s: '무허가', l: '무허가·미등재 건물로 보여요' };
+  if (/제\s*\d+\s*호|\d+\s*호$/.test(it.name || '')) return { s: '못 찾음', l: '호실 대장을 찾지 못했어요 · 직접 확인 필요' };
+  return { s: '무허가 가능', l: '무허가·미등재 건물일 수 있어요' };
+}
+const NODJ_RX = /대지권\s*미등기|대지권\s*(유무|여부)\s*(는|가)?\s*(알\s*수\s*없|불분명|미상)/;
 function bldHtml(it) {
   const b = it.bld; if (!b) return '';
   const kind = saleKind(it);
-  if (b.none) return kind === 'land' ? '' : '<div class="bldl l1"><b class="bad">건축물대장 없음</b> · 무허가·미등재 건물일 수 있어요</div>';
+  if (b.none) return kind === 'land' ? '' : `<div class="bldl l1"><b class="bad">건축물대장 없음</b> · ${noBldWhy(it).l}</div>`;
   const more = b.n > 1 ? ` 외 ${b.n - 1}동` : '';
   if (kind === 'land') return `<div class="bldl warn l1" title="토지만 매각: 땅 위 건물은 다른 사람 소유일 수 있음 → 법정지상권·지료 확인\n${bldDesc(b).replace(/<[^>]+>/g, '')}${more}"><b>이 땅에 건물 있음</b> · ${bldDesc(b)}${more}</div>`;
   return `<div class="bldl l1" title="${bldDesc(b).replace(/<[^>]+>/g, '')}${more}">${bldDesc(b)}${more}</div>`;
@@ -1968,7 +1977,7 @@ function rgParts(it, bold, short) {
 function noteLine(it) {
   const parts = [], tips = [];
   const b = it.bld, kind = saleKind(it);
-  if (b && b.none && kind !== 'land') { parts.push('<b class="bad">건축물대장 없음</b>(무허가 가능)'); tips.push('건물: 건축물대장 없음'); }
+  if (b && b.none && kind !== 'land') { const w = noBldWhy(it); parts.push(`<b class="bad">건축물대장 없음</b>(${w.s})`); tips.push('건물: 건축물대장 없음 · ' + w.l); }
   else if (b && !b.none) {
     const d = [b.use, b.up ? `${b.up}층` : '', b.yr && +b.yr >= 1920 ? `${b.yr}년` : ''].filter(Boolean).map(esc).join('·') + (b.n > 1 ? ` 외 ${b.n - 1}동` : '');
     parts.push(kind === 'land' ? `<b class="bad">땅 위 건물 있음</b> ${d}` : `건물 ${d}`);
@@ -1984,6 +1993,7 @@ function noteLine(it) {
     parts.push(named ? rg.join(' · ') : `등기 ${rg.join(' · ')}`);
   }
   if (le.length) { parts.push(`<b>점유</b> ${le.join('·')}`); tips.push('점유: ' + le.join(' · ')); }
+  if (NODJ_RX.test(it.caution || '')) { parts.push('<b class="bad">대지권 미등기</b>'); tips.push('대지권: 미등기 (유의사항)'); }
   return parts.length ? `<div class="note" title="${esc(tips.join('\n'))}">${parts.join(' <span class="ls">|</span> ')}</div>` : '';
 }
 function rightsLine(it) {
