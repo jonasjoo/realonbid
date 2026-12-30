@@ -212,7 +212,7 @@ html.viewonly body>*:not(.satbox):not(p){display:none!important}html.viewonly bo
 .reachline{font-size:13.5px;background:var(--blue-soft);color:#1d4e9a;border-radius:9px;padding:6px 10px}
 .reachline b{color:var(--blue)}
 .rounds tr.tgt td{color:var(--blue);font-weight:700}
-.name .nw{white-space:nowrap}h1 .home{color:inherit;text-decoration:none}.name[data-copyaddr]{cursor:pointer}.name .cpa{color:var(--mute);font-weight:400;font-size:13px}.name:hover .cpa{color:var(--green)}.name{font-weight:700;font-size:15px;line-height:1.5;display:flex;align-items:flex-start;gap:4px}.name .nt{text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-width:0}.name .cpa{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 2px;color:#9aa8a3}.name:hover .cpa{color:var(--green)}.cpi{vertical-align:-2px;opacity:.85}.copy .cpi{margin-left:2px}.copied,.copied .cpi{color:var(--green)!important;opacity:1}.copy:hover .cpi{opacity:1}
+.name .nw,.area-sub .nw{white-space:nowrap}h1 .home{color:inherit;text-decoration:none}.name[data-copyaddr]{cursor:pointer}.name .cpa{color:var(--mute);font-weight:400;font-size:13px}.name:hover .cpa{color:var(--green)}.name{font-weight:700;font-size:15px;line-height:1.5;display:flex;align-items:flex-start;gap:4px}.name .nt{text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;min-width:0}.name .cpa{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 2px;color:#9aa8a3}.name:hover .cpa{color:var(--green)}.cpi{vertical-align:-2px;opacity:.85}.copy .cpi{margin-left:2px}.copied,.copied .cpi{color:var(--green)!important;opacity:1}.copy:hover .cpi{opacity:1}
 .head{min-height:74px}
 @media (max-width:600px){.name{font-size:14.5px}}
 @media (min-width:601px){.areas{min-height:2.9em}}.aline .a1.a2{white-space:normal}
@@ -694,12 +694,25 @@ function areaLines(it) {
     : `${lab(k)} <b>${ar(k) ? sqmTxt(ar(k)) : '-'}</b>`).join(' · ');
   let sub = '';
   if (it.share) {
-    // 집합건물은 전용 기준 지분(대지권 비율은 단지 전체 대비라 의미 없음), 그 외는 토지 기준
-    const k = unit ? 'bld' : 'land', o = one(lab(k), k, k === 'land' ? it.landSqm : it.bldSqm);
-    const d = it.sqms && it.sqms[k] || {};
-    const pct = (o.h.match(/area-share">([^<]+)</) || [])[1] || '';
-    const frac = (o.sub || '').match(/지분 ([^ ·]+)/);
-    sub = [frac ? `지분 ${frac[1]}` : '', pct, d.total && d.total >= (ar(k) || 0) ? `전체 ${lab(k)} ${sqmTxt(d.total)}` : ''].filter(Boolean).join(' · ');
+    // 토지·건물 각각의 지분을 따로 읽어, 둘 다 지분인지 한쪽만 지분인지 바로 보이게
+    const rt = k => {
+      const o = one(lab(k), k, k === 'land' ? it.landSqm : it.bldSqm);
+      const pct = (o.h.match(/area-share">([^<]+)</) || [])[1] || '';
+      const fr = ((o.sub || '').match(/지분 ([^ ·]+)/) || [])[1] || '';
+      return { pct, fr, key: fr || pct };
+    };
+    const L = rt('land'), B = rt('bld');
+    const show = r => r.fr ? `${r.fr}${r.pct ? ` (${r.pct})` : ''}` : r.pct;
+    let who;
+    // 집합건물: 대지권 비율은 단지 전체 대비라 지분과 뜻이 달라 전용 기준으로만 (대지권은 포함 여부만)
+    const dj = NODJ_RX.test(it.caution || '') ? '<b class="bad">대지권 미등기</b>' : '대지권 포함';
+    if (unit) who = B.key ? `${show(B)} · ${dj}` : L.key ? `${show(L)} (대지권 기준) · ${dj}` : `비율 미상 · ${dj}`;
+    else if (L.key && B.key) who = L.key === B.key || (L.pct && L.pct === B.pct) ? `${lab('land')}·${lab('bld')} 모두 ${show(L.fr ? L : B)}` : `${lab('land')} ${show(L)} · ${lab('bld')} ${show(B)}`;
+    else if (L.key) who = `${lab('land')} ${show(L)} · ${lab('bld')} 비율은 공고에 없음`;
+    else if (B.key) who = `${lab('bld')} ${show(B)} · ${lab('land')} 비율은 공고에 없음`;
+    else who = '지분 비율 미상';
+    const k = unit ? 'bld' : 'land', d = it.sqms && it.sqms[k] || {};
+    sub = [`<b>지분</b> ${who}`, d.total && d.total >= (ar(k) || 0) ? `<span class="nw">전체 ${lab(k)} ${sqmTxt(d.total)}</span>` : ''].filter(Boolean).join(' · ');
   }
   return `<div class="aline" style="grid-column:span 2"><div class="a1 a2">${a1}</div>${sub ? `<div class="area-sub">${sub}</div>` : ''}</div>`;
 }
