@@ -2097,14 +2097,14 @@ function card(it) {
   const dl = daysLeft(it.end);
   const chips = [];
   // 한 줄에 들어가도록 중요한 것부터: 지분 → 용도 → D-day → 신규 → 신탁 → 농취증 → 수의계약 ('토지'는 용도로 보이므로 생략)
-  if (it.share) chips.push(`<span class="chip c-share">${shareTag(it)}</span>`);
+  if (it.share) { const t = shareTag(it); chips.push(t === '건물 지분' ? `<span class="chip c-share" title="건물 지분만 매각 · 토지는 매각 대상이 아님. 법정지상권·철거·지료 문제 확인 필요">${t}</span>` : `<span class="chip c-share">${t}</span>`); }
   if (it.useS || it.useM) chips.push(`<span class="chip c-use">${esc(it.useS || it.useM)}</span>`);
   { const n = sameLandNow(it); if (n) chips.push(`<span class="chip c-same" data-sameland="${esc(addrOf(it))}" title="같은 지번의 다른 물건(다른 지분 등) ${n}건도 지금 공매 중 · 눌러서 모아 보기">같은 땅 +${n}</span>`); }
   if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
   if ((it.org || '').includes('신탁')) chips.push('<span class="chip c-trust" title="신탁사 공매: 인수 조건·명도 책임을 공고문에서 꼭 확인">신탁</span>');
   // 농취증: 온비드 공고에 명시 → 항상 표시 / 지목이 전·답·과수원 → 표시하되, 용도지역이 주거·상업·공업지역이면 토지정보를 받은 뒤 숨김(농취증 불필요)
-  if (saleKind(it) === 'bld') chips.push('<span class="chip c-bldonly" title="토지는 매각 대상이 아님. 땅 주인이 따로 있어 법정지상권·철거·지료 문제 확인 필요">건물만</span>');
+  if (saleKind(it) === 'bld' && !it.share) chips.push('<span class="chip c-bldonly" title="토지는 매각 대상이 아님. 땅 주인이 따로 있어 법정지상권·철거·지료 문제 확인 필요">건물만</span>');
   if (it.farm) chips.push('<span class="chip c-farm" title="온비드 공고에 농지취득자격증명 필요로 적혀 있음">농취증</span>');
   else if (/^(전|답|과수원)$/.test(it.useS || '') && !(usesOf(it) || []).some(x => /(주거|상업|공업)지역$/.test(x.n))) chips.push('<span class="chip c-farm" data-farmauto="1" title="농지(전·답·과수원)라 농취증이 필요합니다. 주거·상업·공업지역이면 필요 없어요">농취증</span>');
   if (it.pvct) chips.push('<span class="chip c-pvct">수의계약</span>');
