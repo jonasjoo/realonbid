@@ -567,10 +567,14 @@ function snapTake() {
 snapTake();
 // 물건명에서 '시도 시군구 동 지번'까지만 잘라 지도·토지이음 검색에 씀
 const addrOf = it => {
-  const m = (it.name || '').match(/^(.*?\d+(?:-\d+)?)(?=\s|$)/);
+  // 지번 뒤에 '(임야)', ',', '번지'가 바로 붙어도 지번까지 자름 (예: 지산동 산118(임야) → 지산동 산118)
+  const m = (it.name || '').match(/^(.*?\d+(?:-\d+)?)(?=$|[\s,(번])/);
   const a = m ? m[1] : '';
   return a && a.includes(it.emd || '@@') ? a : [it.sido, it.sgg, it.emd].filter(Boolean).join(' ');
 };
+// 지도·브이월드 검색용 주소: 새 이름 '전남광주통합특별시'는 아직 검색이 안 돼서 예전 이름(광주광역시/전라남도)으로 바꿈
+const GJ_GU = /^(동구|서구|남구|북구|광산구)(\s|$)/;
+const addrSearch = a => String(a || '').replace(/^전남광주통합특별시\s+(\S+)/, (m0, g) => (GJ_GU.test(g) ? '광주광역시 ' : '전라남도 ') + g);
 // 복사 아이콘(겹친 네모 두 개) · 복사되면 잠깐 체크 표시
 const CP_IC = '<svg class="cpi" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a1.5 1.5 0 0 1-1.5-1.5v-10A1.5 1.5 0 0 1 4 2h10a1.5 1.5 0 0 1 1.5 1.5V5"/></svg>';
 const OK_IC = '<svg class="cpi ok" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
@@ -648,6 +652,11 @@ function totalOf(d, fallback) {
   if (!d || !d.total) return null;
   if (d.area && fallback && Math.abs(d.area - fallback) > fallback * 0.05 && d.ratio) { const f = fracOf(d.ratio); return f > 0 ? fallback / f : null; }
   return d.total;
+}
+// 온비드가 '면적 = 총면적 + 지분 비율'로 줄 때, 그 면적이 이미 지분 면적인 경우가 있음 → 공시지가로 맞는 쪽을 고름
+function altShareArea(it) {
+  const d = it.sqms && it.sqms.land, f = d && fracOf(d.ratio || '');
+  return d && d.area && d.total && Math.abs(d.area - d.total) < 0.01 && f > 0 && f < 1 ? d.area : '';
 }
 function shareArea(d, fallback) {
   // 상세 면적 행이 중복으로 와서 합계가 온비드 요약 면적과 5% 넘게 다르면 요약 면적을 믿음
@@ -757,6 +766,9 @@ function findRows(o) {  // 응답 구조가 달라도 '필드 객체 배열'을 
 const OLD_SIDO = { '52': '45', '51': '42' };
 // 상세 정보(필지번호)가 없는 물건: 브이월드 주소 검색으로 필지번호(PNU)를 찾음
 async function pnuByAddr(addr) {
+  addr = addrSearch(addr);
+  // 지번 없이 읍·면·동까지만 있는 주소로 찾으면 엉뚱한 필지가 나와서 찾지 않음
+  if (!/\d/.test(addr.split(' ').pop() || '')) return null;
   const k = 'A:' + addr;
   if (landCache[k]) return landCache[k].pnu || null;
   const key = vwKey(); if (!key || !addr) return null;
@@ -1239,7 +1251,10 @@ function landHtml(L, el) {
   // 건물만 팔리면 땅값 비교는 의미가 없어서 표시 안 함
   // 건물만 / 토지+건물인데 주택공시가격이 없는 것(상가·사무실·근생·오피스텔)은 땅값 비교를 보여 주지 않음
   if ((kind === 'land' && L.price && area > 0) || hval) {
-    const val = hval || L.price * area;
+    let val = hval || L.price * area, altNote = '';
+    // 공고 면적이 사실은 지분 면적이면(최저가가 공시가의 15배 넘게 나옴) 그 면적으로 다시 계산
+    const alt = el ? parseFloat(el.dataset.alt) : NaN;
+    if (!hval && alt > 0 && low > 0 && low / val > 15 && low / (L.price * alt) <= 15) { val = L.price * alt; altNote = `공고 면적 ${alt.toLocaleString()}㎡를 지분 면적으로 계산 (공고에 '총면적'으로 적혀 있지만 금액상 지분 면적으로 보임)`; }
     // 토지+건물인데 주택공시가격이 없으면(상가·사무실 등) 땅값은 참고만, % 비교는 빼기
     const landOnlyRef = false;
     const x = !landOnlyRef && low > 0 ? low / val : null;
@@ -1247,7 +1262,7 @@ function landHtml(L, el) {
     const xs = x == null ? '' : Math.round(x * 100) + '%';
     const tip = hval ? `${H.year}년 주택공시가격 ${won(H.price)}${el.dataset.share ? ' × 지분' : ''}` : `공시지가 × ${el.dataset.share ? '지분' : '토지'} 면적${landOnlyRef ? ' (건물값 빠짐, 참고용)' : ''}`;
     const lbl = hval ? '주택 공시가' : landOnlyRef ? '토지분 공시가(건물 제외)' : '토지 공시가';
-    l3 = `<span title="${tip}">${lbl} <b>${won(Math.round(val))}</b></span>${xs ? ` · <span title="최저입찰가 ÷ 공시가">최저가는 <b style="${col}">${xs}</b></span>` : ''}`;
+    l3 = `<span title="${tip}${altNote ? '\n' + altNote : ''}">${lbl}${altNote ? '<span class="na">(지분 면적 추정)</span>' : ''} <b>${won(Math.round(val))}</b></span>${xs ? ` · <span title="최저입찰가 ÷ 공시가">최저가는 <b style="${col}">${xs}</b></span>` : ''}`;
   }
   // 세 줄 고정: 없는 줄은 비워서 카드마다 같은 높이
   let html = `<div class="l1" title="${tipOf(l1)}">${l1}</div><div class="l1">${l2}</div><div class="l1">${l3 || '&nbsp;'}</div>`;
@@ -2095,7 +2110,7 @@ function rowsHtml(it) {
   const R = [];
   R.push(crow('시세', mktHtml(it) + tradeHtml(it)));
   const landEl = (it.pnu || addrOf(it))
-    ? (vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-low="${it.batch ? '' : (it.lowest || '')}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}><div class="l1">토지정보 불러오는 중…</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div></div>` : '<div class="l1 na">⚙ 토지정보 설정에 브이월드 키를 넣으면 보여요</div>')
+    ? (vwKey() ? `<div class="landinfo loading" data-pnu="${esc(it.pnu || '')}" data-addr="${it.pnu ? '' : esc(addrOf(it))}" data-area="${shareArea(it.sqms && it.sqms.land, it.landSqm) || ''}" data-alt="${altShareArea(it)}" data-low="${it.batch ? '' : (it.lowest || '')}" data-share="${it.share ? 1 : ''}" ${houseAttrs(it)}><div class="l1">토지정보 불러오는 중…</div><div class="l1">&nbsp;</div><div class="l1">&nbsp;</div></div>` : '<div class="l1 na">⚙ 토지정보 설정에 브이월드 키를 넣으면 보여요</div>')
     : '<div class="l1 na">지번을 몰라 토지정보 없음</div>';
   R.push(crow('토지', landEl));
   // 건물·등기·점유는 자료가 있는 물건만 칸 대신 짧은 한 줄로
@@ -2165,7 +2180,7 @@ function card(it) {
     </div>
     <div class="actions">
       <button class="btn sm" data-toggle="${esc(it.id)}">회차표 ▼</button>
-      <a class="btn sm" href="https://map.naver.com/p/search/${encodeURIComponent(addrOf(it))}" target="_blank" rel="noopener" title="네이버 지도에서 위치·거리뷰·지적편집도 보기">지도</a>
+      <a class="btn sm" href="https://map.naver.com/p/search/${encodeURIComponent(addrSearch(addrOf(it)))}" target="_blank" rel="noopener" title="네이버 지도에서 위치·거리뷰·지적편집도 보기">지도</a>
       ${vwKey() && (it.pnu || addrOf(it)) ? `<button class="btn sm" data-sat="${esc(it.pnu || '')}" data-addr="${esc(addrOf(it))}" data-title="${esc(addrOf(it))}" title="브이월드 위성사진에 필지 경계 표시">위성</button>` : ''}
       ${it.pnu && eumLink(stdPnu(it.pnu)) ? `<a class="btn sm" href="${esc(eumLink(stdPnu(it.pnu)))}" target="_blank" rel="noopener" title="토지이음: 이 필지의 토지이용계획·도시계획시설 저촉 확인">토지이음</a>` : ''}
       ${it.link ? `<a class="btn primary" href="${esc(it.link)}" target="_blank" rel="noopener">온비드</a>` : `<a class="btn" href="https://www.onbid.co.kr" target="_blank" rel="noopener">온비드</a>`}
