@@ -340,6 +340,19 @@ def _fmt(x):
     return str(int(x)) if x is not None and float(x).is_integer() else (f"{x:g}" if x is not None else "")
 
 
+JIBUN_RX = re.compile(r"(?:^|\s)[가-힣0-9]+(?:동|리|가)\s+(산\s*)?(\d+)(?:-(\d+))?(?=$|[\s,번(])")
+
+
+def fix_pnu(pnu, name):
+    """온비드가 지번 자리를 0000으로 보낸 PNU는 물건명 첫 지번으로 다시 만듦 (예: 채산리 504-1 → ...1 0504 0001)"""
+    if not pnu or len(pnu) != 19 or pnu[11:15] != "0000":
+        return pnu
+    m = JIBUN_RX.search(str(name or "").split(",")[0])
+    if not m:
+        return pnu
+    return pnu[:10] + ("2" if m.group(1) else "1") + m.group(2).zfill(4)[-4:] + (m.group(3) or "0").zfill(4)[-4:]
+
+
 def parse_sqms(rows):
     """면적상세 목록 -> {'land': {...}, 'bld': {...}}  (area 지분/해당면적, total 전체, ratio '1/3')"""
     out = {}
@@ -794,7 +807,7 @@ def main():
     details = {k: v for k, v in details.items() if k in live_ids}
     for it in items:
         d = details.get(it["id"]) or {}
-        it["pnu"] = d.get("pnu")
+        it["pnu"] = fix_pnu(d.get("pnu"), it.get("name"))
         it["sqms"] = d.get("sqms")
         it["farm"] = d.get("farm", False)
         it["evict"] = d.get("evict")

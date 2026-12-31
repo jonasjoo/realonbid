@@ -824,6 +824,14 @@ function ringsOf(geom) {
   return out.length ? out : null;
 }
 // 위성지도용 경계: 저장된 게 없으면 지적도만 다시 조회
+// 온비드가 지번 자리를 0000으로 보낸 PNU → 물건명 첫 지번으로 다시 만듦 (수집 스크립트와 같은 규칙)
+const JIBUN_RX = /(?:^|\s)[가-힣0-9]+(?:동|리|가)\s+(산\s*)?(\d+)(?:-(\d+))?(?=$|[\s,번(])/;
+function fixPnu(pnu, name) {
+  if (!pnu || pnu.length !== 19 || pnu.slice(11, 15) !== '0000') return pnu;
+  const m = String(name || '').split(',')[0].match(JIBUN_RX);
+  if (!m) return pnu;
+  return pnu.slice(0, 10) + (m[1] ? '2' : '1') + m[2].padStart(4, '0').slice(-4) + (m[3] || '0').padStart(4, '0').slice(-4);
+}
 async function geomOf(pnu) {
   const c = landCache[pnu];
   if (c && c.geom) return c;
@@ -1377,6 +1385,7 @@ async function load() {
     // 매각이 아닌 '사용허가(임대)' 공고(전기차 충전시설 운영자·노상주차장 관리수탁자 선정 등)는 빼기 — 수집기에서도 거름
     const PERMIT_RX = /전기차|충전시설|충전소|사용허가|사용·수익허가|운영\s*사업자|운영권|자판기|노상\s*주차장|관리\s*수탁|수탁자|위탁\s*(관리|운영)|구간\)/;
     data.items = (data.items || []).filter(it => !PERMIT_RX.test(it.name || ''));
+    for (const it of data.items) it.pnu = fixPnu(it.pnu, it.name);
     state.data = data;
     if (VIEW_MODE) { data.items.forEach(it => { if (!it.pnu && it.pnu2) it.pnu = it.pnu2; }); startView(data); return; }
     // 압류재산: 감정가에서 10%씩 내려가므로 '최저가율'로 유찰 횟수를 거꾸로 계산 (온비드 값이 초기화된 경우 보완)
