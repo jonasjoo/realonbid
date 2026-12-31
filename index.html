@@ -2112,7 +2112,7 @@ function card(it) {
   const chips = [];
   // 한 줄에 들어가도록 중요한 것부터: 지분 → 용도 → D-day → 신규 → 신탁 → 농취증 → 수의계약 ('토지'는 용도로 보이므로 생략)
   if (it.share) { const t = shareTag(it); chips.push(t === '건물 지분' ? `<span class="chip c-share" title="건물 지분만 매각 · 토지는 매각 대상이 아님. 법정지상권·철거·지료 문제 확인 필요">${t}</span>` : `<span class="chip c-share">${t}</span>`); }
-  if (it.useS || it.useM) chips.push(`<span class="chip c-use">${esc(it.useS || it.useM)}</span>`);
+  if (it.useS || it.useM) { const u = it.useS || it.useM; chips.push(`<span class="chip c-use">${esc(u)}${saleKind(it) === 'both' && /^(대지|전|답|과수원|임야|잡종지|토지|공장용지|창고용지|주차장)$/.test(u) ? '+건물' : ''}</span>`); }
   { const n = sameLandNow(it); if (n) chips.push(`<span class="chip c-same" data-sameland="${esc(addrOf(it))}" title="같은 지번의 다른 물건(다른 지분 등) ${n}건도 지금 공매 중 · 눌러서 모아 보기">같은 땅 +${n}</span>`); }
   if (dl != null && dl >= 0 && dl <= 3) chips.push(`<span class="chip c-urgent">D-${Math.floor(dl)}</span>`);
   if (isNew(it)) chips.push('<span class="chip c-new">신규</span>');
@@ -2330,15 +2330,18 @@ function sameOf(it) {
 function marketOf(it) {
   if (!RS.data) return null;
   const sh = !!it.share, use = useOf(it);
-  const bld = MK_BLD.test(use) || isUnit(it) || saleKind(it) === 'bld';
+  // 분류가 '대지'라도 건물이 함께 매각되면 건물 물건으로 비교 (예: 축협 지점 건물+땅)
+  const bld = MK_BLD.test(use) || isUnit(it) || saleKind(it) !== 'land';
   const sub = bld ? mkSubOf(use) : '';
-  const key = [sh, bld, sub, it.sido, it.sgg].join('|');
+  // 압류재산(체납 공매)과 기관 자체 매각(기타일반·공유·국유재산)은 낙찰가율이 완전히 달라 따로 비교 (압류 보통 25%대, 기관 매각 보통 100% 안팎)
+  const ap = (it.prpt || '압류재산') === '압류재산';
+  const key = [sh, bld, sub, ap, it.sido, it.sgg].join('|');
   if (key in mktCache) return mktCache[key];
   const MIN = 5;
-  const base = x => x.ra != null && !!x.sh === sh && (bld ? mkIsBld(x) : (x.ld && !mkIsBld(x)));
+  const base = x => x.ra != null && !!x.sh === sh && ((x.pr || '압류재산') === '압류재산') === ap && (bld ? mkIsBld(x) || (x.ld && x.bld > 0) : (x.ld && !mkIsBld(x) && !(x.bld > 0)));
   // 같은 세부 종류(아파트 등)를 먼저, 모자라면 건물 전체 / 지역은 시·군·구 → 시·도 → (건물은 낙찰이 적어) 전국
   const preds = bld ? [...(sub ? [[x => base(x) && mkSubOf(x.use) === sub, sub]] : []), [base, '건물']] : [[base, '토지']];
-  const scopes = [['sgg', 92, '3개월'], ['sgg', 183, '6개월'], ['sgg', 365, '1년'], ['sido', 92, '3개월'], ['sido', 365, '1년'], ...(bld ? [['all', 365, '1년']] : [])];
+  const scopes = [['sgg', 92, '3개월'], ['sgg', 183, '6개월'], ['sgg', 365, '1년'], ['sido', 92, '3개월'], ['sido', 365, '1년'], ...(bld || !ap ? [['all', 365, '1년']] : [])];
   let r = null;
   outer: for (const [sc, days, per] of scopes) for (const [pred, lbl] of preds) {
     const from = daysAgo(days);
@@ -2348,7 +2351,7 @@ function marketOf(it) {
       const rls = a.map(x => x.rl).filter(v => v != null && v > 0 && v < 1000).sort((p, q) => p - q);
       const q = f => rls.length ? rls[Math.min(rls.length - 1, Math.floor(f * rls.length))] : null;
       const ns = a.map(x => x.n).filter(v => v > 0);
-      r = { area: sc === 'all' ? '전국' : sc === 'sido' ? it.sido : it.sgg, per, c: a.length, ra: median(a.map(x => x.ra)), lbl: lbl + (sh ? ' 지분' : ''),
+      r = { area: sc === 'all' ? '전국' : sc === 'sido' ? it.sido : it.sgg, per, c: a.length, ra: median(a.map(x => x.ra)), lbl: (ap ? '' : '기관매각 ') + lbl + (sh ? ' 지분' : ''),
         rl: median(rls), rlLo: q(0.25), rlHi: q(0.75), nAvg: ns.length ? ns.reduce((p, v) => p + v, 0) / ns.length : null,
         solo: ns.length ? ns.filter(v => v === 1).length / ns.length * 100 : null, items: a };
       break outer;
